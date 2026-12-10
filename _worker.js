@@ -1,28 +1,16 @@
 /**
- * Our Secret Space - Cloudflare Workers Backend API (Hardened & Optimized)
+ * Our Secret Space - Cloudflare Workers Backend API (v2: High-Speed, Chat, Phone Push, In-Place Image Optimizer)
  * Domain: https://uncommonweneed.shop
  *
- * 보안 설정 (필수):
+ * 필수 Secret:
  *   npx wrangler secret put admin_key
- *   (선택) npx wrangler secret put SESSION_SECRET
- *
- * 기능 모듈:
- * 1. [인증 & 세션 API] /api/login, /api/logout, /api/me (Cloudflare Secret admin_key + HMAC-SHA256 HttpOnly 쿠키)
- * 2. [경량 동기화 API] /api/sync (폴링 최적화)
- * 3. [설정 API] /api/settings (GET, POST)
- * 4. [관리자 이미지 API] /api/admin/site-image (POST - MIME/용량 검증 + 기존 R2 고아 파일 정리)
- * 5. [게시글 & 캘린더 다이어리 API] /api/posts (GET, POST, PUT, DELETE)
- * 6. [댓글 API] /api/comments (GET, POST, DELETE)
- * 7. [커플 Q&A API] /api/questions (GET, POST, PUT, DELETE)
- * 8. [데이트 장소 API] /api/places (GET, POST, PUT, DELETE)
- * 9. [하루 일정 & 챙길 물품 API] /api/planner (GET, POST, DELETE)
- * 10. [커플 쿠폰북 API] /api/coupons (GET, POST, DELETE)
- * 11. [R2 미디어 서빙] /api/images/* (GET - 인증 보호 + ETag/304 + Cloudflare Cache API)
+ * 선택 Secret:
+ *   npx wrangler secret put SESSION_SECRET
  */
 
 const SESSION_COOKIE_NAME = "our_space_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30일
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10MB 제한
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10MB
 
 const ALLOWED_IMAGE_MIMES = {
   "image/jpeg": "jpg",
@@ -36,6 +24,91 @@ const ALLOWED_ORIGINS = new Set([
   "https://uncommonweneed.shop",
   "https://www.uncommonweneed.shop",
 ]);
+
+// Worker 인스턴스당 1회만 테이블 초기화 (매 GET마다 CREATE TABLE 반복 실행 제거)
+let tablesInitialized = false;
+
+async function ensureTablesOnce(env) {
+  if (tablesInitialized) return;
+  try {
+    await env.DB.batch([
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS comments (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          post_id INTEGER NOT NULL,
+          author TEXT NOT NULL,
+          username TEXT NOT NULL DEFAULT 'ourlove',
+          content TEXT NOT NULL,
+          created_at TEXT
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS couple_questions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          question TEXT NOT NULL,
+          category TEXT DEFAULT '일상',
+          created_by TEXT DEFAULT '우리',
+          answer_hyoni TEXT DEFAULT '',
+          answer_hini TEXT DEFAULT '',
+          answered_at_hyoni TEXT DEFAULT '',
+          answered_at_hini TEXT DEFAULT '',
+          created_at TEXT
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS couple_places (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          category TEXT DEFAULT '맛집',
+          address TEXT DEFAULT '',
+          naver_map_url TEXT DEFAULT '',
+          notes TEXT DEFAULT '',
+          author TEXT DEFAULT '우리',
+          visited INTEGER DEFAULT 0,
+          rating INTEGER DEFAULT 5,
+          created_at TEXT
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS daily_planner (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          plan_date TEXT NOT NULL UNIQUE,
+          title TEXT DEFAULT '',
+          timetable_json TEXT DEFAULT '[]',
+          packing_items_json TEXT DEFAULT '[]',
+          notes TEXT DEFAULT '',
+          created_at TEXT,
+          updated_at TEXT
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS couple_coupons (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL,
+          description TEXT DEFAULT '',
+          issuer TEXT NOT NULL,
+          receiver TEXT NOT NULL,
+          status TEXT DEFAULT 'available',
+          used_at TEXT DEFAULT '',
+          created_at TEXT
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS couple_chat (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          sender TEXT NOT NULL,
+          message TEXT DEFAULT '',
+          image_url TEXT DEFAULT '',
+          created_at TEXT
+        )
+      `),
+    ]);
+    tablesInitialized = true;
+  } catch (e) {
+    // 일부 테이블이 이미 다르거나 제약이 있어도 개별 API에서 fallback 처리
+    tablesInitialized = true;
+  }
+}
 
 function getAllowedOrigin(request, env, url) {
   const origin = request.headers.get("Origin");
@@ -79,8 +152,7 @@ function base64UrlDecodeToString(str) {
 }
 
 async function sha256Bytes(text) {
-  const data = new TextEncoder().encode(text);
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 }
 
 async function timingSafeStringEqual(a, b) {
@@ -128,12 +200,10 @@ async function verifySessionToken(token, secret) {
 
 function getCookie(request, name) {
   const cookieHeader = request.headers.get("Cookie") || "";
-  const cookies = cookieHeader.split(";");
-  for (const c of cookies) {
+  for (const c of cookieHeader.split(";")) {
     const idx = c.indexOf("=");
     if (idx === -1) continue;
-    const k = c.slice(0, idx).trim();
-    if (k === name) return c.slice(idx + 1).trim();
+    if (c.slice(0, idx).trim() === name) return c.slice(idx + 1).trim();
   }
   return "";
 }
@@ -173,6 +243,40 @@ function validateImageFile(file) {
   return { ok: true, mime, ext };
 }
 
+// 휴대폰 백그라운드 푸시 발송 헬퍼 (ntfy.sh 토픽 연동)
+async function sendMobilePush(env, ctx, { title, body, clickUrl }) {
+  try {
+    const row = await env.DB.prepare("SELECT value FROM site_settings WHERE key = 'push_ntfy_topic'").first().catch(() => null);
+    const topic = String(row?.value || env.NTFY_TOPIC || "").trim();
+    if (!topic) return false;
+
+    const endpoint = topic.startsWith("http://") || topic.startsWith("https://")
+      ? topic
+      : `https://ntfy.sh/${encodeURIComponent(topic)}`;
+
+    const pushPromise = fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Title": title || "Our Secret Space",
+        "Priority": "default",
+        "Tags": "sparkling_heart",
+        ...(clickUrl ? { "Click": clickUrl } : {}),
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+      body: String(body || "새로운 소식이 도착했어요!"),
+    }).catch(() => {});
+
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(pushPromise);
+    } else {
+      await pushPromise;
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -180,7 +284,6 @@ export default {
     const allowedOrigin = getAllowedOrigin(request, env, url);
     const secHeaders = getSecurityHeaders(allowedOrigin);
 
-    // OPTIONS 사전 요청(CORS)
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
@@ -205,7 +308,7 @@ export default {
       });
     };
 
-    // 정적 파일 서빙 (API 경로 외)
+    // 정적 파일 서빙 (API 경로 외: index.html, manifest.json, sw.js 등)
     if (!url.pathname.startsWith("/api/")) {
       if (env.ASSETS) {
         const assetRes = await env.ASSETS.fetch(request);
@@ -213,6 +316,10 @@ export default {
         newHeaders.set("X-Content-Type-Options", "nosniff");
         newHeaders.set("X-Frame-Options", "DENY");
         newHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
+        if (url.pathname === "/sw.js") {
+          newHeaders.set("Cache-Control", "no-cache");
+          newHeaders.set("Service-Worker-Allowed", "/");
+        }
         return new Response(assetRes.body, {
           status: assetRes.status,
           statusText: assetRes.statusText,
@@ -232,30 +339,19 @@ export default {
     }
     const sessionSecret = getSessionSecret(env, adminKey);
 
-    // 1-A. [인증 API] 로그인 (POST /api/login)
+    // 1-A. [인증 API] 로그인
     if (url.pathname === "/api/login" && request.method === "POST") {
       try {
         const reqData = await request.json().catch(() => ({}));
         const inputPw = String(reqData.password || reqData.pw || reqData.admin_key || "").trim();
-
-        if (!inputPw) {
-          return jsonResponse({ error: "비밀번호(admin_key)를 입력해주세요." }, 400);
-        }
+        if (!inputPw) return jsonResponse({ error: "비밀번호(admin_key)를 입력해주세요." }, 400);
 
         const isValid = await timingSafeStringEqual(inputPw, adminKey);
-        if (!isValid) {
-          return jsonResponse({ error: "비밀번호가 올바르지 않습니다. 다시 입력해 주세요." }, 401);
-        }
+        if (!isValid) return jsonResponse({ error: "비밀번호가 올바르지 않습니다. 다시 입력해 주세요." }, 401);
 
         const token = await createSessionToken(sessionSecret);
         return jsonResponse(
-          {
-            success: true,
-            username: "ourlove",
-            fullName: "우리",
-            isAdmin: true,
-            status: "approved",
-          },
+          { success: true, username: "ourlove", fullName: "우리", isAdmin: true, status: "approved" },
           200,
           { "Set-Cookie": buildSessionCookie(token, isHttps) }
         );
@@ -264,19 +360,12 @@ export default {
       }
     }
 
-    // 1-B. [인증 API] 로그아웃 (POST /api/logout)
+    // 1-B. [인증 API] 로그아웃
     if (url.pathname === "/api/logout" && request.method === "POST") {
-      return jsonResponse(
-        { success: true },
-        200,
-        { "Set-Cookie": buildSessionCookie("", isHttps, 0) }
-      );
+      return jsonResponse({ success: true }, 200, { "Set-Cookie": buildSessionCookie("", isHttps, 0) });
     }
 
-    // =========================================================================
     // [전역 API 인증 미들웨어]
-    // 로그인/로그아웃을 제외한 모든 /api/* 요청은 HttpOnly 세션 쿠키 또는 X-Admin-Key 필수
-    // =========================================================================
     const headerAdminKey = (request.headers.get("X-Admin-Key") || "").trim();
     const sessionCookie = getCookie(request, SESSION_COOKIE_NAME);
 
@@ -291,12 +380,21 @@ export default {
       return jsonResponse({ error: "인증이 필요합니다. 다시 로그인해 주세요." }, 401);
     }
 
-    // 1-C. [세션 확인 API] (GET /api/me)
+    // 1-C. [세션 확인]
     if (url.pathname === "/api/me" && request.method === "GET") {
       return jsonResponse({ authenticated: true });
     }
 
-    // 헬퍼: site_settings 기반 JSON 스토리지 안전 읽기/저장
+    await ensureTablesOnce(env);
+
+    // 내부 백업 키(site_settings 응답 비대화 방지)
+    const INTERNAL_SETTING_KEYS = new Set([
+      "couple_questions_json",
+      "couple_places_json",
+      "daily_planner_json",
+      "couple_coupons_json",
+    ]);
+
     const getSettingJson = async (key, defaultVal = []) => {
       try {
         const row = await env.DB.prepare("SELECT value FROM site_settings WHERE key = ?").bind(key).first();
@@ -318,40 +416,220 @@ export default {
     };
 
     const deleteR2ByUrl = async (imageUrl) => {
-      if (!imageUrl || typeof imageUrl !== "string") return;
-      if (!imageUrl.startsWith("/api/images/")) return;
+      if (!imageUrl || typeof imageUrl !== "string" || !imageUrl.startsWith("/api/images/")) return;
       const key = imageUrl.replace("/api/images/", "").split("?")[0];
       if (!key) return;
       try {
         await env.BUCKET.delete(key);
+        const cacheKey = new Request(`${url.origin}/__r2_cache/${encodeURIComponent(key)}`, { method: "GET" });
+        await caches.default.delete(cacheKey);
       } catch (e) {}
     };
 
-    // 2. [경량 동기화 API] 8초 전체 폴링 대체용
-    if (url.pathname === "/api/sync" && request.method === "GET") {
+    // 2. [초고속 통합 부트스트랩 API] 첫 화면 진입 시 7개 API 호출을 1회 D1 배치로 단축
+    if (url.pathname === "/api/bootstrap" && request.method === "GET") {
       try {
-        const [postMeta, commMeta] = await Promise.all([
-          env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM posts").first().catch(() => ({ maxId: 0, cnt: 0 })),
-          env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM comments").first().catch(() => ({ maxId: 0, cnt: 0 })),
+        const today = url.searchParams.get("date") || new Date().toISOString().split("T")[0];
+        const batchResults = await env.DB.batch([
+          env.DB.prepare("SELECT key, value FROM site_settings"),
+          env.DB.prepare("SELECT * FROM posts ORDER BY id DESC"),
+          env.DB.prepare("SELECT * FROM comments ORDER BY id ASC"),
+          env.DB.prepare("SELECT * FROM daily_planner WHERE plan_date = ?").bind(today),
+          env.DB.prepare("SELECT * FROM couple_places ORDER BY id DESC"),
+          env.DB.prepare("SELECT * FROM couple_questions ORDER BY id DESC"),
+          env.DB.prepare("SELECT * FROM couple_coupons ORDER BY id DESC"),
+          env.DB.prepare("SELECT * FROM couple_chat ORDER BY id DESC LIMIT 60"),
         ]);
+
+        const rawSettings = batchResults[0]?.results || [];
+        const settings = {};
+        const fallbackMap = {};
+        for (const r of rawSettings) {
+          if (INTERNAL_SETTING_KEYS.has(r.key)) {
+            try { fallbackMap[r.key] = JSON.parse(r.value); } catch (e) {}
+          } else {
+            settings[r.key] = r.value;
+          }
+        }
+
+        const posts = batchResults[1]?.results || [];
+        const comments = batchResults[2]?.results || [];
+        const todayPlanRow = (batchResults[3]?.results || [])[0] ||
+          (fallbackMap.daily_planner_json && fallbackMap.daily_planner_json[today]) ||
+          { plan_date: today, timetable_json: "[]", packing_items_json: "[]", notes: "" };
+        const places = (batchResults[4]?.results?.length ? batchResults[4].results : fallbackMap.couple_places_json) || [];
+        const questions = (batchResults[5]?.results?.length ? batchResults[5].results : fallbackMap.couple_questions_json) || [];
+        const coupons = (batchResults[6]?.results?.length ? batchResults[6].results : fallbackMap.couple_coupons_json) || [];
+        const chats = (batchResults[7]?.results || []).reverse();
+
         return jsonResponse({
-          latestPostId: Number(postMeta?.maxId || 0),
-          postCount: Number(postMeta?.cnt || 0),
-          latestCommentId: Number(commMeta?.maxId || 0),
-          commentCount: Number(commMeta?.cnt || 0),
+          settings,
+          posts,
+          comments,
+          todayPlan: todayPlanRow,
+          places,
+          questions,
+          coupons,
+          chats,
         });
       } catch (e) {
-        return jsonResponse({ latestPostId: 0, postCount: 0, latestCommentId: 0, commentCount: 0 });
+        return jsonResponse({ error: e.message }, 500);
       }
     }
 
-    // 3. [설정 API]
+    // 3. [경량 동기화 API] 게시글·댓글·채팅 변경 감지
+    if (url.pathname === "/api/sync" && request.method === "GET") {
+      try {
+        const res = await env.DB.batch([
+          env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM posts"),
+          env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM comments"),
+          env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM couple_chat"),
+        ]);
+        const postMeta = res[0]?.results?.[0] || {};
+        const commMeta = res[1]?.results?.[0] || {};
+        const chatMeta = res[2]?.results?.[0] || {};
+        return jsonResponse({
+          latestPostId: Number(postMeta.maxId || 0),
+          postCount: Number(postMeta.cnt || 0),
+          latestCommentId: Number(commMeta.maxId || 0),
+          commentCount: Number(commMeta.cnt || 0),
+          latestChatId: Number(chatMeta.maxId || 0),
+          chatCount: Number(chatMeta.cnt || 0),
+        });
+      } catch (e) {
+        return jsonResponse({ latestPostId: 0, postCount: 0, latestCommentId: 0, commentCount: 0, latestChatId: 0, chatCount: 0 });
+      }
+    }
+
+    // 4. [실시간 커플 대화(채팅) API] /api/chat
+    if (url.pathname === "/api/chat" && request.method === "GET") {
+      try {
+        const afterId = parseInt(url.searchParams.get("afterId") || "0", 10);
+        let results = [];
+        if (afterId > 0) {
+          const r = await env.DB.prepare("SELECT * FROM couple_chat WHERE id > ? ORDER BY id ASC LIMIT 100").bind(afterId).all();
+          results = r.results || [];
+        } else {
+          const r = await env.DB.prepare("SELECT * FROM couple_chat ORDER BY id DESC LIMIT 80").all();
+          results = (r.results || []).reverse();
+        }
+        return jsonResponse(results);
+      } catch (e) {
+        return jsonResponse([]);
+      }
+    }
+
+    if (url.pathname === "/api/chat" && request.method === "POST") {
+      try {
+        let sender = "우리";
+        let message = "";
+        let imageUrl = "";
+        const ct = request.headers.get("Content-Type") || "";
+
+        if (ct.includes("multipart/form-data")) {
+          const fd = await request.formData();
+          sender = String(fd.get("sender") || "우리").trim();
+          message = String(fd.get("message") || "").trim();
+          const file = fd.get("image");
+          if (file && typeof file === "object" && file.size > 0) {
+            const check = validateImageFile(file);
+            if (!check.ok) return jsonResponse({ error: check.error }, 400);
+            const fileName = `chat-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${check.ext}`;
+            await env.BUCKET.put(fileName, file.stream(), {
+              httpMetadata: { contentType: check.mime, cacheControl: "public, max-age=31536000, immutable" },
+            });
+            imageUrl = `/api/images/${fileName}`;
+          }
+        } else {
+          const body = await request.json().catch(() => ({}));
+          sender = String(body.sender || "우리").trim();
+          message = String(body.message || "").trim();
+        }
+
+        if (!message && !imageUrl) return jsonResponse({ error: "메시지나 사진을 입력해주세요." }, 400);
+        const nowIso = new Date().toISOString();
+        const res = await env.DB.prepare("INSERT INTO couple_chat (sender, message, image_url, created_at) VALUES (?, ?, ?, ?)")
+          .bind(sender, message, imageUrl, nowIso)
+          .run();
+
+        const newId = res?.meta?.last_row_id || Date.now();
+        await sendMobilePush(env, ctx, {
+          title: `💬 ${sender}님의 새 메시지`,
+          body: message || "사진을 보냈습니다 📸",
+          clickUrl: url.origin,
+        });
+
+        return jsonResponse({ success: true, id: newId, sender, message, image_url: imageUrl, created_at: nowIso });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/chat" && request.method === "DELETE") {
+      try {
+        const { id } = await request.json();
+        const row = await env.DB.prepare("SELECT image_url FROM couple_chat WHERE id = ?").bind(id).first();
+        if (row?.image_url) await deleteR2ByUrl(row.image_url);
+        await env.DB.prepare("DELETE FROM couple_chat WHERE id = ?").bind(id).run();
+        return jsonResponse({ success: true });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
+    // 5. [휴대폰 푸시 테스트 API] /api/push/test
+    if (url.pathname === "/api/push/test" && request.method === "POST") {
+      const sent = await sendMobilePush(env, ctx, {
+        title: "Our Secret Space 💖",
+        body: "휴대폰 푸시 알람 연결 테스트가 성공했습니다!",
+        clickUrl: url.origin,
+      });
+      if (!sent) {
+        return jsonResponse({ error: "먼저 푸시 토픽(ntfy)을 저장해주세요." }, 400);
+      }
+      return jsonResponse({ success: true });
+    }
+
+    // 6. [기존 대용량 R2 이미지 제자리 최적화 API] /api/admin/optimize-image
+    if (url.pathname === "/api/admin/optimize-image" && request.method === "POST") {
+      try {
+        const fd = await request.formData();
+        const targetUrl = String(fd.get("targetUrl") || "").trim();
+        const file = fd.get("image");
+        if (!targetUrl.startsWith("/api/images/")) {
+          return jsonResponse({ error: "유효한 내부 이미지 경로가 아닙니다." }, 400);
+        }
+        const check = validateImageFile(file);
+        if (!check.ok) return jsonResponse({ error: check.error }, 400);
+
+        const fileName = decodeURIComponent(targetUrl.replace("/api/images/", "").split("?")[0]);
+        if (!fileName || fileName.includes("..")) {
+          return jsonResponse({ error: "잘못된 파일명입니다." }, 400);
+        }
+
+        await env.BUCKET.put(fileName, file.stream(), {
+          httpMetadata: {
+            contentType: check.mime,
+            cacheControl: "public, max-age=31536000, immutable",
+          },
+        });
+        // 엣지 캐시 무효화하여 다음 조회 시 압축된 파일이 즉시 서빙되도록 함
+        const cacheKey = new Request(`${url.origin}/__r2_cache/${encodeURIComponent(fileName)}`, { method: "GET" });
+        await caches.default.delete(cacheKey);
+
+        return jsonResponse({ success: true, fileName, newSize: file.size });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
+    // 7. [설정 API] (내부 대용량 백업 키 제외하여 경량화)
     if (url.pathname === "/api/settings" && request.method === "GET") {
       try {
         const { results } = await env.DB.prepare("SELECT key, value FROM site_settings").all();
         const settings = {};
         (results || []).forEach((r) => {
-          settings[r.key] = r.value;
+          if (!INTERNAL_SETTING_KEYS.has(r.key)) settings[r.key] = r.value;
         });
         return jsonResponse(settings);
       } catch (e) {
@@ -364,7 +642,6 @@ export default {
         const { key, value } = await request.json();
         if (!key) return jsonResponse({ error: "설정 키가 필요합니다." }, 400);
 
-        // 배너 목록 갱신 시 삭제된 이미지 R2 정리
         if (key === "banner_images") {
           try {
             const prevRow = await env.DB.prepare("SELECT value FROM site_settings WHERE key = 'banner_images'").first();
@@ -388,7 +665,7 @@ export default {
       }
     }
 
-    // 4. [파일 업로드 API] 배경, 프로필 등 사진 교체 (MIME/크기 검증 + 이전 파일 정리)
+    // 8. [파일 업로드 API] 배경, 프로필 교체
     if (url.pathname === "/api/admin/site-image" && request.method === "POST") {
       try {
         const formData = await request.formData();
@@ -399,7 +676,6 @@ export default {
         const check = validateImageFile(file);
         if (!check.ok) return jsonResponse({ error: check.error }, 400);
 
-        // 기존 단일 키(profile_1, profile_2 등) 교체 시 이전 R2 파일 삭제
         if (key !== "banner_add") {
           try {
             const oldRow = await env.DB.prepare("SELECT value FROM site_settings WHERE key = ?").bind(key).first();
@@ -410,10 +686,7 @@ export default {
         const safeKey = key.replace(/[^a-zA-Z0-9_-]/g, "");
         const fileName = `site-${safeKey}-${Date.now()}-${crypto.randomUUID().slice(0, 6)}.${check.ext}`;
         await env.BUCKET.put(fileName, file.stream(), {
-          httpMetadata: {
-            contentType: check.mime,
-            cacheControl: "public, max-age=31536000, immutable",
-          },
+          httpMetadata: { contentType: check.mime, cacheControl: "public, max-age=31536000, immutable" },
         });
 
         const fileUrl = `/api/images/${fileName}`;
@@ -422,14 +695,13 @@ export default {
             .bind(key, fileUrl, fileUrl)
             .run();
         }
-
         return jsonResponse({ success: true, imageUrl: fileUrl });
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
       }
     }
 
-    // 5. [게시글 & 캘린더 다이어리 API]
+    // 9. [게시글 & 캘린더 다이어리 API]
     if (url.pathname === "/api/posts" && request.method === "GET") {
       try {
         const { results } = await env.DB.prepare("SELECT * FROM posts ORDER BY id DESC").all();
@@ -460,10 +732,7 @@ export default {
           if (!check.ok) return jsonResponse({ error: check.error }, 400);
           const fileName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${check.ext}`;
           await env.BUCKET.put(fileName, file.stream(), {
-            httpMetadata: {
-              contentType: check.mime,
-              cacheControl: "public, max-age=31536000, immutable",
-            },
+            httpMetadata: { contentType: check.mime, cacheControl: "public, max-age=31536000, immutable" },
           });
           fileUrls.push(`/api/images/${fileName}`);
         }
@@ -473,6 +742,12 @@ export default {
         await env.DB.prepare("INSERT INTO posts (author, content, image_url) VALUES (?, ?, ?)")
           .bind(authorMeta, content, finalImageUrl)
           .run();
+
+        await sendMobilePush(env, ctx, {
+          title: `💌 ${author}님의 새 ${category}`,
+          body: String(title),
+          clickUrl: url.origin,
+        });
 
         return jsonResponse({ success: true, imageUrl: finalImageUrl }, 200);
       } catch (e) {
@@ -504,14 +779,10 @@ export default {
             if (!check.ok) return jsonResponse({ error: check.error }, 400);
             const fileName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${check.ext}`;
             await env.BUCKET.put(fileName, file.stream(), {
-              httpMetadata: {
-                contentType: check.mime,
-                cacheControl: "public, max-age=31536000, immutable",
-              },
+              httpMetadata: { contentType: check.mime, cacheControl: "public, max-age=31536000, immutable" },
             });
             newUrls.push(`/api/images/${fileName}`);
           }
-          // 기존 이미지가 교체되었으므로 이전 R2 이미지 정리
           if (keepImage) {
             const trimmed = String(keepImage).trim();
             if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
@@ -550,32 +821,22 @@ export default {
             await deleteR2ByUrl(rawUrl);
           }
         }
-        await env.DB.prepare("DELETE FROM posts WHERE id = ?").bind(id).run();
-        await env.DB.prepare("DELETE FROM comments WHERE post_id = ?").bind(id).run();
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM posts WHERE id = ?").bind(id),
+          env.DB.prepare("DELETE FROM comments WHERE post_id = ?").bind(id),
+        ]);
         return jsonResponse({ success: true });
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
       }
     }
 
-    // 6. [댓글 API]
+    // 10. [댓글 API]
     if (url.pathname === "/api/comments" && request.method === "GET") {
       try {
         const { results } = await env.DB.prepare("SELECT * FROM comments ORDER BY id ASC").all();
         return jsonResponse(results || []);
       } catch (e) {
-        try {
-          await env.DB.prepare(`
-            CREATE TABLE IF NOT EXISTS comments (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              post_id INTEGER NOT NULL,
-              author TEXT NOT NULL,
-              username TEXT NOT NULL DEFAULT 'ourlove',
-              content TEXT NOT NULL,
-              created_at TEXT
-            )
-          `).run();
-        } catch (initErr) {}
         return jsonResponse([]);
       }
     }
@@ -591,19 +852,6 @@ export default {
 
         if (!pId) return jsonResponse({ error: "게시글 번호(postId)가 유효하지 않습니다." }, 400);
         if (!content) return jsonResponse({ error: "댓글 내용을 입력해 주세요." }, 400);
-
-        try {
-          await env.DB.prepare(`
-            CREATE TABLE IF NOT EXISTS comments (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              post_id INTEGER NOT NULL,
-              author TEXT NOT NULL,
-              username TEXT NOT NULL DEFAULT 'ourlove',
-              content TEXT NOT NULL,
-              created_at TEXT
-            )
-          `).run();
-        } catch (tblErr) {}
 
         try {
           await env.DB.prepare("INSERT INTO comments (post_id, author, username, content, created_at) VALUES (?, ?, ?, ?, ?)")
@@ -626,6 +874,13 @@ export default {
             }
           }
         }
+
+        await sendMobilePush(env, ctx, {
+          title: `💬 ${author}님의 새 댓글`,
+          body: content,
+          clickUrl: url.origin,
+        });
+
         return jsonResponse({ success: true }, 200);
       } catch (e) {
         return jsonResponse({ error: `댓글 저장 오류: ${e.message}` }, 500);
@@ -642,22 +897,9 @@ export default {
       }
     }
 
-    // 7. [커플 Q&A API]
+    // 11. [커플 Q&A API]
     if (url.pathname === "/api/questions" && request.method === "GET") {
       try {
-        await env.DB.prepare(`
-          CREATE TABLE IF NOT EXISTS couple_questions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            question TEXT NOT NULL,
-            category TEXT DEFAULT '일상',
-            created_by TEXT DEFAULT '우리',
-            answer_hyoni TEXT DEFAULT '',
-            answer_hini TEXT DEFAULT '',
-            answered_at_hyoni TEXT DEFAULT '',
-            answered_at_hini TEXT DEFAULT '',
-            created_at TEXT
-          )
-        `).run();
         const { results } = await env.DB.prepare("SELECT * FROM couple_questions ORDER BY id DESC").all();
         if (results && results.length > 0) return jsonResponse(results);
         return jsonResponse(await getSettingJson("couple_questions_json", []));
@@ -712,19 +954,6 @@ export default {
 
         let newId = Date.now();
         try {
-          await env.DB.prepare(`
-            CREATE TABLE IF NOT EXISTS couple_questions (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              question TEXT NOT NULL,
-              category TEXT DEFAULT '일상',
-              created_by TEXT DEFAULT '우리',
-              answer_hyoni TEXT DEFAULT '',
-              answer_hini TEXT DEFAULT '',
-              answered_at_hyoni TEXT DEFAULT '',
-              answered_at_hini TEXT DEFAULT '',
-              created_at TEXT
-            )
-          `).run();
           const res = await env.DB.prepare("INSERT INTO couple_questions (question, category, created_by, created_at) VALUES (?, ?, ?, ?)")
             .bind(question, category, createdBy, nowIso)
             .run();
@@ -733,15 +962,8 @@ export default {
 
         const list = await getSettingJson("couple_questions_json", []);
         list.unshift({
-          id: newId,
-          question,
-          category,
-          created_by: createdBy,
-          answer_hyoni: "",
-          answer_hini: "",
-          answered_at_hyoni: "",
-          answered_at_hini: "",
-          created_at: nowIso,
+          id: newId, question, category, created_by: createdBy,
+          answer_hyoni: "", answer_hini: "", answered_at_hyoni: "", answered_at_hini: "", created_at: nowIso,
         });
         await saveSettingJson("couple_questions_json", list);
         return jsonResponse({ success: true, id: newId, question }, 200);
@@ -759,11 +981,8 @@ export default {
         if (!qId || !question) return jsonResponse({ error: "유효한 질문 정보를 입력하세요." }, 400);
 
         try {
-          await env.DB.prepare("UPDATE couple_questions SET question = ?, category = ? WHERE id = ?")
-            .bind(question, category, qId)
-            .run();
+          await env.DB.prepare("UPDATE couple_questions SET question = ?, category = ? WHERE id = ?").bind(question, category, qId).run();
         } catch (dbErr) {}
-
         const list = await getSettingJson("couple_questions_json", []);
         const target = list.find((item) => Number(item.id) === qId);
         if (target) {
@@ -792,23 +1011,9 @@ export default {
       }
     }
 
-    // 8. [데이트 장소 API]
+    // 12. [데이트 장소 API]
     if (url.pathname === "/api/places" && request.method === "GET") {
       try {
-        await env.DB.prepare(`
-          CREATE TABLE IF NOT EXISTS couple_places (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            category TEXT DEFAULT '맛집',
-            address TEXT DEFAULT '',
-            naver_map_url TEXT DEFAULT '',
-            notes TEXT DEFAULT '',
-            author TEXT DEFAULT '우리',
-            visited INTEGER DEFAULT 0,
-            rating INTEGER DEFAULT 5,
-            created_at TEXT
-          )
-        `).run();
         const { results } = await env.DB.prepare("SELECT * FROM couple_places ORDER BY id DESC").all();
         if (results && results.length > 0) return jsonResponse(results);
         return jsonResponse(await getSettingJson("couple_places_json", []));
@@ -830,25 +1035,10 @@ export default {
         const visited = reqData.visited ? 1 : 0;
         const rating = parseInt(reqData.rating || 5, 10);
         const nowIso = new Date().toISOString();
-
         if (!name) return jsonResponse({ error: "장소 또는 하고 싶은 일의 이름을 입력해주세요." }, 400);
 
         let newId = Date.now();
         try {
-          await env.DB.prepare(`
-            CREATE TABLE IF NOT EXISTS couple_places (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              name TEXT NOT NULL,
-              category TEXT DEFAULT '맛집',
-              address TEXT DEFAULT '',
-              naver_map_url TEXT DEFAULT '',
-              notes TEXT DEFAULT '',
-              author TEXT DEFAULT '우리',
-              visited INTEGER DEFAULT 0,
-              rating INTEGER DEFAULT 5,
-              created_at TEXT
-            )
-          `).run();
           const res = await env.DB.prepare(
             "INSERT INTO couple_places (name, category, address, naver_map_url, notes, author, visited, rating, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
           )
@@ -858,18 +1048,7 @@ export default {
         } catch (dbErr) {}
 
         const list = await getSettingJson("couple_places_json", []);
-        list.unshift({
-          id: newId,
-          name,
-          category,
-          address,
-          naver_map_url: naverMapUrl,
-          notes,
-          author,
-          visited,
-          rating,
-          created_at: nowIso,
-        });
+        list.unshift({ id: newId, name, category, address, naver_map_url: naverMapUrl, notes, author, visited, rating, created_at: nowIso });
         await saveSettingJson("couple_places_json", list);
         return jsonResponse({ success: true, id: newId, naver_map_url: naverMapUrl }, 200);
       } catch (e) {
@@ -913,7 +1092,6 @@ export default {
             .bind(name, category, address, naverMapUrl, notes, visited, rating, pId)
             .run();
         } catch (e) {}
-
         const list = await getSettingJson("couple_places_json", []);
         const target = list.find((item) => Number(item.id) === pId);
         if (target) {
@@ -941,22 +1119,9 @@ export default {
       }
     }
 
-    // 9. [하루 일정 & 챙길 물품 API]
+    // 13. [하루 일정 & 챙길 물품 API]
     if (url.pathname === "/api/planner" && request.method === "GET") {
       try {
-        await env.DB.prepare(`
-          CREATE TABLE IF NOT EXISTS daily_planner (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            plan_date TEXT NOT NULL UNIQUE,
-            title TEXT DEFAULT '',
-            timetable_json TEXT DEFAULT '[]',
-            packing_items_json TEXT DEFAULT '[]',
-            notes TEXT DEFAULT '',
-            created_at TEXT,
-            updated_at TEXT
-          )
-        `).run();
-
         const reqDate = url.searchParams.get("date");
         if (reqDate) {
           const row = await env.DB.prepare("SELECT * FROM daily_planner WHERE plan_date = ?").bind(reqDate).first();
@@ -981,30 +1146,12 @@ export default {
         const reqData = await request.json().catch(() => ({}));
         const planDate = String(reqData.plan_date || reqData.planDate || new Date().toISOString().split("T")[0]).trim();
         const title = String(reqData.title || `${planDate} 데이트 계획`).trim();
-        const timetableJson =
-          typeof reqData.timetable_json === "string"
-            ? reqData.timetable_json
-            : JSON.stringify(reqData.timetable || reqData.timetable_json || []);
-        const packingJson =
-          typeof reqData.packing_items_json === "string"
-            ? reqData.packing_items_json
-            : JSON.stringify(reqData.packing_items || reqData.packing_items_json || []);
+        const timetableJson = typeof reqData.timetable_json === "string" ? reqData.timetable_json : JSON.stringify(reqData.timetable || []);
+        const packingJson = typeof reqData.packing_items_json === "string" ? reqData.packing_items_json : JSON.stringify(reqData.packing_items || []);
         const notes = String(reqData.notes || "").trim();
         const nowIso = new Date().toISOString();
 
         try {
-          await env.DB.prepare(`
-            CREATE TABLE IF NOT EXISTS daily_planner (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              plan_date TEXT NOT NULL UNIQUE,
-              title TEXT DEFAULT '',
-              timetable_json TEXT DEFAULT '[]',
-              packing_items_json TEXT DEFAULT '[]',
-              notes TEXT DEFAULT '',
-              created_at TEXT,
-              updated_at TEXT
-            )
-          `).run();
           await env.DB.prepare(`
             INSERT INTO daily_planner (plan_date, title, timetable_json, packing_items_json, notes, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -1032,9 +1179,7 @@ export default {
       try {
         const { date } = await request.json();
         if (date) {
-          try {
-            await env.DB.prepare("DELETE FROM daily_planner WHERE plan_date = ?").bind(date).run();
-          } catch (e) {}
+          try { await env.DB.prepare("DELETE FROM daily_planner WHERE plan_date = ?").bind(date).run(); } catch (e) {}
           const allPlans = await getSettingJson("daily_planner_json", {});
           delete allPlans[date];
           await saveSettingJson("daily_planner_json", allPlans);
@@ -1045,21 +1190,9 @@ export default {
       }
     }
 
-    // 10. [사랑의 커플 쿠폰북 API]
+    // 14. [사랑의 커플 쿠폰북 API]
     if (url.pathname === "/api/coupons" && request.method === "GET") {
       try {
-        await env.DB.prepare(`
-          CREATE TABLE IF NOT EXISTS couple_coupons (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            description TEXT DEFAULT '',
-            issuer TEXT NOT NULL,
-            receiver TEXT NOT NULL,
-            status TEXT DEFAULT 'available',
-            used_at TEXT DEFAULT '',
-            created_at TEXT
-          )
-        `).run();
         const { results } = await env.DB.prepare("SELECT * FROM couple_coupons ORDER BY id DESC").all();
         if (results && results.length > 0) return jsonResponse(results);
         return jsonResponse(await getSettingJson("couple_coupons_json", []));
@@ -1098,18 +1231,6 @@ export default {
 
         let newId = Date.now();
         try {
-          await env.DB.prepare(`
-            CREATE TABLE IF NOT EXISTS couple_coupons (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              title TEXT NOT NULL,
-              description TEXT DEFAULT '',
-              issuer TEXT NOT NULL,
-              receiver TEXT NOT NULL,
-              status TEXT DEFAULT 'available',
-              used_at TEXT DEFAULT '',
-              created_at TEXT
-            )
-          `).run();
           const res = await env.DB.prepare(
             "INSERT INTO couple_coupons (title, description, issuer, receiver, status, created_at) VALUES (?, ?, ?, ?, 'available', ?)"
           )
@@ -1131,9 +1252,7 @@ export default {
       try {
         const { id } = await request.json();
         const cId = parseInt(id, 10);
-        try {
-          await env.DB.prepare("DELETE FROM couple_coupons WHERE id = ?").bind(cId).run();
-        } catch (e) {}
+        try { await env.DB.prepare("DELETE FROM couple_coupons WHERE id = ?").bind(cId).run(); } catch (e) {}
         const list = await getSettingJson("couple_coupons_json", []);
         await saveSettingJson("couple_coupons_json", list.filter((item) => Number(item.id) !== cId));
         return jsonResponse({ success: true });
@@ -1142,14 +1261,11 @@ export default {
       }
     }
 
-    // 11. [R2 미디어 서빙 - Cloudflare Edge Cache + ETag/304 최적화]
+    // 15. [R2 미디어 서빙 - Cloudflare Edge Cache + ETag/304]
     if (url.pathname.startsWith("/api/images/") && request.method === "GET") {
       const fileName = decodeURIComponent(url.pathname.replace("/api/images/", ""));
-      if (!fileName || fileName.includes("..")) {
-        return new Response("Invalid file", { status: 400 });
-      }
+      if (!fileName || fileName.includes("..")) return new Response("Invalid file", { status: 400 });
 
-      // Cloudflare Cache API 조회 (이미 인증된 요청만 여기 도달)
       const cache = caches.default;
       const cacheKey = new Request(`${url.origin}/__r2_cache/${encodeURIComponent(fileName)}`, { method: "GET" });
       const cachedRes = await cache.match(cacheKey);
@@ -1168,10 +1284,7 @@ export default {
       if (ifNoneMatch && object.httpEtag === ifNoneMatch) {
         return new Response(null, {
           status: 304,
-          headers: {
-            etag: object.httpEtag,
-            "Cache-Control": "private, max-age=31536000, immutable",
-          },
+          headers: { etag: object.httpEtag, "Cache-Control": "private, max-age=31536000, immutable" },
         });
       }
 
@@ -1185,7 +1298,6 @@ export default {
 
       const response = new Response(object.body, { headers });
       if (ctx && typeof ctx.waitUntil === "function") {
-        // 엣지 캐시에는 public max-age로 저장하여 R2 왕복 최소화 (접근 자체는 위 미들웨어가 보호)
         const cacheHeaders = new Headers(headers);
         cacheHeaders.set("Cache-Control", "public, max-age=31536000, immutable");
         ctx.waitUntil(cache.put(cacheKey, new Response(response.clone().body, { headers: cacheHeaders })));

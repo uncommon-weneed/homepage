@@ -3,6 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#FF7582">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Our Story">
+    <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💖</text></svg>">
     <title>Our Secret Space · 영원한 우리들의 이야기 💖</title>
 
@@ -417,50 +422,69 @@
                 padding-bottom: 60px;
             }
 
-            /* 데스크톱 사이드바 하단 프로필 미니 박스 */
-            .sidebar-profile-card {
-                margin-top: auto;
-                margin-bottom: 30px;
-                padding: 16px;
-                background: var(--bg-base);
-                border-radius: var(--radius-md);
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                border: 1px solid var(--border-light);
-            }
-            .sidebar-profile-avatar {
-                width: 44px;
-                height: 44px;
-                border-radius: 50%;
-                object-fit: cover;
-                border: 2px solid var(--primary);
-            }
-            .sidebar-profile-info h4 {
-                font-size: 0.95rem;
-                font-weight: 800;
-                color: var(--text-main);
-            }
-            .sidebar-profile-info p {
-                font-size: 0.8rem;
-                color: var(--primary);
-                font-weight: 600;
-            }
+        }
+
+        /* 데스크톱 사이드바 하단 프로필 미니 박스 (전역 스타일로 고정하여 F12/창 축소 시 확대 버그 완전 차단) */
+        .sidebar-profile-card {
+            margin-top: auto;
+            margin-bottom: 30px;
+            padding: 16px;
+            background: var(--bg-base);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid var(--border-light);
+            cursor: pointer;
+        }
+        .sidebar-profile-avatar {
+            width: 44px !important;
+            height: 44px !important;
+            min-width: 44px;
+            max-width: 44px;
+            max-height: 44px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+            border: 2px solid var(--primary);
+            display: block;
+        }
+        .sidebar-profile-info {
+            min-width: 0;
+            overflow: hidden;
+        }
+        .sidebar-profile-info h4 {
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sidebar-profile-info p {
+            font-size: 0.8rem;
+            color: var(--primary);
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         @media (max-width: 991px) {
-            .sidebar-profile-card {
+            body:not(.force-pc) .sidebar-profile-card {
                 display: none;
             }
         }
 
         /* ==========================================================================
-           [6. 시크릿 로그인 화면 (단일 비밀번호 전용)]
+           [6. 시크릿 로그인 화면 (0KB 순수 CSS 그라디언트로 초기 로딩 가속)]
            ========================================================================== */
         #auth-wall {
             position: fixed;
             inset: 0;
-            background: url('https://images.unsplash.com/photo-1518621736915-f3b1c41bfd00?q=80&w=1920&auto=format&fit=crop') center/cover no-repeat;
+            background: radial-gradient(circle at 18% 20%, rgba(255, 117, 130, 0.28) 0%, transparent 48%),
+                        radial-gradient(circle at 82% 78%, rgba(124, 152, 255, 0.24) 0%, transparent 50%),
+                        linear-gradient(135deg, #FFF5F7 0%, #FDE8EE 48%, #EEF3FF 100%);
             z-index: 99999;
             display: flex;
             align-items: center;
@@ -4419,7 +4443,315 @@
             box-shadow: 0 3px 10px var(--primary-soft);
         }
 
-</style>
+
+        /* ================= [v2: 캘린더 검색, 실시간 대화, 푸시 설정 스타일] ================= */
+        .cal-search-wrap {
+            margin-bottom: 16px;
+            background: #F8FAFD;
+            border: 1.5px solid var(--border-light);
+            border-radius: var(--radius-md);
+            padding: 12px;
+        }
+        .cal-search-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .cal-search-input-box {
+            flex: 1;
+            min-width: 170px;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .cal-search-input-box i {
+            position: absolute;
+            left: 12px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            pointer-events: none;
+        }
+        .cal-search-input {
+            width: 100%;
+            padding: 9px 34px 9px 34px;
+            border-radius: var(--radius-full);
+            border: 1.5px solid var(--border-light);
+            background: white;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .cal-search-input:focus {
+            border-color: var(--primary);
+        }
+        .cal-search-clear {
+            position: absolute;
+            right: 8px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .cal-search-clear.visible {
+            display: inline-flex;
+        }
+        .cal-search-select {
+            padding: 9px 12px;
+            border-radius: var(--radius-full);
+            border: 1.5px solid var(--border-light);
+            background: white;
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: var(--text-main);
+            outline: none;
+            cursor: pointer;
+        }
+        .cal-search-results {
+            margin-top: 10px;
+            max-height: 260px;
+            overflow-y: auto;
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .cal-search-results.open {
+            display: flex;
+        }
+        .cal-search-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: white;
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+        .cal-search-item:hover {
+            border-color: var(--primary);
+            transform: translateY(-1px);
+        }
+        .cal-search-item-main {
+            min-width: 0;
+            flex: 1;
+        }
+        .cal-search-item-top {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 3px;
+            flex-wrap: wrap;
+        }
+        .cal-search-date-badge {
+            font-size: 0.74rem;
+            font-weight: 800;
+            color: var(--primary);
+            background: var(--primary-light);
+            padding: 2px 8px;
+            border-radius: var(--radius-full);
+        }
+        .cal-search-cat-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text-sub);
+            background: #EDF2F7;
+            padding: 2px 7px;
+            border-radius: var(--radius-full);
+        }
+        .cal-search-title {
+            font-size: 0.92rem;
+            font-weight: 800;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cal-search-snippet {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cal-search-empty {
+            text-align: center;
+            padding: 14px;
+            font-size: 0.86rem;
+            color: var(--text-muted);
+        }
+
+        /* 헤더 실시간 대화 버튼 & 미읽음 배지 */
+        .header-chat-btn {
+            position: relative;
+        }
+        .chat-unread-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #E53E3E;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(229, 62, 62, 0.4);
+            pointer-events: none;
+        }
+
+        /* 실시간 커플 대화 모달 */
+        .chat-modal-content {
+            max-width: 480px !important;
+            height: min(82vh, 660px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-messages-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            background: #F6F8FC;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .chat-msg-row {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            max-width: 82%;
+        }
+        .chat-msg-row.mine {
+            align-self: flex-end;
+            align-items: flex-end;
+        }
+        .chat-sender-label {
+            font-size: 0.74rem;
+            font-weight: 800;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            padding: 0 4px;
+        }
+        .chat-bubble {
+            background: white;
+            color: var(--text-main);
+            padding: 10px 14px;
+            border-radius: 16px 16px 16px 4px;
+            font-size: 0.92rem;
+            line-height: 1.48;
+            word-break: break-word;
+            white-space: pre-wrap;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+            border: 1px solid var(--border-light);
+        }
+        .chat-msg-row.mine .chat-bubble {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark, #E85D6B));
+            color: white;
+            border-color: transparent;
+            border-radius: 16px 16px 4px 16px;
+        }
+        .chat-img-thumb {
+            max-width: 220px;
+            max-height: 220px;
+            border-radius: 12px;
+            margin-top: 6px;
+            object-fit: cover;
+            cursor: pointer;
+            display: block;
+            border: 1px solid rgba(0, 0, 0, 0.06);
+        }
+        .chat-msg-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            padding: 0 4px;
+        }
+        .chat-del-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            cursor: pointer;
+            padding: 0 2px;
+        }
+        .chat-del-btn:hover {
+            color: #E53E3E;
+        }
+        .chat-preview-strip {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            background: #FFF5F7;
+            border-top: 1px solid var(--border-light);
+        }
+        .chat-preview-strip.show {
+            display: flex;
+        }
+        .chat-preview-strip img {
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            object-fit: cover;
+        }
+        .chat-composer {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 14px;
+            background: white;
+            border-top: 1px solid var(--border-light);
+        }
+        .chat-composer input[type="text"] {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: var(--radius-full);
+            border: 1.5px solid var(--border-light);
+            font-size: 0.92rem;
+            outline: none;
+            background: #F9FAFD;
+        }
+        .chat-composer input[type="text"]:focus {
+            border-color: var(--primary);
+            background: white;
+        }
+        .chat-send-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: var(--primary);
+            color: white;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 0.98rem;
+            transition: transform 0.15s;
+        }
+        .chat-send-btn:active {
+            transform: scale(0.94);
+        }
+    </style>
 </head>
 <body>
 
@@ -4464,7 +4796,7 @@
         <div class="auth-card">
             <i class="fa-solid fa-heart auth-heart-icon"></i>
             <h1>Our Secret Place</h1>
-            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>우리 만의 암호를 입력해 주세요.</p>
+            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>우리만의 암호를 입력해 주세요.</p>
             <div class="auth-input-wrap">
                 <i class="fa-solid fa-lock"></i>
                 <input type="password" class="auth-input" id="l_pw" placeholder="비밀 암호 입력" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitLogin()" autofocus>
@@ -4567,6 +4899,10 @@
                     <i class="fa-regular fa-clock"></i>
                     <span id="top-clock">2026. 10. 03</span>
                 </div>
+                <button class="icon-btn header-chat-btn" id="headerChatBtn" onclick="openChatModal()" title="둘만의 실시간 대화">
+                    <i class="fa-solid fa-comments"></i>
+                    <span id="chatUnreadBadge" class="chat-unread-badge" style="display:none;">0</span>
+                </button>
                 <button class="icon-btn" id="quickViewModeBtn" onclick="toggleViewModeQuick()" title="PC / 모바일 화면 전환">
                     <i class="fa-solid fa-mobile-screen-button"></i>
                 </button>
@@ -4753,6 +5089,27 @@
                     <button class="cal-nav-btn" onclick="changeMonth(1)"><i class="fa-solid fa-chevron-right"></i></button>
                 </div>
                 
+                <!-- 캘린더 일정·기록 통합 검색바 -->
+                <div class="cal-search-wrap">
+                    <div class="cal-search-row">
+                        <div class="cal-search-input-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="calSearchInput" class="cal-search-input" placeholder="캘린더 일정·다이어리·사진 검색..." oninput="runCalendarSearch()">
+                            <button type="button" id="calSearchClearBtn" class="cal-search-clear" onclick="clearCalendarSearch()" title="검색어 지우기">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <select id="calSearchCat" class="cal-search-select" onchange="runCalendarSearch()">
+                            <option value="전체">전체</option>
+                            <option value="일정">📅 일정</option>
+                            <option value="다이어리">📝 다이어리</option>
+                            <option value="갤러리">📸 갤러리</option>
+                            <option value="일상">💬 일상</option>
+                        </select>
+                    </div>
+                    <div id="calSearchResults" class="cal-search-results"></div>
+                </div>
+
                 <div class="cal-grid" id="calendar-days">
                     <!-- 요일 및 날짜 동적 생성 -->
                 </div>
@@ -5245,6 +5602,36 @@
         </div>
     </div>
 
+    <!-- (3.5) 둘만의 실시간 대화(채팅) 모달 -->
+    <div class="modal-overlay" id="chatModal">
+        <div class="modal-content chat-modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-comments" style="color: var(--primary);"></i> 둘만의 실시간 대화</h3>
+                <button class="btn-close" onclick="closeChatModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="chatMessagesList" class="chat-messages-box">
+                <div class="cal-search-empty">대화 내용을 불러오는 중...</div>
+            </div>
+            <div id="chatImagePreviewWrap" class="chat-preview-strip">
+                <img id="chatImagePreview" src="" alt="첨부 미리보기">
+                <span style="font-size: 0.82rem; color: var(--text-sub); flex: 1;">사진이 첨부되었습니다 (WebP 자동 압축)</span>
+                <button type="button" class="icon-btn" onclick="clearChatImage()" title="첨부 취소" style="width: 30px; height: 30px;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="chat-composer">
+                <input type="file" id="chatImageInput" accept="image/*" style="display: none;" onchange="handleChatImageSelect(event)">
+                <button type="button" class="icon-btn" onclick="document.getElementById('chatImageInput').click()" title="사진 보내기" style="width: 40px; height: 40px; flex-shrink: 0;">
+                    <i class="fa-regular fa-image"></i>
+                </button>
+                <input type="text" id="chatMessageInput" placeholder="메시지를 입력하세요..." onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); sendChatMessage(); }">
+                <button type="button" id="chatSendBtn" class="chat-send-btn" onclick="sendChatMessage()" title="전송">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- (4) 설정 톱니바퀴 모달 (대폭 확장된 기능 탑재) -->
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
@@ -5385,6 +5772,51 @@
                                 <i class="fa-regular fa-calendar-check"></i> 기념일 알림 테스트
                             </button>
                         </div>
+                    </div>
+
+                    <!-- 6.5 휴대폰 알람 & PWA 앱 알림 설정 -->
+                    <div style="background: #F9FAFD; padding: 18px; border-radius: var(--radius-sm); border: 1.5px solid var(--border-light);">
+                        <h4 style="font-size: 1rem; font-weight: 800; margin-bottom: 6px; color: var(--text-main);">
+                            <i class="fa-solid fa-mobile-screen-button" style="color: var(--primary);"></i> 휴대폰 알람 &amp; 푸시 설정
+                        </h4>
+                        <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.5;">
+                            브라우저 알림을 켜두면 새 글·메시지가 올 때 기기 알림이 울립니다. 브라우저가 꺼져 있을 때도 휴대폰 푸시를 받으려면 무료 <b>ntfy</b> 앱의 나만의 토픽 이름을 입력하세요.
+                        </p>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 10px 12px; background: white; border-radius: 10px; border: 1px solid var(--border-light);">
+                            <div>
+                                <div style="font-size: 0.86rem; font-weight: 800; color: var(--text-main);">기기/브라우저 알림 권한</div>
+                                <div id="notifPermStatus" style="font-size: 0.78rem; color: var(--text-muted);">확인 중...</div>
+                            </div>
+                            <button type="button" class="btn-submit" style="width: auto; padding: 8px 14px; font-size: 0.82rem;" onclick="requestNotificationPermission(true)">
+                                <i class="fa-solid fa-bell"></i> 알림 켜기
+                            </button>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 10px;">
+                            <label class="form-label" style="font-size: 0.84rem;">휴대폰 백그라운드 푸시 토픽 (ntfy.sh)</label>
+                            <input type="text" id="settingNtfyTopic" class="form-input" placeholder="예: ourstory-secret-2026 (ntfy 앱에 동일하게 구독)">
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <button type="button" class="btn-submit" style="flex: 1; padding: 9px 12px; font-size: 0.84rem; background: var(--secondary);" onclick="savePushSettings()">
+                                <i class="fa-solid fa-floppy-disk"></i> 푸시 토픽 저장
+                            </button>
+                            <button type="button" class="btn-submit" style="flex: 1; padding: 9px 12px; font-size: 0.84rem; background: #1A202C;" onclick="testMobilePush()">
+                                <i class="fa-solid fa-paper-plane"></i> 휴대폰 알림 테스트
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 6.6 기존 대용량 사진 일괄 최적화 (WebP 압축) -->
+                    <div style="background: #F9FAFD; padding: 18px; border-radius: var(--radius-sm); border: 1.5px solid var(--border-light);">
+                        <h4 style="font-size: 1rem; font-weight: 800; margin-bottom: 6px; color: var(--text-main);">
+                            <i class="fa-solid fa-bolt" style="color: var(--primary);"></i> 기존 대용량 사진 일괄 최적화
+                        </h4>
+                        <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.5;">
+                            예전에 올라간 2~3MB 원본 사진들을 100~200KB WebP로 제자리 압축하여 첫 로딩 속도를 대폭 단축합니다. (주소 유지 · 화질 보존)
+                        </p>
+                        <button type="button" id="btnOptimizeLegacyImages" class="btn-submit" style="background: linear-gradient(135deg, #319795, #2C7A7B); padding: 11px; font-size: 0.9rem;" onclick="optimizeLegacyImages()">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> 대용량 사진 자동 최적화 실행
+                        </button>
+                        <div id="optimizeImgStatus" style="margin-top: 8px; font-size: 0.82rem; color: var(--text-sub); min-height: 18px;"></div>
                     </div>
 
                     <!-- 5. 시크릿 락 잠그기(로그아웃) -->
@@ -6038,20 +6470,13 @@
 
         function initApp() {
             startClock();
-            loadSettings();
-            loadPosts();
-            renderHomeUpcomingSchedule();
+            initPlannerDate();
+            registerServiceWorker();
+            updateNotifPermStatusUI();
+            loadBootstrapData();
             startBannerSlider();
-            requestNotificationPermission();
             startNotificationPolling();
             updateSidebarProfile();
-
-            // 신규 커플 기능 초기 로드
-            initPlannerDate();
-            loadPlannerData();
-            loadPlacesData();
-            loadQuestionsData();
-            loadCouponsData();
             
             if (siteSettings.floating_heart_emoji) {
                 currentHeartEmoji = siteSettings.floating_heart_emoji;
@@ -6421,44 +6846,118 @@
         });
 
         // ================= [설정 로드 & D-Day 기념일 계산] =================
+        function applySettingsToUI() {
+            initBannerSlider();
+            if (siteSettings.profile_1) document.getElementById('profile1').src = siteSettings.profile_1;
+            if (siteSettings.profile_2) document.getElementById('profile2').src = siteSettings.profile_2;
+
+            const names = siteSettings.couple_names || "정희원 & 정효재";
+            document.getElementById('coupleNamesText').innerText = names;
+            document.getElementById('settingNames').value = names;
+
+            if (siteSettings.dday_date) {
+                document.getElementById('settingDday').value = siteSettings.dday_date;
+                calculateDday(siteSettings.dday_date);
+            }
+
+            const ntfyInput = document.getElementById('settingNtfyTopic');
+            if (ntfyInput) ntfyInput.value = siteSettings.push_ntfy_topic || '';
+
+            try { timelineData = siteSettings.timeline_data ? JSON.parse(siteSettings.timeline_data) : []; } catch(e){}
+            try { bucketData = siteSettings.bucket_list ? JSON.parse(siteSettings.bucket_list) : []; } catch(e){}
+            renderTimeline();
+            renderBucketList();
+            previewAnniversaries();
+            updateSidebarProfile();
+            if (siteSettings.floating_heart_emoji) {
+                currentHeartEmoji = siteSettings.floating_heart_emoji;
+                const hIcon = document.getElementById('floatingHeartIcon');
+                if (hIcon) hIcon.innerText = currentHeartEmoji;
+            }
+            if (siteSettings.floating_heart_text) {
+                currentHeartText = siteSettings.floating_heart_text;
+                const hText = document.getElementById('floatingHeartText');
+                const hInput = document.getElementById('settingHeartText');
+                if (hText) hText.innerText = currentHeartText;
+                if (hInput) hInput.value = currentHeartText;
+            }
+        }
+
         async function loadSettings() {
             try {
                 const res = await fetch('/api/settings', { cache: 'no-store' });
+                if (!res.ok) return;
                 siteSettings = await res.json();
-                
-                initBannerSlider();
-                if (siteSettings.profile_1) document.getElementById('profile1').src = siteSettings.profile_1;
-                if (siteSettings.profile_2) document.getElementById('profile2').src = siteSettings.profile_2;
-
-                const names = siteSettings.couple_names || "정희원 & 정효재";
-                document.getElementById('coupleNamesText').innerText = names;
-                document.getElementById('settingNames').value = names;
-
-                if (siteSettings.dday_date) {
-                    document.getElementById('settingDday').value = siteSettings.dday_date;
-                    calculateDday(siteSettings.dday_date);
-                }
-
-                try { timelineData = siteSettings.timeline_data ? JSON.parse(siteSettings.timeline_data) : []; } catch(e){}
-                try { bucketData = siteSettings.bucket_list ? JSON.parse(siteSettings.bucket_list) : []; } catch(e){}
-                renderTimeline();
-                renderBucketList();
-                previewAnniversaries();
-                updateSidebarProfile();
-                if (siteSettings.floating_heart_emoji) {
-                    currentHeartEmoji = siteSettings.floating_heart_emoji;
-                    const hIcon = document.getElementById('floatingHeartIcon');
-                    if (hIcon) hIcon.innerText = currentHeartEmoji;
-                }
-                if (siteSettings.floating_heart_text) {
-                    currentHeartText = siteSettings.floating_heart_text;
-                    const hText = document.getElementById('floatingHeartText');
-                    const hInput = document.getElementById('settingHeartText');
-                    if (hText) hText.innerText = currentHeartText;
-                    if (hInput) hInput.value = currentHeartText;
-                }
-
+                applySettingsToUI();
             } catch(e) {}
+        }
+
+        // [v2 성능 최적화] 초기 7개 API 호출을 단 1회 /api/bootstrap 배치 요청으로 통합
+        async function loadBootstrapData() {
+            const targetDate = currentPlannerDate || getFormattedDate(new Date());
+            try {
+                const res = await fetch(`/api/bootstrap?date=${encodeURIComponent(targetDate)}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error('bootstrap_failed');
+                const data = await res.json();
+
+                if (data.settings && typeof data.settings === 'object') {
+                    siteSettings = data.settings;
+                    applySettingsToUI();
+                }
+                if (Array.isArray(data.posts)) postsData = data.posts;
+                if (Array.isArray(data.comments)) commentsData = data.comments;
+                if (document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
+                if (document.getElementById('view-board').classList.contains('active')) renderBoardList();
+                renderHomeUpcomingSchedule();
+                if (postsData.length > 0) localStorage.setItem('last_post_id', postsData[0].id);
+                checkUpcomingSchedule();
+
+                if (data.todayPlan && data.todayPlan.plan_date) {
+                    plannerData[targetDate] = {
+                        plan_date: data.todayPlan.plan_date,
+                        title: data.todayPlan.title || `${targetDate} 데이트 계획`,
+                        timetable: typeof data.todayPlan.timetable_json === 'string' ? JSON.parse(data.todayPlan.timetable_json || '[]') : (data.todayPlan.timetable || []),
+                        packing_items: typeof data.todayPlan.packing_items_json === 'string' ? JSON.parse(data.todayPlan.packing_items_json || '[]') : (data.todayPlan.packing_items || []),
+                        notes: data.todayPlan.notes || ''
+                    };
+                }
+                renderPlannerView();
+
+                if (Array.isArray(data.places)) placesData = data.places;
+                renderPlacesList();
+                renderHomePlacesSummary();
+
+                if (Array.isArray(data.questions)) questionsData = data.questions;
+                renderQuestionsList();
+                renderHomeQaSummary();
+
+                if (Array.isArray(data.coupons)) couponsData = data.coupons;
+                renderCouponsList();
+                renderHomeCouponSummary();
+
+                if (Array.isArray(data.chats)) {
+                    chatMessages = data.chats;
+                    const lastChat = chatMessages[chatMessages.length - 1];
+                    const lastReadId = parseInt(localStorage.getItem('last_read_chat_id') || '0', 10);
+                    if (lastChat && lastReadId > 0) {
+                        const myName = (user && user.fullName) ? user.fullName : '';
+                        unreadChatCount = chatMessages.filter(m => m.id > lastReadId && m.sender !== myName).length;
+                    } else if (lastChat) {
+                        localStorage.setItem('last_read_chat_id', String(lastChat.id));
+                        unreadChatCount = 0;
+                    }
+                    updateChatUnreadBadge();
+                }
+            } catch (e) {
+                // 구버전 서버 호환용 폴백
+                loadSettings();
+                loadPosts();
+                loadPlannerData();
+                loadPlacesData();
+                loadQuestionsData();
+                loadCouponsData();
+                loadChatMessages(0);
+            }
         }
 
         function calculateDday(dateStr) {
@@ -8293,87 +8792,175 @@
             }
         }
 
-        // ================= [새 소식 푸시 알림 폴링] =================
-        function requestNotificationPermission() {
-            if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
-                Notification.requestPermission();
+        // ================= [PWA 서비스 워커 & 휴대폰/브라우저 알림] =================
+        let swRegistration = null;
+        async function registerServiceWorker() {
+            if (!('serviceWorker' in navigator)) return;
+            try {
+                swRegistration = await navigator.serviceWorker.register('/sw.js');
+            } catch (e) {}
+        }
+
+        function updateNotifPermStatusUI() {
+            const el = document.getElementById('notifPermStatus');
+            if (!el) return;
+            if (!('Notification' in window)) {
+                el.innerText = '이 브라우저는 웹 알림을 지원하지 않습니다 (ntfy 앱 사용 권장)';
+                return;
+            }
+            if (Notification.permission === 'granted') {
+                el.innerText = '✅ 허용됨 (새 글·메시지 시 알림 표시)';
+                el.style.color = '#2F855A';
+            } else if (Notification.permission === 'denied') {
+                el.innerText = '⛔ 차단됨 (브라우저 사이트 설정에서 허용 필요)';
+                el.style.color = '#E53E3E';
+            } else {
+                el.innerText = '아직 설정되지 않음 (오른쪽 버튼으로 허용)';
+                el.style.color = 'var(--text-muted)';
             }
         }
-        // [최적화] 경량 /api/sync 폴링 (20초 주기, 백그라운드 탭 일시정지, 변경 시에만 전체 조회)
-        let lastSyncSignature = '';
-        function startNotificationPolling() {
-            setInterval(async () => {
-                if (document.hidden) return;
-                try {
-                    const syncRes = await fetch('/api/sync', { cache: 'no-store' });
-                    if (syncRes.status === 401) return;
-                    if (!syncRes.ok) return;
-                    const meta = await syncRes.json();
-                    const sig = `${meta.latestPostId}:${meta.postCount}:${meta.latestCommentId}:${meta.commentCount}`;
-                    if (!lastSyncSignature) {
-                        lastSyncSignature = sig;
-                        if (meta.latestPostId) localStorage.setItem('last_post_id', meta.latestPostId);
-                        if (meta.latestCommentId) localStorage.setItem('last_comm_id', meta.latestCommentId);
-                        return;
-                    }
-                    if (sig === lastSyncSignature) return;
-                    lastSyncSignature = sig;
 
+        async function requestNotificationPermission(interactive = false) {
+            if (!('Notification' in window)) {
+                if (interactive) showToast('이 브라우저는 알림을 지원하지 않습니다. 아래 ntfy 토픽을 이용해주세요.');
+                updateNotifPermStatusUI();
+                return;
+            }
+            if (Notification.permission === 'granted') {
+                updateNotifPermStatusUI();
+                if (interactive) {
+                    sendLocalDeviceNotification('Our Secret Space 💖', '기기 알림이 정상적으로 활성화되어 있습니다!');
+                    showToast('알림이 이미 켜져 있습니다! 테스트 알림을 보냈어요 🔔');
+                }
+                return;
+            }
+            if (Notification.permission === 'denied') {
+                updateNotifPermStatusUI();
+                if (interactive) showToast('브라우저 주소창 왼쪽 자물쇠 메뉴에서 알림을 "허용"으로 바꿔주세요.');
+                return;
+            }
+            try {
+                const perm = await Notification.requestPermission();
+                updateNotifPermStatusUI();
+                if (interactive) {
+                    if (perm === 'granted') {
+                        sendLocalDeviceNotification('Our Secret Space 💖', '알림이 켜졌습니다! 이제 새 소식을 바로 알려드릴게요.');
+                        showToast('알림이 허용되었습니다! 🔔');
+                    } else {
+                        showToast('알림 권한이 거부되었습니다.');
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function sendLocalDeviceNotification(title, body) {
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+            try {
+                if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                    navigator.serviceWorker.controller.postMessage({
+                        type: 'SHOW_NOTIFICATION',
+                        title,
+                        body,
+                        url: '/'
+                    });
+                    return;
+                }
+                if (swRegistration && swRegistration.showNotification) {
+                    swRegistration.showNotification(title, { body, tag: 'our-story-alert' });
+                    return;
+                }
+                new Notification(title, { body });
+            } catch (e) {}
+        }
+
+        // [최적화] 경량 /api/sync 폴링 (채팅 열림 시 5초, 평시 15초, 변경 시에만 해당 리소스 조회)
+        let lastPostCommSig = '';
+        let lastChatSig = '';
+        let syncPollTimer = null;
+        async function runSyncPollOnce() {
+            if (document.hidden) return;
+            try {
+                const syncRes = await fetch('/api/sync', { cache: 'no-store' });
+                if (syncRes.status === 401 || !syncRes.ok) return;
+                const meta = await syncRes.json();
+
+                // 1) 게시글·댓글 변경 감지
+                const postSig = `${meta.latestPostId || 0}:${meta.postCount || 0}:${meta.latestCommentId || 0}:${meta.commentCount || 0}`;
+                if (!lastPostCommSig) {
+                    lastPostCommSig = postSig;
+                    if (meta.latestPostId) localStorage.setItem('last_post_id', meta.latestPostId);
+                    if (meta.latestCommentId) localStorage.setItem('last_comm_id', meta.latestCommentId);
+                } else if (postSig !== lastPostCommSig) {
+                    lastPostCommSig = postSig;
                     const [rp, rc] = await Promise.all([
                         fetch('/api/posts', { cache: 'no-store' }),
                         fetch('/api/comments', { cache: 'no-store' })
                     ]);
-                    if (!rp.ok || !rc.ok) return;
-                    const latestPosts = await rp.json();
-                    const latestComms = await rc.json();
-                    if (!Array.isArray(latestPosts) || !Array.isArray(latestComms)) return;
-
-                    const lastSeenPostId = parseInt(localStorage.getItem('last_post_id') || '0', 10);
-                    let isPartnerPost = false;
-                    if (latestPosts.length > 0) {
-                        const topPost = latestPosts[0];
-                        if (lastSeenPostId && topPost.id > lastSeenPostId) {
-                            if (user && !(topPost.author || '').includes(user.fullName)) isPartnerPost = true;
-                        }
-                        localStorage.setItem('last_post_id', topPost.id);
-                    }
-                    if (latestComms.length > 0) {
-                        localStorage.setItem('last_comm_id', latestComms[latestComms.length - 1].id);
-                    }
-
-                    postsData = latestPosts;
-                    commentsData = latestComms;
-
-                    if (currentView === 'home') renderHomeUpcomingSchedule();
-                    if (currentView === 'calendar') renderCalendar();
-                    if (currentView === 'board') renderBoardList();
-
-                    const detailModal = document.getElementById('detailModal');
-                    if (detailModal && detailModal.classList.contains('active') && activePost) {
-                        renderComments();
-                    }
-
-                    if (isPartnerPost) {
-                        const topPost = latestPosts[0];
-                        const postTitle = topPost ? ((topPost.author || '').split('|')[2] || '새로운 추억') : '새 글';
-                        showInteractiveToast({
-                            icon: 'fa-solid fa-heart',
-                            title: '상대방이 새로운 추억을 남겼어요! 💌',
-                            desc: `"${postTitle}" 탭하여 바로 확인해보세요.`,
-                            actionText: '지금 보기 ❯',
-                            onClick: () => {
-                                if (topPost) openDetail(topPost.id);
-                                else switchView('board', document.querySelector('.nav-item[data-view="board"]'));
+                    if (rp.ok && rc.ok) {
+                        const latestPosts = await rp.json();
+                        const latestComms = await rc.json();
+                        if (Array.isArray(latestPosts) && Array.isArray(latestComms)) {
+                            const lastSeenPostId = parseInt(localStorage.getItem('last_post_id') || '0', 10);
+                            let isPartnerPost = false;
+                            if (latestPosts.length > 0) {
+                                const topPost = latestPosts[0];
+                                if (lastSeenPostId && topPost.id > lastSeenPostId) {
+                                    if (user && !(topPost.author || '').includes(user.fullName)) isPartnerPost = true;
+                                }
+                                localStorage.setItem('last_post_id', topPost.id);
                             }
-                        });
-                        if ("Notification" in window && Notification.permission === "granted") {
-                            new Notification("Our Secret Space 💖", {
-                                body: `상대방이 "${postTitle}"을(를) 남겼어요!`
-                            });
+                            if (latestComms.length > 0) {
+                                localStorage.setItem('last_comm_id', latestComms[latestComms.length - 1].id);
+                            }
+                            postsData = latestPosts;
+                            commentsData = latestComms;
+                            if (currentView === 'home') renderHomeUpcomingSchedule();
+                            if (currentView === 'calendar') renderCalendar();
+                            if (currentView === 'board') renderBoardList();
+                            const detailModal = document.getElementById('detailModal');
+                            if (detailModal && detailModal.classList.contains('active') && activePost) {
+                                renderComments();
+                            }
+                            if (isPartnerPost) {
+                                const topPost = latestPosts[0];
+                                const postTitle = topPost ? ((topPost.author || '').split('|')[2] || '새로운 추억') : '새 글';
+                                showInteractiveToast({
+                                    icon: 'fa-solid fa-heart',
+                                    title: '상대방이 새로운 추억을 남겼어요! 💌',
+                                    desc: `"${postTitle}" 탭하여 바로 확인해보세요.`,
+                                    actionText: '지금 보기 ❯',
+                                    onClick: () => {
+                                        if (topPost) openDetail(topPost.id);
+                                        else switchView('board', document.querySelector('.nav-item[data-view="board"]'));
+                                    }
+                                });
+                                sendLocalDeviceNotification("Our Secret Space 💖", `상대방이 "${postTitle}"을(를) 남겼어요!`);
+                            }
                         }
                     }
-                } catch (e) {}
-            }, 20000);
+                }
+
+                // 2) 실시간 대화 변경 감지
+                const chatSig = `${meta.latestChatId || 0}:${meta.chatCount || 0}`;
+                if (!lastChatSig) {
+                    lastChatSig = chatSig;
+                } else if (chatSig !== lastChatSig) {
+                    lastChatSig = chatSig;
+                    await syncIncomingChatMessages();
+                }
+            } catch (e) {}
+        }
+
+        function startNotificationPolling() {
+            if (syncPollTimer) clearTimeout(syncPollTimer);
+            const scheduleNext = () => {
+                const intervalMs = isChatModalOpen ? 5000 : 15000;
+                syncPollTimer = setTimeout(async () => {
+                    await runSyncPollOnce();
+                    scheduleNext();
+                }, intervalMs);
+            };
+            scheduleNext();
         }
 
 
@@ -9757,6 +10344,430 @@
             `;
         }
 
+
+        // ==========================================================================
+        // [24. v2 캘린더 키워드·카테고리 통합 검색]
+        // ==========================================================================
+        function runCalendarSearch() {
+            const inputEl = document.getElementById('calSearchInput');
+            const catEl = document.getElementById('calSearchCat');
+            const resEl = document.getElementById('calSearchResults');
+            const clearBtn = document.getElementById('calSearchClearBtn');
+            if (!inputEl || !resEl) return;
+
+            const keyword = inputEl.value.trim().toLowerCase();
+            const catFilter = catEl ? catEl.value : '전체';
+            if (clearBtn) clearBtn.classList.toggle('visible', keyword.length > 0 || catFilter !== '전체');
+
+            if (!keyword && catFilter === '전체') {
+                resEl.classList.remove('open');
+                resEl.innerHTML = '';
+                return;
+            }
+
+            const matches = (postsData || []).filter(p => {
+                const prts = (p.author || '').split('|');
+                const authorName = (prts[0] || '').toLowerCase();
+                const title = (prts[2] || '').toLowerCase();
+                const cat = prts[3] || '일상';
+                const dateStr = (prts[4] || '').toLowerCase();
+                const content = (p.content || '').toLowerCase();
+
+                if (catFilter !== '전체' && cat !== catFilter) return false;
+                if (!keyword) return true;
+                return title.includes(keyword) || content.includes(keyword) || authorName.includes(keyword) || dateStr.includes(keyword);
+            }).sort((a, b) => {
+                const da = ((a.author || '').split('|')[4] || '');
+                const db = ((b.author || '').split('|')[4] || '');
+                return db.localeCompare(da);
+            });
+
+            resEl.classList.add('open');
+            if (matches.length === 0) {
+                resEl.innerHTML = `<div class="cal-search-empty">검색 결과가 없습니다. 다른 단어로 찾아보세요 🔍</div>`;
+                return;
+            }
+
+            resEl.innerHTML = matches.slice(0, 30).map(p => {
+                const prts = (p.author || '').split('|');
+                const title = escapeHtml(prts[2] || '기록');
+                const cat = escapeHtml(prts[3] || '일상');
+                const dateStr = escapeHtml(prts[4] || '');
+                const snippet = escapeHtml((p.content || '').replace(/\s+/g, ' ').slice(0, 60));
+                return `
+                    <div class="cal-search-item" onclick="jumpToCalendarDate('${dateStr}', ${Number(p.id)})">
+                        <div class="cal-search-item-main">
+                            <div class="cal-search-item-top">
+                                <span class="cal-search-date-badge">${dateStr || '날짜 없음'}</span>
+                                <span class="cal-search-cat-badge">${cat}</span>
+                            </div>
+                            <div class="cal-search-title">${title}</div>
+                            ${snippet ? `<div class="cal-search-snippet">${snippet}</div>` : ''}
+                        </div>
+                        <i class="fa-solid fa-chevron-right" style="color: var(--text-muted); font-size: 0.85rem;"></i>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function clearCalendarSearch() {
+            const inputEl = document.getElementById('calSearchInput');
+            const catEl = document.getElementById('calSearchCat');
+            const resEl = document.getElementById('calSearchResults');
+            const clearBtn = document.getElementById('calSearchClearBtn');
+            if (inputEl) inputEl.value = '';
+            if (catEl) catEl.value = '전체';
+            if (clearBtn) clearBtn.classList.remove('visible');
+            if (resEl) {
+                resEl.classList.remove('open');
+                resEl.innerHTML = '';
+            }
+        }
+
+        function jumpToCalendarDate(dateStr, postId) {
+            if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+                const [y, m] = dateStr.split('-').map(Number);
+                currentCalDate = new Date(y, m - 1, 1);
+                renderCalendar();
+                openDayView(dateStr);
+                const panel = document.getElementById('calDaySlidePanel');
+                if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } else if (postId) {
+                openDetail(postId);
+            }
+        }
+
+        // ==========================================================================
+        // [25. v2 둘만의 실시간 대화(채팅)]
+        // ==========================================================================
+        let chatMessages = [];
+        let chatSelectedFile = null;
+        let unreadChatCount = 0;
+        let isChatModalOpen = false;
+
+        function updateChatUnreadBadge() {
+            const badge = document.getElementById('chatUnreadBadge');
+            if (!badge) return;
+            if (unreadChatCount > 0) {
+                badge.innerText = unreadChatCount > 99 ? '99+' : String(unreadChatCount);
+                badge.style.display = 'inline-flex';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function markChatsAsRead() {
+            unreadChatCount = 0;
+            updateChatUnreadBadge();
+            if (chatMessages.length > 0) {
+                const maxId = chatMessages[chatMessages.length - 1].id;
+                localStorage.setItem('last_read_chat_id', String(maxId));
+            }
+        }
+
+        async function openChatModal() {
+            isChatModalOpen = true;
+            showModal('chatModal');
+            await loadChatMessages(0);
+            markChatsAsRead();
+            startNotificationPolling();
+            const inp = document.getElementById('chatMessageInput');
+            if (inp) setTimeout(() => inp.focus(), 120);
+        }
+
+        function closeChatModal() {
+            isChatModalOpen = false;
+            hideModal('chatModal');
+            startNotificationPolling();
+        }
+
+        async function loadChatMessages(afterId = 0) {
+            try {
+                const url = afterId > 0 ? `/api/chat?afterId=${afterId}` : '/api/chat';
+                const res = await fetch(url, { cache: 'no-store' });
+                if (!res.ok) return;
+                const rows = await res.json();
+                if (!Array.isArray(rows)) return;
+                if (afterId > 0) {
+                    const existingIds = new Set(chatMessages.map(m => m.id));
+                    rows.forEach(r => { if (!existingIds.has(r.id)) chatMessages.push(r); });
+                } else {
+                    chatMessages = rows;
+                }
+                renderChatMessages();
+            } catch (e) {}
+        }
+
+        async function syncIncomingChatMessages() {
+            const lastId = chatMessages.length > 0 ? chatMessages[chatMessages.length - 1].id : 0;
+            try {
+                const res = await fetch(lastId > 0 ? `/api/chat?afterId=${lastId}` : '/api/chat', { cache: 'no-store' });
+                if (!res.ok) return;
+                const rows = await res.json();
+                if (!Array.isArray(rows) || rows.length === 0) return;
+
+                const existingIds = new Set(chatMessages.map(m => m.id));
+                const newRows = rows.filter(r => !existingIds.has(r.id));
+                if (newRows.length === 0) return;
+
+                chatMessages.push(...newRows);
+                const myName = (user && user.fullName) ? user.fullName : '';
+                const partnerMsgs = newRows.filter(m => m.sender !== myName);
+
+                if (isChatModalOpen) {
+                    renderChatMessages();
+                    markChatsAsRead();
+                } else if (partnerMsgs.length > 0) {
+                    unreadChatCount += partnerMsgs.length;
+                    updateChatUnreadBadge();
+                    const latest = partnerMsgs[partnerMsgs.length - 1];
+                    const previewText = latest.message || '사진을 보냈습니다 📸';
+                    showInteractiveToast({
+                        icon: 'fa-solid fa-comments',
+                        title: `💬 ${latest.sender}님의 새 메시지`,
+                        desc: previewText,
+                        actionText: '답장하기 ❯',
+                        onClick: () => openChatModal()
+                    });
+                    sendLocalDeviceNotification(`💬 ${latest.sender}님의 새 메시지`, previewText);
+                }
+            } catch (e) {}
+        }
+
+        function formatChatTime(isoStr) {
+            if (!isoStr) return '';
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '';
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
+        }
+
+        function renderChatMessages() {
+            const box = document.getElementById('chatMessagesList');
+            if (!box) return;
+            if (!chatMessages || chatMessages.length === 0) {
+                box.innerHTML = `<div class="cal-search-empty">아직 대화가 없어요. 첫 메시지를 보내보세요! 💬</div>`;
+                return;
+            }
+            const myName = (user && user.fullName) ? user.fullName : '';
+            box.innerHTML = chatMessages.map(m => {
+                const isMine = myName && m.sender === myName;
+                const imgHtml = m.image_url
+                    ? `<img src="${safeUrl(m.image_url)}" class="chat-img-thumb" alt="채팅 사진" loading="lazy" onclick="window.open('${safeUrl(m.image_url)}', '_blank')">`
+                    : '';
+                const textHtml = m.message ? `<div>${escapeHtml(m.message)}</div>` : '';
+                return `
+                    <div class="chat-msg-row ${isMine ? 'mine' : ''}">
+                        ${!isMine ? `<div class="chat-sender-label">${escapeHtml(m.sender || '상대방')}</div>` : ''}
+                        <div class="chat-bubble">
+                            ${textHtml}
+                            ${imgHtml}
+                        </div>
+                        <div class="chat-msg-meta">
+                            <span>${formatChatTime(m.created_at)}</span>
+                            ${isMine ? `<button type="button" class="chat-del-btn" onclick="deleteChatMessage(${Number(m.id)})" title="삭제">삭제</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function handleChatImageSelect(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            chatSelectedFile = file;
+            const prevWrap = document.getElementById('chatImagePreviewWrap');
+            const prevImg = document.getElementById('chatImagePreview');
+            if (prevImg) prevImg.src = URL.createObjectURL(file);
+            if (prevWrap) prevWrap.classList.add('show');
+        }
+
+        function clearChatImage() {
+            chatSelectedFile = null;
+            const inp = document.getElementById('chatImageInput');
+            if (inp) inp.value = '';
+            const prevWrap = document.getElementById('chatImagePreviewWrap');
+            if (prevWrap) prevWrap.classList.remove('show');
+        }
+
+        async function sendChatMessage() {
+            const inp = document.getElementById('chatMessageInput');
+            const sendBtn = document.getElementById('chatSendBtn');
+            const msg = inp ? inp.value.trim() : '';
+            if (!msg && !chatSelectedFile) return;
+
+            const sender = (user && user.fullName) ? user.fullName : '우리';
+            if (sendBtn) sendBtn.disabled = true;
+
+            try {
+                let res;
+                if (chatSelectedFile) {
+                    const compressed = await compressImageFile(chatSelectedFile, 1280, 0.80);
+                    const fd = new FormData();
+                    fd.append('sender', sender);
+                    fd.append('message', msg);
+                    fd.append('image', compressed);
+                    res = await fetch('/api/chat', { method: 'POST', body: fd });
+                } else {
+                    res = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ sender, message: msg })
+                    });
+                }
+
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(data.error || '메시지 전송에 실패했습니다.');
+                    return;
+                }
+                if (inp) inp.value = '';
+                clearChatImage();
+                chatMessages.push({
+                    id: data.id,
+                    sender: data.sender,
+                    message: data.message,
+                    image_url: data.image_url || '',
+                    created_at: data.created_at
+                });
+                renderChatMessages();
+                markChatsAsRead();
+            } catch (e) {
+                showToast('네트워크 오류로 메시지를 보내지 못했습니다.');
+            } finally {
+                if (sendBtn) sendBtn.disabled = false;
+            }
+        }
+
+        async function deleteChatMessage(id) {
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id })
+                });
+                if (res.ok) {
+                    chatMessages = chatMessages.filter(m => m.id !== id);
+                    renderChatMessages();
+                }
+            } catch (e) {}
+        }
+
+        // ==========================================================================
+        // [26. v2 휴대폰 푸시(ntfy) 설정 & 기존 대용량 사진 1클릭 일괄 WebP 최적화]
+        // ==========================================================================
+        async function savePushSettings() {
+            const inp = document.getElementById('settingNtfyTopic');
+            const topic = inp ? inp.value.trim() : '';
+            try {
+                const res = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: 'push_ntfy_topic', value: topic })
+                });
+                if (res.ok) {
+                    siteSettings.push_ntfy_topic = topic;
+                    showToast(topic ? '휴대폰 푸시 토픽이 저장되었습니다! 📱' : '푸시 토픽이 해제되었습니다.');
+                } else {
+                    showToast('저장에 실패했습니다.');
+                }
+            } catch (e) {
+                showToast('네트워크 오류가 발생했습니다.');
+            }
+        }
+
+        async function testMobilePush() {
+            const inp = document.getElementById('settingNtfyTopic');
+            const topic = inp ? inp.value.trim() : '';
+            if (topic && topic !== (siteSettings.push_ntfy_topic || '')) {
+                await savePushSettings();
+            }
+            try {
+                const res = await fetch('/api/push/test', { method: 'POST' });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    showToast('휴대폰으로 테스트 푸시를 발송했습니다! 📱🔔');
+                } else {
+                    showToast(data.error || '먼저 푸시 토픽을 입력하고 저장해주세요.');
+                }
+            } catch (e) {
+                showToast('푸시 테스트 요청 중 오류가 발생했습니다.');
+            }
+        }
+
+        async function optimizeLegacyImages() {
+            const btn = document.getElementById('btnOptimizeLegacyImages');
+            const statusEl = document.getElementById('optimizeImgStatus');
+            if (!btn || !statusEl) return;
+
+            // 사이트 내 모든 내부 R2 이미지 URL 수집
+            const urlSet = new Set();
+            const collect = (u) => {
+                if (typeof u === 'string' && u.startsWith('/api/images/')) {
+                    urlSet.add(u.split('?')[0]);
+                }
+            };
+            collect(siteSettings.profile_1);
+            collect(siteSettings.profile_2);
+            (bannerImagesList || []).forEach(collect);
+            (postsData || []).forEach(p => {
+                collect(p.image_url);
+                if (p.image_url && p.image_url.trim().startsWith('[')) {
+                    try { JSON.parse(p.image_url).forEach(collect); } catch (e) {}
+                }
+            });
+
+            const urls = Array.from(urlSet);
+            if (urls.length === 0) {
+                statusEl.innerText = '최적화할 내부 이미지가 없습니다.';
+                return;
+            }
+
+            btn.disabled = true;
+            let optimizedCount = 0;
+            let skippedCount = 0;
+            let totalSavedBytes = 0;
+
+            try {
+                for (let i = 0; i < urls.length; i++) {
+                    const imgUrl = urls[i];
+                    statusEl.innerText = `검사 중 (${i + 1}/${urls.length})...`;
+                    try {
+                        const r = await fetch(imgUrl, { cache: 'no-store' });
+                        if (!r.ok) { skippedCount++; continue; }
+                        const blob = await r.blob();
+                        if (blob.size < 250 * 1024) {
+                            skippedCount++;
+                            continue;
+                        }
+                        const origFile = new File([blob], 'legacy.jpg', { type: blob.type || 'image/jpeg' });
+                        const compressed = await compressImageFile(origFile, 1400, 0.80);
+                        if (compressed.size >= blob.size * 0.9) {
+                            skippedCount++;
+                            continue;
+                        }
+                        statusEl.innerText = `압축 업로드 중 (${i + 1}/${urls.length}) · ${(blob.size / 1048576).toFixed(1)}MB → ${(compressed.size / 1024).toFixed(0)}KB`;
+                        const fd = new FormData();
+                        fd.append('targetUrl', imgUrl);
+                        fd.append('image', compressed);
+                        const upRes = await fetch('/api/admin/optimize-image', { method: 'POST', body: fd });
+                        if (upRes.ok) {
+                            optimizedCount++;
+                            totalSavedBytes += (blob.size - compressed.size);
+                        }
+                    } catch (e) {}
+                }
+                const savedMB = (totalSavedBytes / 1048576).toFixed(2);
+                statusEl.innerText = optimizedCount > 0
+                    ? `✅ 완료! ${optimizedCount}장 압축 (총 ${savedMB}MB 절감 · ${skippedCount}장은 이미 가벼움)`
+                    : `✅ 모든 사진(${urls.length}장)이 이미 250KB 이하로 최적화되어 있습니다.`;
+                if (optimizedCount > 0) showToast(`기존 대용량 사진 ${optimizedCount}장을 최적화했습니다! (${savedMB}MB 절감) ⚡`);
+            } finally {
+                btn.disabled = false;
+            }
+        }
     </script>
 </body>
 </html>
