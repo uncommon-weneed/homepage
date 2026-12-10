@@ -4173,21 +4173,50 @@
                 font-size: 16px !important;
             }
             .app-header {
-                padding: 0 14px;
-                height: 60px;
+                padding: 0 12px;
+                height: 58px;
+                gap: 6px;
+            }
+            .header-brand {
+                gap: 7px;
+                min-width: 0;
             }
             .brand-icon-wrap {
-                width: 34px;
-                height: 34px;
-                font-size: 1rem;
+                width: 30px;
+                height: 30px;
+                font-size: 0.92rem;
+                flex-shrink: 0;
             }
             .header-title-text {
-                font-size: 1.12rem;
+                font-size: 1rem;
+                white-space: nowrap;
             }
             .header-clock-chip {
-                padding: 5px 10px;
+                display: none !important;
+            }
+            .header-actions {
+                gap: 6px;
+                flex-shrink: 0;
+            }
+            .header-actions .icon-btn {
+                width: 34px !important;
+                height: 34px !important;
+                font-size: 0.92rem !important;
+            }
+            .header-actions .icon-btn i {
+                font-size: 0.95rem !important;
+            }
+            .header-user-chip {
+                padding: 3px 8px 3px 4px;
+                height: 34px;
                 font-size: 0.76rem;
-                gap: 4px;
+                gap: 5px;
+                max-width: 88px;
+            }
+            .header-user-avatar {
+                width: 22px !important;
+                height: 22px !important;
+                min-width: 22px;
             }
             .banner-wrap {
                 height: 290px;
@@ -4319,6 +4348,42 @@
         body.force-mobile .app-main-shell {
             margin-left: 0 !important;
             width: 100% !important;
+        }
+        body.force-mobile .app-header {
+            padding: 0 12px !important;
+            height: 58px !important;
+            gap: 6px !important;
+        }
+        body.force-mobile .header-brand {
+            gap: 7px !important;
+        }
+        body.force-mobile .brand-icon-wrap {
+            width: 30px !important;
+            height: 30px !important;
+            font-size: 0.92rem !important;
+        }
+        body.force-mobile .header-title-text {
+            font-size: 1rem !important;
+            white-space: nowrap;
+        }
+        body.force-mobile .header-clock-chip {
+            display: none !important;
+        }
+        body.force-mobile .header-actions {
+            gap: 6px !important;
+            flex-shrink: 0;
+        }
+        body.force-mobile .header-actions .icon-btn {
+            width: 34px !important;
+            height: 34px !important;
+            font-size: 0.92rem !important;
+        }
+        body.force-mobile .header-user-chip {
+            padding: 3px 8px 3px 4px !important;
+            height: 34px !important;
+            font-size: 0.76rem !important;
+            gap: 5px !important;
+            max-width: 88px !important;
         }
         body.force-mobile .bottom-nav {
             top: auto !important;
@@ -11589,4 +11654,3 @@
     </script>
 </body>
 </html>
-```
