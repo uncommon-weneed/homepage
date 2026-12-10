@@ -1,3 +1,4 @@
+```javascript
 /**
  * Our Secret Space - Cloudflare Workers Backend API (v2: High-Speed, Chat, Phone Push, In-Place Image Optimizer)
  * Domain: https://uncommonweneed.shop
@@ -303,41 +304,51 @@ async function sendMobilePush(env, ctx, { title, body, clickUrl, sender = "", te
     if (targetTopics.size === 0) return false;
 
     const sendOne = async (rawTopic) => {
-      // 전체 URL을 입력한 경우와 토픽 이름만 입력한 경우 모두 지원
       let serverUrl = "https://ntfy.sh";
-      let topicName = rawTopic;
-      if (rawTopic.startsWith("http://") || rawTopic.startsWith("https://")) {
+      let topicName = String(rawTopic || "").trim();
+      if (topicName.startsWith("http://") || topicName.startsWith("https://")) {
         try {
-          const u = new URL(rawTopic);
+          const u = new URL(topicName);
           serverUrl = u.origin;
           topicName = u.pathname.replace(/^\/+/, "");
         } catch (_) {}
       }
-      if (!topicName) return;
-      // ntfy JSON 발행 API는 한글/이모지 title을 HTTP 헤더가 아닌 UTF-8 JSON 본문으로 전송해 ByteString 오류를 원천 차단
-      await fetch(serverUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: JSON.stringify({
-          topic: topicName,
-          title: String(title || "Our Secret Space 💖"),
-          message: String(body || "새로운 소식이 도착했어요!"),
-          priority: 3,
-          tags: ["sparkling_heart"],
-          ...(clickUrl ? { click: clickUrl } : {}),
-        }),
-      }).catch(() => {});
+      if (!topicName) return { topic: rawTopic, ok: false, error: "빈 토픽" };
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(topicName)) {
+        return { topic: topicName, ok: false, error: "토픽 이름은 영문·숫자·하이픈(-)·언더바(_)만 사용할 수 있습니다." };
+      }
+      try {
+        const res = await fetch(serverUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+          body: JSON.stringify({
+            topic: topicName,
+            title: String(title || "Our Secret Space 💖"),
+            message: String(body || "새로운 소식이 도착했어요!"),
+            priority: 4,
+            tags: ["sparkling_heart"],
+            ...(clickUrl ? { click: clickUrl } : {}),
+          }),
+        });
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => "");
+          return { topic: topicName, ok: false, status: res.status, error: errTxt.slice(0, 120) || `HTTP ${res.status}` };
+        }
+        return { topic: topicName, ok: true, status: res.status };
+      } catch (err) {
+        return { topic: topicName, ok: false, error: err?.message || "네트워크 오류" };
+      }
     };
 
     const pushPromise = Promise.all(Array.from(targetTopics).map(sendOne));
     if (ctx && typeof ctx.waitUntil === "function" && !testAll) {
       ctx.waitUntil(pushPromise);
-    } else {
-      await pushPromise;
+      return true;
     }
-    return true;
+    const results = await pushPromise;
+    return testAll ? results : results.some((r) => r.ok);
   } catch (e) {
-    return false;
+    return testAll ? [{ ok: false, error: e?.message || "발송 오류" }] : false;
   }
 }
 
@@ -754,16 +765,22 @@ export default {
 
     // 5. [휴대폰 푸시 테스트 API] /api/push/test
     if (url.pathname === "/api/push/test" && request.method === "POST") {
-      const sent = await sendMobilePush(env, ctx, {
+      const results = await sendMobilePush(env, ctx, {
         title: "Our Secret Space 💖",
         body: "휴대폰 푸시 알람 연결 테스트가 성공했습니다!",
         clickUrl: url.origin,
         testAll: true,
       });
-      if (!sent) {
-        return jsonResponse({ error: "먼저 푸시 토픽(ntfy)을 저장해주세요." }, 400);
+      if (!results || (Array.isArray(results) && results.length === 0)) {
+        return jsonResponse({ error: "먼저 푸시 토픽(ntfy)을 입력하고 저장해주세요." }, 400);
       }
-      return jsonResponse({ success: true });
+      const list = Array.isArray(results) ? results : [];
+      const failed = list.filter((r) => !r.ok);
+      const succeeded = list.filter((r) => r.ok).map((r) => r.topic);
+      if (succeeded.length === 0) {
+        return jsonResponse({ error: `ntfy 발송 실패: ${failed[0]?.error || "알 수 없는 오류"}`, results: list }, 400);
+      }
+      return jsonResponse({ success: true, sentTopics: succeeded, failed });
     }
 
     // 6. [기존 대용량 R2 이미지 제자리 최적화 API] /api/admin/optimize-image
@@ -1029,35 +1046,48 @@ export default {
         if (!pId) return jsonResponse({ error: "게시글 번호(postId)가 유효하지 않습니다." }, 400);
         if (!content) return jsonResponse({ error: "댓글 내용을 입력해 주세요." }, 400);
 
+        let insertRes = null;
         try {
-          await env.DB.prepare("INSERT INTO comments (post_id, author, username, content, created_at) VALUES (?, ?, ?, ?, ?)")
+          insertRes = await env.DB.prepare("INSERT INTO comments (post_id, author, username, content, created_at) VALUES (?, ?, ?, ?, ?)")
             .bind(pId, author, username, content, commentTime)
             .run();
         } catch (colErr1) {
           try {
-            await env.DB.prepare("INSERT INTO comments (post_id, author, username, content) VALUES (?, ?, ?, ?)")
+            insertRes = await env.DB.prepare("INSERT INTO comments (post_id, author, username, content) VALUES (?, ?, ?, ?)")
               .bind(pId, author, username, `${content}__time:${commentTime}__`)
               .run();
           } catch (colErr2) {
             try {
-              await env.DB.prepare("INSERT INTO comments (post_id, author, content, created_at) VALUES (?, ?, ?, ?)")
+              insertRes = await env.DB.prepare("INSERT INTO comments (post_id, author, content, created_at) VALUES (?, ?, ?, ?)")
                 .bind(pId, author, content, commentTime)
                 .run();
             } catch (colErr3) {
-              await env.DB.prepare("INSERT INTO comments (post_id, author, content) VALUES (?, ?, ?)")
+              insertRes = await env.DB.prepare("INSERT INTO comments (post_id, author, content) VALUES (?, ?, ?)")
                 .bind(pId, author, `${content}__time:${commentTime}__`)
                 .run();
             }
           }
         }
 
+        const newId = insertRes?.meta?.last_row_id || Date.now();
         await sendMobilePush(env, ctx, {
           title: `💬 ${author}님의 새 댓글`,
           body: content,
           clickUrl: url.origin,
+          sender: author,
         });
 
-        return jsonResponse({ success: true }, 200);
+        return jsonResponse({
+          success: true,
+          comment: {
+            id: newId,
+            post_id: pId,
+            author,
+            username,
+            content,
+            created_at: commentTime,
+          },
+        }, 200);
       } catch (e) {
         return jsonResponse({ error: `댓글 저장 오류: ${e.message}` }, 500);
       }
@@ -1484,3 +1514,4 @@ export default {
     return jsonResponse({ error: "Not found" }, 404);
   },
 };
+```
