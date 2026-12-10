@@ -1,4 +1,3 @@
-```javascript
 /**
  * Our Secret Space - Cloudflare Workers Backend API (v2: High-Speed, Chat, Phone Push, In-Place Image Optimizer)
  * Domain: https://uncommonweneed.shop
@@ -391,9 +390,14 @@ export default {
         newHeaders.set("X-Content-Type-Options", "nosniff");
         newHeaders.set("X-Frame-Options", "DENY");
         newHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
+        const ct = (assetRes.headers.get("Content-Type") || "").toLowerCase();
         if (url.pathname === "/sw.js") {
-          newHeaders.set("Cache-Control", "no-cache");
+          newHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate");
           newHeaders.set("Service-Worker-Allowed", "/");
+        } else if (url.pathname === "/" || url.pathname.endsWith(".html") || url.pathname === "/manifest.json" || ct.includes("text/html")) {
+          // 배포 즉시 모바일/PC 브라우저에 새 버전이 바로 반영되도록 HTML 캐시 차단
+          newHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate");
+          newHeaders.set("Pragma", "no-cache");
         }
         return new Response(assetRes.body, {
           status: assetRes.status,
@@ -1514,4 +1518,3 @@ export default {
     return jsonResponse({ error: "Not found" }, 404);
   },
 };
-```

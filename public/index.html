@@ -5155,6 +5155,94 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
+
+        /* ==========================================================================
+           [최종 우선순위 보정: 모바일/강제모바일 헤더 넘침 완전 차단 (320px~768px)]
+           ========================================================================== */
+        @media (max-width: 768px) {
+            body:not(.force-pc) .app-header {
+                padding: 0 10px !important;
+                height: 56px !important;
+                gap: 6px !important;
+                overflow: hidden !important;
+            }
+            body:not(.force-pc) .header-brand {
+                gap: 6px !important;
+                min-width: 0 !important;
+                flex-shrink: 1 !important;
+            }
+            body:not(.force-pc) .brand-icon-wrap {
+                width: 28px !important;
+                height: 28px !important;
+                font-size: 0.88rem !important;
+                flex-shrink: 0 !important;
+            }
+            body:not(.force-pc) .header-title-text {
+                font-size: 0.96rem !important;
+                white-space: nowrap !important;
+            }
+            body:not(.force-pc) .header-clock-chip {
+                display: none !important;
+            }
+            body:not(.force-pc) .header-actions {
+                gap: 5px !important;
+                flex-shrink: 0 !important;
+                margin-left: auto !important;
+            }
+            body:not(.force-pc) .header-user-chip {
+                padding: 2px 7px 2px 3px !important;
+                height: 32px !important;
+                font-size: 0.74rem !important;
+                gap: 4px !important;
+                max-width: 76px !important;
+            }
+            body:not(.force-pc) .header-user-avatar {
+                width: 22px !important;
+                height: 22px !important;
+                min-width: 22px !important;
+            }
+            body:not(.force-pc) .header-actions .icon-btn {
+                width: 32px !important;
+                height: 32px !important;
+                min-width: 32px !important;
+                font-size: 0.88rem !important;
+            }
+            body:not(.force-pc) .header-actions .icon-btn i {
+                font-size: 0.9rem !important;
+            }
+        }
+        body.force-mobile .app-header {
+            padding: 0 10px !important;
+            height: 56px !important;
+            gap: 6px !important;
+            overflow: hidden !important;
+        }
+        body.force-mobile .header-clock-chip {
+            display: none !important;
+        }
+        body.force-mobile .header-actions {
+            gap: 5px !important;
+            flex-shrink: 0 !important;
+            margin-left: auto !important;
+        }
+        body.force-mobile .header-user-chip {
+            padding: 2px 7px 2px 3px !important;
+            height: 32px !important;
+            font-size: 0.74rem !important;
+            gap: 4px !important;
+            max-width: 76px !important;
+        }
+        body.force-mobile .header-user-avatar {
+            width: 22px !important;
+            height: 22px !important;
+            min-width: 22px !important;
+        }
+        body.force-mobile .header-actions .icon-btn {
+            width: 32px !important;
+            height: 32px !important;
+            min-width: 32px !important;
+            font-size: 0.88rem !important;
+        }
     </style>
 </head>
 <body>
@@ -6055,7 +6143,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정</h3>
+                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v2.5</span></h3>
                 <button class="btn-close" onclick="hideModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
