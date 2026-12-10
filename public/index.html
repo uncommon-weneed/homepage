@@ -4368,11 +4368,38 @@
             opacity: 1 !important;
         }
 
-        /* 강제 PC 모드 (태블릿/작은 창에서도 PC 사이드바 레이아웃 유지) */
+        /* 강제 PC 모드 (모바일에서도 가로 스크롤 허용 + 화면 복귀 플로팅 버튼 상시 노출) */
+        html:has(body.force-pc),
+        body.force-pc {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch;
+        }
         body.force-pc #app-container.app-ready {
             display: flex;
             flex-direction: row;
             min-width: 1024px;
+        }
+        #forcePcExitBtn {
+            display: none;
+            position: fixed;
+            left: 14px;
+            bottom: calc(16px + env(safe-area-inset-bottom));
+            z-index: 99990;
+            padding: 10px 16px;
+            border-radius: 999px;
+            border: none;
+            background: rgba(26, 32, 44, 0.92);
+            color: #ffffff;
+            font-size: 0.86rem;
+            font-weight: 800;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+            cursor: pointer;
+            align-items: center;
+            gap: 7px;
+            backdrop-filter: blur(8px);
+        }
+        body.force-pc #forcePcExitBtn {
+            display: inline-flex;
         }
         body.force-pc .bottom-nav {
             top: 0;
@@ -4796,7 +4823,7 @@
         <div class="auth-card">
             <i class="fa-solid fa-heart auth-heart-icon"></i>
             <h1>Our Secret Place</h1>
-            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>우리만의 암호를 입력해 주세요.</p>
+            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>Cloudflare 보안 암호(admin_key)를 입력해 주세요.</p>
             <div class="auth-input-wrap">
                 <i class="fa-solid fa-lock"></i>
                 <input type="password" class="auth-input" id="l_pw" placeholder="비밀 암호 입력" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitLogin()" autofocus>
@@ -4843,6 +4870,11 @@
             </div>
         </div>
     </div>
+
+    <!-- PC 버전 강제 모드 탈출용 상시 플로팅 버튼 -->
+    <button type="button" id="forcePcExitBtn" onclick="setViewMode('mobile')">
+        <i class="fa-solid fa-mobile-screen-button"></i> 모바일 버전으로 돌아가기
+    </button>
 
     <!-- 5. 메인 앱 컨테이너 -->
     <div id="app-container">
@@ -6209,6 +6241,14 @@
         }
 
         // ================= [PC / 모바일 화면 모드 제어] =================
+        (function syncViewModeFromUrl() {
+            try {
+                const m = new URLSearchParams(location.search).get('mode');
+                if (m === 'auto' || m === 'mobile' || m === 'pc') {
+                    localStorage.setItem('couple_view_mode', m);
+                }
+            } catch (e) {}
+        })();
         let currentViewMode = localStorage.getItem('couple_view_mode') || 'auto';
 
         function applyViewMode(mode) {
