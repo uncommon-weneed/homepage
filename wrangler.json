@@ -6,6 +6,9 @@
     "directory": "./public",
     "binding": "ASSETS"
   },
+  "vars": {
+    "ALLOWED_ORIGIN": "https://uncommonweneed.shop"
+  },
   "d1_databases": [
     {
       "binding": "DB",

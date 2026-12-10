@@ -2,19 +2,18 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💖</text></svg>">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💖</text></svg>">
     <title>Our Secret Space · 영원한 우리들의 이야기 💖</title>
 
-    <!-- 프리미엄 폰트: Pretendard & 감성 명조 MaruBuri / Playfair Display -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- 최적화 폰트: Pretendard Dynamic Subset & Playfair Display -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Nanum+Myeongjo:wght@400;700;800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,600&display=swap" rel="stylesheet">
 
     <style>
         /* ==========================================================================
@@ -315,26 +314,18 @@
             border-radius: var(--radius-sm);
         }
         .nav-item i {
-            font-size: 1.15rem;
-            margin-bottom: 2px;
+            font-size: 1.18rem;
+            margin-bottom: 3px;
             transition: all 0.25s var(--ease-spring);
         }
         .nav-item span {
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 700;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
             max-width: 100%;
-        }
-        .nav-item i {
-            font-size: 1.3rem;
-            margin-bottom: 4px;
-            transition: all 0.25s var(--ease-spring);
-        }
-        .nav-item span {
-            font-size: 0.78rem;
-            font-weight: 700;
+            letter-spacing: -0.3px;
         }
         .nav-item.active {
             color: var(--primary);
@@ -347,19 +338,31 @@
         /* ==========================================================================
            [5. PC(데스크톱) 전용 고품격 레이아웃 미디어 쿼리]
            ========================================================================== */
+        #app-container.app-ready {
+            display: flex;
+        }
+        .app-main-shell {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-width: 0;
+            width: 100%;
+            min-height: 100vh;
+        }
+
         @media (min-width: 992px) {
-            #app-container {
-                display: flex !important;
+            body:not(.force-mobile) #app-container.app-ready {
+                display: flex;
                 flex-direction: row;
             }
-            .bottom-nav {
+            body:not(.force-mobile) .bottom-nav {
                 top: 0;
                 left: 0;
                 width: var(--sidebar-width);
                 height: 100vh;
                 flex-direction: column;
                 justify-content: flex-start;
-                padding-top: 100px;
+                padding-top: 28px;
                 padding-left: 20px;
                 padding-right: 20px;
                 border-top: none;
@@ -368,44 +371,50 @@
                 box-shadow: var(--shadow-sm);
                 background: white;
             }
-            .nav-item {
+            body:not(.force-mobile) .nav-item {
+                flex: 0 0 auto;
                 width: 100%;
-                height: 56px;
+                height: 52px;
                 flex-direction: row;
                 justify-content: flex-start;
-                padding-left: 24px;
-                gap: 16px;
+                padding-left: 20px;
+                gap: 14px;
                 border-radius: var(--radius-md);
-                margin-bottom: 8px;
+                margin-bottom: 6px;
             }
-            .nav-item i {
-                font-size: 1.25rem;
+            body:not(.force-mobile) .nav-item i {
+                font-size: 1.2rem;
                 margin-bottom: 0;
+                width: 22px;
+                text-align: center;
             }
-            .nav-item span {
-                font-size: 1.02rem;
+            body:not(.force-mobile) .nav-item span {
+                font-size: 0.98rem;
             }
-            .nav-item:hover {
+            body:not(.force-mobile) .nav-item:hover {
                 background: var(--bg-base);
                 color: var(--primary);
             }
-            .nav-item.active {
+            body:not(.force-mobile) .nav-item.active {
                 background: var(--primary-light);
                 color: var(--primary);
                 font-weight: 800;
             }
-            .nav-item.active i {
+            body:not(.force-mobile) .nav-item.active i {
                 transform: none;
             }
-
-            .app-header {
-                left: var(--sidebar-width);
+            body:not(.force-mobile) .app-main-shell {
+                margin-left: var(--sidebar-width);
                 width: calc(100% - var(--sidebar-width));
-                padding: 0 40px;
             }
-            .view-section {
-                padding-left: var(--sidebar-width);
-                padding-bottom: 50px;
+            body:not(.force-mobile) .app-header {
+                left: 0;
+                width: 100%;
+                padding: 0 36px;
+            }
+            body:not(.force-mobile) .view-section {
+                padding-left: 0;
+                padding-bottom: 60px;
             }
 
             /* 데스크톱 사이드바 하단 프로필 미니 박스 */
@@ -4109,6 +4118,307 @@
             text-overflow: ellipsis;
         }
 
+        /* ==========================================================================
+           [26. 버그 수정, 이미지 로딩 최적화 & PC/모바일 듀얼 모드 인터페이스 상향]
+           ========================================================================== */
+        .edit-mode-only-inline {
+            display: none !important;
+        }
+        body.edit-mode .edit-mode-only-inline {
+            display: inline-flex !important;
+        }
+
+        /* 이미지 로딩 스켈레톤 및 부드러운 페이드 */
+        img {
+            background-color: #F1F4F9;
+        }
+        .img-uploading {
+            opacity: 0.65;
+            filter: blur(1px);
+            transition: all 0.25s ease;
+        }
+
+        /* 모바일 터치 최적화 (호버 없는 환경에서 버킷 삭제 버튼 노출 & iOS 자동 확대 방지) */
+        @media (hover: none), (max-width: 991px) {
+            .bucket-actions {
+                opacity: 1 !important;
+            }
+        }
+        @media (max-width: 768px) {
+            .form-input, .form-textarea, .form-select, .auth-input, .comment-input-row input {
+                font-size: 16px !important;
+            }
+            .app-header {
+                padding: 0 14px;
+                height: 60px;
+            }
+            .brand-icon-wrap {
+                width: 34px;
+                height: 34px;
+                font-size: 1rem;
+            }
+            .header-title-text {
+                font-size: 1.12rem;
+            }
+            .header-clock-chip {
+                padding: 5px 10px;
+                font-size: 0.76rem;
+                gap: 4px;
+            }
+            .banner-wrap {
+                height: 290px;
+                margin-bottom: 20px;
+            }
+            .dday-num {
+                font-size: 3.1rem;
+            }
+            .couple-name {
+                font-size: 1.05rem;
+            }
+            .home-container, .calendar-container, .board-container, .planner-container, .places-container, .couple-container {
+                padding: 16px 14px;
+            }
+            .widget-card {
+                padding: 20px 16px;
+            }
+            .profile-pic {
+                width: 82px;
+                height: 82px;
+            }
+            /* 모바일 캘린더 과밀 해소 */
+            .cal-grid {
+                padding: 12px 6px;
+                gap: 4px;
+                border-radius: var(--radius-md);
+            }
+            .cal-day-name {
+                font-size: 0.8rem;
+                margin-bottom: 6px;
+                padding-bottom: 8px;
+            }
+            .cal-cell {
+                height: 64px;
+                max-height: 64px;
+                padding: 3px 2px;
+                font-size: 0.82rem;
+            }
+            .cal-month-title {
+                font-size: 1.45rem;
+            }
+            .cal-slide-content {
+                padding: 18px 14px;
+            }
+            /* 모바일 플로팅 하트 스크롤 방해 방지 */
+            .floating-heart-badge {
+                touch-action: manipulation;
+                width: 42px !important;
+                height: 42px !important;
+                right: 12px;
+                top: 72px;
+            }
+            .fab {
+                width: 54px;
+                height: 54px;
+                font-size: 1.35rem;
+                right: 16px;
+                bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 14px);
+            }
+            .planner-date-bar {
+                padding: 12px 14px;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .planner-date-title {
+                font-size: 1.15rem;
+            }
+            .planner-tab-btn {
+                padding: 10px 8px;
+                font-size: 0.84rem;
+                gap: 4px;
+            }
+            .places-search-bar {
+                flex-direction: column;
+            }
+            .naver-quick-search-btn {
+                justify-content: center;
+            }
+        }
+
+        /* 모바일 바텀시트 모달 스타일 */
+        @media (max-width: 600px) {
+            .modal-overlay {
+                padding: 0;
+                align-items: flex-end;
+            }
+            #confirmModal, #authorSelectModal, #lightbox {
+                padding: 20px;
+                align-items: center;
+            }
+            .modal-overlay:not(#confirmModal):not(#authorSelectModal):not(#lightbox) .modal-content {
+                max-width: 100% !important;
+                width: 100% !important;
+                margin: 0 !important;
+                max-height: 90dvh;
+                border-bottom-left-radius: 0;
+                border-bottom-right-radius: 0;
+                transform: translateY(40px);
+            }
+            .modal-overlay.active:not(#confirmModal):not(#authorSelectModal):not(#lightbox) .modal-content {
+                transform: translateY(0);
+            }
+            .modal-header {
+                padding: 18px 18px 14px;
+            }
+            .modal-body {
+                padding: 18px;
+            }
+            .modal-footer {
+                padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+            }
+        }
+
+        /* ==========================================================================
+           [27. 강제 모바일 모드(body.force-mobile) & 강제 PC 모드(body.force-pc)]
+           ========================================================================== */
+        body.force-mobile {
+            background: #ECEFF5;
+        }
+        body.force-mobile #app-container.app-ready {
+            max-width: 460px;
+            margin: 0 auto;
+            background: var(--bg-base);
+            background-image: var(--bg-gradient);
+            box-shadow: 0 0 40px rgba(15, 23, 42, 0.12);
+            flex-direction: column !important;
+            position: relative;
+        }
+        body.force-mobile .app-main-shell {
+            margin-left: 0 !important;
+            width: 100% !important;
+        }
+        body.force-mobile .bottom-nav {
+            top: auto !important;
+            bottom: 0 !important;
+            left: 50% !important;
+            transform: translateX(-50%) !important;
+            width: 100% !important;
+            max-width: 460px !important;
+            height: calc(var(--nav-height) + env(safe-area-inset-bottom)) !important;
+            flex-direction: row !important;
+            justify-content: space-around !important;
+            padding: 0 4px env(safe-area-inset-bottom) !important;
+            border-right: none !important;
+            border-top: 1px solid var(--border-light) !important;
+        }
+        body.force-mobile .nav-item {
+            flex: 1 1 0% !important;
+            height: var(--nav-height) !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+            padding: 0 2px !important;
+            gap: 2px !important;
+            margin-bottom: 0 !important;
+            background: transparent !important;
+        }
+        body.force-mobile .nav-item span {
+            font-size: 0.68rem !important;
+        }
+        body.force-mobile .sidebar-profile-card {
+            display: none !important;
+        }
+        body.force-mobile .widgets-grid {
+            grid-template-columns: 1fr !important;
+        }
+        body.force-mobile .grid-full-width {
+            grid-column: span 1 !important;
+        }
+        body.force-mobile .gallery-grid-insta {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 12px !important;
+        }
+        body.force-mobile .fab {
+            right: calc(50% - 210px);
+            bottom: calc(var(--nav-height) + 18px);
+        }
+        body.force-mobile .bucket-actions {
+            opacity: 1 !important;
+        }
+
+        /* 강제 PC 모드 (태블릿/작은 창에서도 PC 사이드바 레이아웃 유지) */
+        body.force-pc #app-container.app-ready {
+            display: flex;
+            flex-direction: row;
+            min-width: 1024px;
+        }
+        body.force-pc .bottom-nav {
+            top: 0;
+            left: 0;
+            width: var(--sidebar-width);
+            height: 100vh;
+            flex-direction: column;
+            justify-content: flex-start;
+            padding: 28px 20px 0;
+            border-top: none;
+            border-right: 1px solid var(--border-light);
+            align-items: stretch;
+            background: white;
+        }
+        body.force-pc .nav-item {
+            flex: 0 0 auto;
+            width: 100%;
+            height: 52px;
+            flex-direction: row;
+            justify-content: flex-start;
+            padding-left: 20px;
+            gap: 14px;
+            border-radius: var(--radius-md);
+            margin-bottom: 6px;
+        }
+        body.force-pc .nav-item span {
+            font-size: 0.98rem;
+        }
+        body.force-pc .app-main-shell {
+            margin-left: var(--sidebar-width);
+            width: calc(100% - var(--sidebar-width));
+        }
+        body.force-pc .sidebar-profile-card {
+            display: flex !important;
+        }
+        body.force-pc .widgets-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        body.force-pc .grid-full-width {
+            grid-column: span 2;
+        }
+
+        /* 화면 모드 선택 버튼 스타일 */
+        .view-mode-switch-group {
+            display: flex;
+            gap: 8px;
+        }
+        .btn-device-mode {
+            flex: 1;
+            padding: 10px 8px;
+            border-radius: var(--radius-sm);
+            border: 1.5px solid var(--border-light);
+            background: white;
+            color: var(--text-sub);
+            font-size: 0.85rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.2s var(--ease-spring);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn-device-mode.active {
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            border-color: var(--primary);
+            box-shadow: 0 3px 10px var(--primary-soft);
+        }
+
 </style>
 </head>
 <body>
@@ -4154,10 +4464,10 @@
         <div class="auth-card">
             <i class="fa-solid fa-heart auth-heart-icon"></i>
             <h1>Our Secret Place</h1>
-            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>우리만의 비밀 암호를 입력해 주세요.</p>
+            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>우리 만의 암호를 입력해 주세요.</p>
             <div class="auth-input-wrap">
                 <i class="fa-solid fa-lock"></i>
-                <input type="password" class="auth-input" id="l_pw" placeholder="암호 입력" onkeydown="if(event.key==='Enter') submitLogin()" autofocus>
+                <input type="password" class="auth-input" id="l_pw" placeholder="비밀 암호 입력" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitLogin()" autofocus>
             </div>
             <button class="btn-auth" onclick="submitLogin()">
                 <span>함께 입장하기</span>
@@ -4187,16 +4497,16 @@
         </div>
     </div>
 
-    <!-- 4. 커스텀 삭제 확인 모달 -->
+    <!-- 4. 커스텀 확인 모달 (삭제 / 쿠폰 사용 등 동적 지원) -->
     <div class="modal-overlay" id="confirmModal">
         <div class="modal-content" style="max-width: 360px; text-align: center;">
             <div class="modal-body" style="padding: 35px 25px;">
-                <i class="fa-solid fa-circle-exclamation" style="font-size: 3.2rem; color: #FC8181; margin-bottom: 18px;"></i>
-                <h3 style="font-size: 1.35rem; margin-bottom: 10px; font-weight: 800;">정말 삭제하시겠습니까?</h3>
-                <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 24px;">이 작업은 되돌릴 수 없습니다.</p>
+                <i id="confirmIcon" class="fa-solid fa-circle-exclamation" style="font-size: 3.2rem; color: #FC8181; margin-bottom: 18px;"></i>
+                <h3 id="confirmTitle" style="font-size: 1.3rem; margin-bottom: 10px; font-weight: 800;">정말 삭제하시겠습니까?</h3>
+                <p id="confirmDesc" style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 24px; line-height: 1.5;">이 작업은 되돌릴 수 없습니다.</p>
                 <div style="display: flex; gap: 12px;">
                     <button class="btn-submit" id="confirmBtn" style="background: #FC8181; flex: 1;">삭제하기</button>
-                    <button class="btn-submit" style="background: #EDF2F7; color: var(--text-main); flex: 1;" onclick="hideModal('confirmModal')">취소</button>
+                    <button class="btn-submit" style="background: #EDF2F7; color: var(--text-main); flex: 1; box-shadow: none;" onclick="hideModal('confirmModal')">취소</button>
                 </div>
             </div>
         </div>
@@ -4204,47 +4514,29 @@
 
     <!-- 5. 메인 앱 컨테이너 -->
     <div id="app-container">
-        <!-- 상단 고정 헤더 -->
-        <header class="app-header">
-            <div class="header-brand" onclick="switchView('home', document.querySelector('.nav-item'))">
-                <div class="brand-icon-wrap"><i class="fa-solid fa-heart"></i></div>
-                <div class="header-title-text">Our <span>Story</span></div>
-            </div>
-            <div class="header-actions">
-                <div class="header-clock-chip" id="top-clock-chip">
-                    <i class="fa-regular fa-clock"></i>
-                    <span id="top-clock">2026. 10. 03</span>
-                </div>
-                <!-- 상단 설정 & 제어 통합 단일 버튼 (모바일 화면 옆 넘침 100% 방지) -->
-                <button class="icon-btn" id="headerMenuBtn" onclick="showModal('settingsModal')" title="통합 설정 및 제어" style="background: var(--primary-light); color: var(--primary); border-color: var(--primary); width: 42px; height: 42px;">
-                    <i class="fa-solid fa-sliders" style="font-size: 1.15rem;"></i>
-                </button>
-            </div>
-        </header>
-
         <!-- 사이드바 & 하단 반응형 네비게이션 -->
         <nav class="bottom-nav">
-            <a class="nav-item active" onclick="switchView('home', this)">
+            <a class="nav-item active" data-view="home" onclick="switchView('home', this)">
                 <i class="fa-solid fa-house"></i>
                 <span>홈</span>
             </a>
-            <a class="nav-item" onclick="switchView('calendar', this)">
+            <a class="nav-item" data-view="calendar" onclick="switchView('calendar', this)">
                 <i class="fa-regular fa-calendar-check"></i>
                 <span>캘린더</span>
             </a>
-            <a class="nav-item" onclick="switchView('planner', this)">
+            <a class="nav-item" data-view="planner" onclick="switchView('planner', this)">
                 <i class="fa-solid fa-clipboard-check"></i>
-                <span>플래너·메모</span>
+                <span>플래너</span>
             </a>
-            <a class="nav-item" onclick="switchView('places', this)">
+            <a class="nav-item" data-view="places" onclick="switchView('places', this)">
                 <i class="fa-solid fa-map-location-dot"></i>
-                <span>장소·지도</span>
+                <span>장소</span>
             </a>
-            <a class="nav-item" onclick="switchView('couple', this)">
+            <a class="nav-item" data-view="couple" onclick="switchView('couple', this)">
                 <i class="fa-solid fa-heart-pulse"></i>
                 <span>커플존</span>
             </a>
-            <a class="nav-item" onclick="switchView('board', this)">
+            <a class="nav-item" data-view="board" onclick="switchView('board', this)">
                 <i class="fa-regular fa-images"></i>
                 <span>스토리</span>
             </a>
@@ -4252,7 +4544,7 @@
             <!-- 데스크톱 사이드바 하단 프로필 요약 카드 (상대방 애칭 & 사진 동적 연동) -->
             <div class="sidebar-profile-card" id="sidebarProfileCard" title="클릭하여 상대방 사진 변경">
                 <div style="position: relative; flex-shrink: 0;">
-                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타">
+                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타" decoding="async">
                     <div class="sidebar-avatar-cam-badge"><i class="fa-solid fa-camera"></i></div>
                 </div>
                 <div class="sidebar-profile-info">
@@ -4261,6 +4553,28 @@
                 </div>
             </div>
         </nav>
+
+        <!-- 메인 쉘 (헤더 + 모든 뷰 섹션을 수직 정렬하여 PC/모바일 겹침 완전 차단) -->
+        <div class="app-main-shell">
+        <!-- 상단 고정 헤더 -->
+        <header class="app-header">
+            <div class="header-brand" onclick="switchView('home', document.querySelector('.nav-item[data-view=\'home\']'))">
+                <div class="brand-icon-wrap"><i class="fa-solid fa-heart"></i></div>
+                <div class="header-title-text">Our <span>Story</span></div>
+            </div>
+            <div class="header-actions">
+                <div class="header-clock-chip" id="top-clock-chip">
+                    <i class="fa-regular fa-clock"></i>
+                    <span id="top-clock">2026. 10. 03</span>
+                </div>
+                <button class="icon-btn" id="quickViewModeBtn" onclick="toggleViewModeQuick()" title="PC / 모바일 화면 전환">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                </button>
+                <button class="icon-btn" id="headerMenuBtn" onclick="showModal('settingsModal')" title="통합 설정 및 제어" style="background: var(--primary-light); color: var(--primary); border-color: var(--primary); width: 40px; height: 40px;">
+                    <i class="fa-solid fa-sliders" style="font-size: 1.08rem;"></i>
+                </button>
+            </div>
+        </header>
 
         <!-- [VIEW 1] 홈 화면 -->
         <main class="view-section active" id="view-home">
@@ -4339,7 +4653,7 @@
                                     <!-- [요구사항 4] 프로필 사진 클릭 시 라이트박스로 고화질 확대 뷰어 실행 -->
                                     <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop" class="profile-pic" id="profile2" alt="정효재 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
                                     <span class="profile-role-tag">효니</span>
-                                    <button class="edit-badge" onclick="triggerSiteImgUpload('profile_2')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
+                                    <button class="edit-badge" onclick="event.stopPropagation(); triggerSiteImgUpload('profile_2')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
                                 </div>
                                 <div class="profile-name">정효재</div>
                                 <div class="profile-bio">언제나 든든한 남자친구 💖</div>
@@ -4725,6 +5039,8 @@
             </div>
         </main>
 
+        </div><!-- /.app-main-shell -->
+
         <!-- 플로팅 글쓰기 버튼 -->
         <button class="fab" onclick="handleFabClick()" title="새 기록 남기기"><i class="fa-solid fa-pen"></i></button>
     </div>
@@ -4938,6 +5254,19 @@
             </div>
             <div class="modal-body">
                 <div class="settings-grid">
+                    <!-- 0-A. PC 버전 / 모바일 버전 화면 모드 선택 -->
+                    <div style="background: #F9FAFD; padding: 18px; border-radius: var(--radius-sm); border: 1.5px solid var(--border-light);">
+                        <h4 style="font-size: 1rem; font-weight: 800; color: var(--text-main); margin-bottom: 4px;">
+                            <i class="fa-solid fa-display" style="color: var(--primary);"></i> PC / 모바일 화면 모드
+                        </h4>
+                        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 12px;">기기 크기에 맞춰 자동 전환하거나 원하는 버전을 고정할 수 있습니다.</p>
+                        <div class="view-mode-switch-group">
+                            <button type="button" class="btn-device-mode active" id="modeBtnAuto" onclick="setViewMode('auto')"><i class="fa-solid fa-wand-magic-sparkles"></i> 자동</button>
+                            <button type="button" class="btn-device-mode" id="modeBtnPc" onclick="setViewMode('pc')"><i class="fa-solid fa-desktop"></i> PC 버전</button>
+                            <button type="button" class="btn-device-mode" id="modeBtnMobile" onclick="setViewMode('mobile')"><i class="fa-solid fa-mobile-screen-button"></i> 모바일 버전</button>
+                        </div>
+                    </div>
+
                     <!-- 0. 빠른 화면 제어 (편집 모드 & 로그아웃 통합) -->
                     <div style="background: #F9FAFD; padding: 18px; border-radius: var(--radius-sm); border: 1.5px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; gap: 12px;">
                         <div>
@@ -5366,10 +5695,157 @@
         // 양력 주요 공휴일 (월-일)
         const krHolidays = ["01-01", "03-01", "05-05", "06-06", "08-15", "10-03", "10-09", "12-25"];
 
-        // 삭제 확인 액션 핸들러
+        // ================= [보안 유틸리티: XSS 방지 & 안전 URL] =================
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeUrl(url, fallback = '') {
+            if (!url) return fallback;
+            const trimmed = String(url).trim();
+            if (
+                trimmed.startsWith('/api/images/') ||
+                trimmed.startsWith('https://') ||
+                trimmed.startsWith('http://') ||
+                trimmed.startsWith('blob:') ||
+                trimmed.startsWith('data:image/')
+            ) {
+                return trimmed;
+            }
+            return fallback;
+        }
+
+        // ================= [이미지 고속 최적화: 클라이언트 자동 리사이징 & WebP 압축] =================
+        async function compressImageFile(file, { maxSize = 1440, quality = 0.82 } = {}) {
+            if (!file || !file.type || !file.type.startsWith('image/')) return file;
+            // 작은 GIF 애니메이션은 원본 유지
+            if (file.type === 'image/gif' && file.size < 3 * 1024 * 1024) return file;
+            // 이미 충분히 작은 WebP는 재압축 생략
+            if (file.type === 'image/webp' && file.size < 180 * 1024) return file;
+
+            try {
+                const bitmap = typeof createImageBitmap === 'function'
+                    ? await createImageBitmap(file)
+                    : await new Promise((resolve, reject) => {
+                        const img = new Image();
+                        const objUrl = URL.createObjectURL(file);
+                        img.onload = () => { URL.revokeObjectURL(objUrl); resolve(img); };
+                        img.onerror = (err) => { URL.revokeObjectURL(objUrl); reject(err); };
+                        img.src = objUrl;
+                    });
+
+                let w = bitmap.width;
+                let h = bitmap.height;
+                if (w > maxSize || h > maxSize) {
+                    const ratio = Math.min(maxSize / w, maxSize / h);
+                    w = Math.max(1, Math.round(w * ratio));
+                    h = Math.max(1, Math.round(h * ratio));
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(bitmap, 0, 0, w, h);
+                if (typeof bitmap.close === 'function') bitmap.close();
+
+                const toBlobAsync = (type, q) => new Promise((resolve) => canvas.toBlob(resolve, type, q));
+                let blob = await toBlobAsync('image/webp', quality);
+                let outMime = 'image/webp';
+                let outExt = 'webp';
+
+                if (!blob || blob.type !== 'image/webp') {
+                    blob = await toBlobAsync('image/jpeg', quality);
+                    outMime = 'image/jpeg';
+                    outExt = 'jpg';
+                }
+                if (!blob || blob.size >= file.size) return file;
+
+                const baseName = (file.name || 'photo').replace(/\.[^.]+$/, '');
+                return new File([blob], `${baseName}.${outExt}`, { type: outMime, lastModified: Date.now() });
+            } catch (err) {
+                return file;
+            }
+        }
+
+        // ================= [PC / 모바일 화면 모드 제어] =================
+        let currentViewMode = localStorage.getItem('couple_view_mode') || 'auto';
+
+        function applyViewMode(mode) {
+            currentViewMode = mode;
+            document.body.classList.remove('force-pc', 'force-mobile');
+            if (mode === 'pc') document.body.classList.add('force-pc');
+            if (mode === 'mobile') document.body.classList.add('force-mobile');
+
+            const quickBtn = document.getElementById('quickViewModeBtn');
+            if (quickBtn) {
+                if (mode === 'mobile') {
+                    quickBtn.innerHTML = '<i class="fa-solid fa-desktop"></i>';
+                    quickBtn.title = 'PC 버전으로 전환';
+                } else if (mode === 'pc') {
+                    quickBtn.innerHTML = '<i class="fa-solid fa-mobile-screen-button"></i>';
+                    quickBtn.title = '모바일 버전으로 전환';
+                } else {
+                    const isCurrentlyMobile = window.innerWidth < 992;
+                    quickBtn.innerHTML = isCurrentlyMobile
+                        ? '<i class="fa-solid fa-desktop"></i>'
+                        : '<i class="fa-solid fa-mobile-screen-button"></i>';
+                    quickBtn.title = isCurrentlyMobile ? 'PC 버전으로 전환' : '모바일 버전으로 전환';
+                }
+            }
+
+            ['Auto', 'Pc', 'Mobile'].forEach((k) => {
+                const btn = document.getElementById(`modeBtn${k}`);
+                if (btn) btn.classList.toggle('active', mode === k.toLowerCase());
+            });
+        }
+
+        function setViewMode(mode) {
+            localStorage.setItem('couple_view_mode', mode);
+            applyViewMode(mode);
+            const label = mode === 'pc' ? 'PC 버전' : mode === 'mobile' ? '모바일 버전' : '자동 반응형 모드';
+            showToast(`${label}으로 전환되었습니다.`);
+        }
+
+        function toggleViewModeQuick() {
+            const isMobileNow = document.body.classList.contains('force-mobile') ||
+                (!document.body.classList.contains('force-pc') && window.innerWidth < 992);
+            setViewMode(isMobileNow ? 'pc' : 'mobile');
+        }
+
+        // 확인 모달 핸들러 (삭제 / 쿠폰 사용 등 동적 텍스트·아이콘·색상 완벽 지원)
         let confirmAction = null;
-        function showConfirm(action) {
+        function showConfirm(
+            action,
+            title = '정말 삭제하시겠습니까?',
+            desc = '이 작업은 되돌릴 수 없습니다.',
+            btnText = '삭제하기',
+            btnColor = '#FC8181',
+            iconClass = 'fa-circle-exclamation'
+        ) {
             confirmAction = action;
+            const titleEl = document.getElementById('confirmTitle');
+            const descEl = document.getElementById('confirmDesc');
+            const btnEl = document.getElementById('confirmBtn');
+            const iconEl = document.getElementById('confirmIcon');
+            if (titleEl) titleEl.innerText = title;
+            if (descEl) descEl.innerText = desc;
+            if (btnEl) {
+                btnEl.innerText = btnText;
+                btnEl.style.background = btnColor;
+            }
+            if (iconEl) {
+                iconEl.className = `fa-solid ${iconClass}`;
+                iconEl.style.color = btnColor;
+            }
             showModal('confirmModal');
         }
         document.getElementById('confirmBtn').addEventListener('click', () => {
@@ -5377,31 +5853,66 @@
             hideModal('confirmModal');
         });
 
-        // 초기화 진입점
-        document.addEventListener('DOMContentLoaded', () => {
-            try { 
-                user = JSON.parse(localStorage.getItem('couple_user') || 'null'); 
-            } catch(e) { 
-                user = null; 
+        function showAuthWall() {
+            const app = document.getElementById('app-container');
+            if (app) {
+                app.classList.remove('app-ready');
+                app.style.display = 'none';
             }
+            const wall = document.getElementById('auth-wall');
+            if (wall) {
+                wall.style.display = 'flex';
+                wall.style.opacity = '1';
+            }
+        }
 
-            // 테마 복원
+        function showAppShell() {
+            const wall = document.getElementById('auth-wall');
+            if (wall) wall.style.display = 'none';
+            const app = document.getElementById('app-container');
+            if (app) {
+                app.style.display = '';
+                app.classList.add('app-ready');
+            }
+        }
+
+        // 초기화 진입점 (서버 HttpOnly 세션 쿠키 검증)
+        document.addEventListener('DOMContentLoaded', async () => {
+            // 테마 및 화면 모드 복원
             const savedTheme = localStorage.getItem('couple_theme') || 'default';
             if (savedTheme !== 'default') document.body.classList.add(`theme-${savedTheme}`);
+            applyViewMode(currentViewMode);
+
+            try {
+                user = JSON.parse(localStorage.getItem('couple_user') || 'null');
+            } catch (e) {
+                user = null;
+            }
+
+            // 서버 세션 유효성 확인 (/api/me)
+            let serverAuthenticated = false;
+            try {
+                const meRes = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
+                serverAuthenticated = meRes.ok;
+            } catch (e) {
+                serverAuthenticated = false;
+            }
+
+            if (!serverAuthenticated) {
+                localStorage.removeItem('couple_user');
+                user = null;
+                showAuthWall();
+                return;
+            }
 
             if (user && user.fullName && user.fullName !== "우리") {
-                document.getElementById('auth-wall').style.display = 'none';
-                document.getElementById('app-container').style.display = 'flex';
+                showAppShell();
                 initApp();
-            } else if (user && user.username) {
-                document.getElementById('auth-wall').style.display = 'none';
-                showModal('authorSelectModal');
             } else {
+                user = user || { username: 'ourlove', fullName: '우리' };
                 const wall = document.getElementById('auth-wall');
-                if (wall) {
-                    wall.style.display = 'flex';
-                    wall.style.opacity = '1';
-                }
+                if (wall) wall.style.display = 'none';
+                showModal('authorSelectModal');
             }
         });
 
@@ -5448,30 +5959,21 @@
         }
 
         function setAuthorName(name) {
+            user = user || { username: 'ourlove' };
             user.fullName = name;
             localStorage.setItem('couple_user', JSON.stringify(user));
             hideModal('authorSelectModal');
-            document.getElementById('app-container').style.display = 'flex';
+            showAppShell();
             initApp();
             updateSidebarProfile();
             initFloatingHeartDrag();
-                if (siteSettings.floating_heart_emoji) {
-                    currentHeartEmoji = siteSettings.floating_heart_emoji;
-                    const hIcon = document.getElementById('floatingHeartIcon');
-                    if (hIcon) hIcon.innerText = currentHeartEmoji;
-                }
-                if (siteSettings.floating_heart_text) {
-                    currentHeartText = siteSettings.floating_heart_text;
-                    const hText = document.getElementById('floatingHeartText');
-                    const hInput = document.getElementById('settingHeartText');
-                    if (hText) hText.innerText = currentHeartText;
-                    if (hInput) hInput.value = currentHeartText;
-                }
-
             showToast(`${name}님 환영합니다! 💖`);
         }
 
-        function handleLogout() {
+        async function handleLogout() {
+            try {
+                await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+            } catch (e) {}
             localStorage.removeItem('couple_user');
             location.reload();
         }
@@ -5585,12 +6087,16 @@
             const updateClock = () => {
                 const now = new Date();
                 const days = ['일', '월', '화', '수', '목', '금', '토'];
-                const formatted = `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')} (${days[now.getDay()]})`;
+                const isNarrow = window.innerWidth < 430 || document.body.classList.contains('force-mobile');
+                const formatted = isNarrow
+                    ? `${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}(${days[now.getDay()]})`
+                    : `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')} (${days[now.getDay()]})`;
                 const clockEl = document.getElementById('top-clock');
                 if (clockEl) clockEl.innerText = formatted;
             };
             updateClock();
-            setInterval(updateClock, 1000);
+            setInterval(updateClock, 30000);
+            window.addEventListener('resize', updateClock);
         }
 
         // 뷰 전환 (홈 / 캘린더 / 스토리)
@@ -5747,7 +6253,7 @@
             if (currentSlide >= bannerImagesList.length) currentSlide = 0;
 
             track.innerHTML = bannerImagesList.map((url, idx) => `
-                <img src="${url}" class="banner-img ${idx === currentSlide ? 'active' : ''}" alt="메인 배경 사진 ${idx + 1}">
+                <img src="${safeUrl(url)}" class="banner-img ${idx === currentSlide ? 'active' : ''}" alt="메인 배경 사진 ${idx + 1}" decoding="async" ${idx === currentSlide ? 'fetchpriority="high"' : 'loading="lazy"'}>
             `).join('');
 
             if (counter) {
@@ -6044,7 +6550,7 @@
                             <span>${t.date}</span>
                             <button class="edit-mode-only-inline btn-close" style="font-size: 0.95rem; width: 24px; height: 24px;" onclick="deleteTimelineItem(${idx})" title="삭제"><i class="fa-solid fa-xmark"></i></button>
                         </div>
-                        <div class="tl-desc">${t.desc}</div>
+                        <div class="tl-desc">${escapeHtml(t.desc)}</div>
                     </div>
                 </div>
             `).join('');
@@ -6090,7 +6596,7 @@
                         <div class="bucket-custom-check">
                             ${b.done ? '<i class="fa-solid fa-check"></i>' : ''}
                         </div>
-                        <span class="bucket-text">${b.title}</span>
+                        <span class="bucket-text">${escapeHtml(b.title)}</span>
                     </div>
                     <div class="bucket-actions">
                         <button class="bucket-del-btn" onclick="deleteBucket(${idx})" title="삭제"><i class="fa-regular fa-trash-can"></i></button>
@@ -6144,35 +6650,65 @@
             document.getElementById('siteImgFileInput').click();
         }
         async function handleSiteImgSelected(e) {
-            const file = e.target.files[0];
-            if (!file || !currentImgKey) return;
-            showToast("사진 업로드 중...");
+            const rawFile = e.target.files[0];
+            if (!rawFile || !currentImgKey) return;
+            const targetKey = currentImgKey;
+
+            showToast("사진 최적화 및 업로드 중...");
+            const isBanner = targetKey === 'banner_add' || targetKey.startsWith('banner');
+            const compressed = await compressImageFile(rawFile, {
+                maxSize: isBanner ? 1600 : 512,
+                quality: isBanner ? 0.85 : 0.84
+            });
+
+            // 0ms 즉시 미리보기 (Optimistic UI)
+            const previewUrl = URL.createObjectURL(compressed);
+            const targetImgEl = targetKey === 'profile_1'
+                ? document.getElementById('profile1')
+                : targetKey === 'profile_2'
+                    ? document.getElementById('profile2')
+                    : null;
+            if (targetImgEl) {
+                targetImgEl.src = previewUrl;
+                targetImgEl.classList.add('img-uploading');
+            }
+
             const fd = new FormData();
-            fd.append('key', currentImgKey);
-            fd.append('image', file);
+            fd.append('key', targetKey);
+            fd.append('image', compressed);
             try {
-                const res = await fetch('/api/admin/site-image', { method:'POST', body:fd });
+                const res = await fetch('/api/admin/site-image', { method: 'POST', body: fd });
                 if (res.ok) {
                     const data = await res.json();
-                    if (currentImgKey === 'banner_add' && data && data.imageUrl) {
+                    if (targetKey === 'banner_add' && data && data.imageUrl) {
                         bannerImagesList.push(data.imageUrl);
+                        currentSlide = bannerImagesList.length - 1;
                         renderBannerImages();
                         renderSettingBannerThumbs();
                         await fetch('/api/settings', {
                             method: 'POST',
-                            headers: {'Content-Type': 'application/json'},
+                            headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ key: 'banner_images', value: JSON.stringify(bannerImagesList) })
                         });
-                        showToast("새로운 배너 사진이 추가되었습니다! 🖼️");
-                    } else {
-                        loadSettings();
-                        showToast("사진이 성공적으로 변경되었습니다.");
+                        showToast("새로운 배너 사진이 빠르게 등록되었습니다! 🖼️");
+                    } else if (data && data.imageUrl) {
+                        siteSettings[targetKey] = data.imageUrl;
+                        if (targetImgEl) targetImgEl.src = data.imageUrl;
+                        updateSidebarProfile();
+                        showToast("사진이 즉시 변경되었습니다! ✨");
                     }
                 } else {
-                    showToast('업로드에 실패했습니다.');
+                    const errData = await res.json().catch(() => ({}));
+                    showToast(errData.error || '업로드에 실패했습니다.');
+                    if (targetImgEl && siteSettings[targetKey]) targetImgEl.src = siteSettings[targetKey];
                 }
-            } catch(err) {
+            } catch (err) {
                 showToast('네트워크 오류로 업로드에 실패했습니다.');
+                if (targetImgEl && siteSettings[targetKey]) targetImgEl.src = siteSettings[targetKey];
+            } finally {
+                if (targetImgEl) targetImgEl.classList.remove('img-uploading');
+                URL.revokeObjectURL(previewUrl);
+                e.target.value = ''; // 동일 파일 재선택 가능하도록 초기화
             }
         }
 
@@ -6242,7 +6778,7 @@
                 const isSelectedClass = dateStr === currentSelectedCalDate ? 'selected' : '';
                 
                 html += `
-                    <div class="cal-cell ${isTodayClass} ${holidayClass} ${isSelectedClass} ${holidayClass} ${isSelectedClass}" data-date="${dateStr}" onclick="openDayView('${dateStr}')">
+                    <div class="cal-cell ${isTodayClass} ${holidayClass} ${isSelectedClass}" data-date="${dateStr}" onclick="openDayView('${dateStr}')">
                         <span style="margin-bottom:2px;">${d}</span>
                         <div class="cal-preview">${previews}</div>
                     </div>
@@ -6698,14 +7234,14 @@
             fd.append('createdAt', nowIso);
             fd.append('content', content);
             
-            // [다중 사진 전송]: 선택된 모든 사진을 'images'로 append
+            showToast(filesToUpload.length > 0 ? "사진 최적화 및 기록 저장 중..." : "기록 저장 중...");
+            // [다중 사진 고속 압축 전송]: WebP 리사이징 후 'images'로 append
             if (filesToUpload.length > 0) {
-                filesToUpload.forEach(f => {
-                    fd.append('images', f);
-                });
+                const compressedList = await Promise.all(
+                    filesToUpload.map(f => compressImageFile(f, { maxSize: 1440, quality: 0.82 }))
+                );
+                compressedList.forEach(f => fd.append('images', f));
             }
-            
-            showToast("기록 저장 중...");
             try {
                 const res = await fetch('/api/posts', { method: 'POST', body: fd });
                 if (res.ok) {
@@ -6783,19 +7319,21 @@
                     chipText = '내일 D-1';
                 }
 
+                const parts = String(item.dateStr || '').split('-');
+                const targetDate = parseLocalDate(item.dateStr);
                 const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
                 const dayOfWeek = dayNames[targetDate.getDay()];
-                const dateDisplay = `${parts[0]}.${parts[1]}.${parts[2]} (${dayOfWeek})`;
+                const dateDisplay = parts.length === 3 ? `${parts[0]}.${parts[1]}.${parts[2]} (${dayOfWeek})` : escapeHtml(item.dateStr);
 
                 return `
-                    <div class="upcoming-item-card" style="border-left-color: ${item.color};" onclick="openDetail(${item.id})">
+                    <div class="upcoming-item-card" style="border-left-color: ${escapeHtml(item.color)};" onclick="openDetail(${Number(item.id)})">
                         <div class="upcoming-left">
                             <span class="upcoming-dday-chip ${chipClass}">${chipText}</span>
                             <div class="upcoming-info">
-                                <div class="upcoming-title">${item.title}</div>
+                                <div class="upcoming-title">${escapeHtml(item.title)}</div>
                                 <div class="upcoming-date-sub">
                                     <i class="fa-regular fa-calendar"></i> ${dateDisplay}
-                                    <span style="margin-left: 8px;"><i class="fa-solid fa-pen-nib"></i> ${item.author}</span>
+                                    <span style="margin-left: 8px;"><i class="fa-solid fa-pen-nib"></i> ${escapeHtml(item.author)}</span>
                                 </div>
                             </div>
                         </div>
@@ -7054,8 +7592,8 @@
                                             <span class="post-cat-badge">${parts[3] || '일상'}</span>
                                             <span class="post-date"><i class="fa-regular fa-clock"></i> ${timeDisplay}</span>
                                         </div>
-                                        <div class="post-title">${parts[2] || '무제'}</div>
-                                        <div class="post-preview">${p.content}</div>
+                                        <div class="post-title">${escapeHtml(parts[2] || '무제')}</div>
+                                        <div class="post-preview">${escapeHtml(p.content)}</div>
                                     </div>
                                     <div class="post-footer-meta">
                                         <span><i class="fa-solid fa-pen-nib"></i> ${parts[0]}</span>
@@ -7205,9 +7743,14 @@
             fd.append('keepImage', document.getElementById('editKeepImage').value);
             fd.append('title', document.getElementById('editTitle').value.trim());
             fd.append('content', document.getElementById('editContent').value.trim());
-            if (document.getElementById('editImage').files[0]) fd.append('image', document.getElementById('editImage').files[0]);
-            
-            showToast("수정 중...");
+            const editFiles = Array.from(document.getElementById('editImage').files || []);
+            showToast(editFiles.length > 0 ? "사진 최적화 및 수정 중..." : "수정 중...");
+            if (editFiles.length > 0) {
+                const compressedEditFiles = await Promise.all(
+                    editFiles.map(f => compressImageFile(f, { maxSize: 1440, quality: 0.82 }))
+                );
+                compressedEditFiles.forEach(f => fd.append('images', f));
+            }
             try {
                 const res = await fetch('/api/posts', { method:'PUT', body: fd });
                 if (res.ok) {
@@ -7280,12 +7823,12 @@
                         <div class="comment-box">
                             <div style="flex-grow: 1;">
                                 <div class="comment-top-row">
-                                    <span class="comment-author">${c.author || '익명'}</span>
-                                    ${timeStr ? `<span class="comment-time"><i class="fa-regular fa-clock"></i> ${timeStr}</span>` : ''}
+                                    <span class="comment-author">${escapeHtml(c.author || '익명')}</span>
+                                    ${timeStr ? `<span class="comment-time"><i class="fa-regular fa-clock"></i> ${escapeHtml(timeStr)}</span>` : ''}
                                 </div>
-                                <div class="comment-text">${pureContent}</div>
+                                <div class="comment-text">${escapeHtml(pureContent)}</div>
                             </div>
-                            <button class="comment-del-btn edit-mode-only-inline" onclick="deleteComment(${c.id})" title="삭제"><i class="fa-solid fa-xmark"></i></button>
+                            <button class="comment-del-btn edit-mode-only-inline" onclick="deleteComment(${Number(c.id)})" title="삭제"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     `;
                 }).join('');
@@ -7678,21 +8221,7 @@
             }
         }
 
-        async function saveHeartSettings() {
-            const text = document.getElementById('settingHeartText').value.trim() || '효니 ♥ 히니';
-            currentHeartText = text;
-            
-            const textEl = document.getElementById('floatingHeartText');
-            const iconEl = document.getElementById('floatingHeartIcon');
-            if (textEl) textEl.innerText = text;
-            if (iconEl) iconEl.innerText = currentHeartEmoji;
 
-            await fetch('/api/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'floating_heart_emoji', value: currentHeartEmoji }) });
-            await fetch('/api/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'floating_heart_text', value: text }) });
-
-            hideModal('heartSettingsModal');
-            showToast("하트 위젯 설정이 저장되었습니다! ✨");
-        }
 
         // ================= [유니클로/자라 감성 인터랙티브 토스트 엔진] =================
         let zaraToastTimeout = null;
@@ -7770,82 +8299,81 @@
                 Notification.requestPermission();
             }
         }
-        // [요구사항 3]: 별도 새로고침 없이 8초마다 실시간 자동 동기화 (현재 뷰 완벽 유지)
+        // [최적화] 경량 /api/sync 폴링 (20초 주기, 백그라운드 탭 일시정지, 변경 시에만 전체 조회)
+        let lastSyncSignature = '';
         function startNotificationPolling() {
             setInterval(async () => {
+                if (document.hidden) return;
                 try {
+                    const syncRes = await fetch('/api/sync', { cache: 'no-store' });
+                    if (syncRes.status === 401) return;
+                    if (!syncRes.ok) return;
+                    const meta = await syncRes.json();
+                    const sig = `${meta.latestPostId}:${meta.postCount}:${meta.latestCommentId}:${meta.commentCount}`;
+                    if (!lastSyncSignature) {
+                        lastSyncSignature = sig;
+                        if (meta.latestPostId) localStorage.setItem('last_post_id', meta.latestPostId);
+                        if (meta.latestCommentId) localStorage.setItem('last_comm_id', meta.latestCommentId);
+                        return;
+                    }
+                    if (sig === lastSyncSignature) return;
+                    lastSyncSignature = sig;
+
                     const [rp, rc] = await Promise.all([
                         fetch('/api/posts', { cache: 'no-store' }),
                         fetch('/api/comments', { cache: 'no-store' })
                     ]);
+                    if (!rp.ok || !rc.ok) return;
                     const latestPosts = await rp.json();
                     const latestComms = await rc.json();
-                    
                     if (!Array.isArray(latestPosts) || !Array.isArray(latestComms)) return;
 
-                    const lastSeenPostId = localStorage.getItem('last_post_id');
-                    const lastSeenCommId = localStorage.getItem('last_comm_id');
-                    let hasNewContent = false;
+                    const lastSeenPostId = parseInt(localStorage.getItem('last_post_id') || '0', 10);
                     let isPartnerPost = false;
-
-                    // 새 게시글 감지
                     if (latestPosts.length > 0) {
                         const topPost = latestPosts[0];
-                        if (lastSeenPostId && topPost.id > parseInt(lastSeenPostId)) {
-                            hasNewContent = true;
-                            if (!(topPost.author || '').includes(user.fullName)) isPartnerPost = true;
+                        if (lastSeenPostId && topPost.id > lastSeenPostId) {
+                            if (user && !(topPost.author || '').includes(user.fullName)) isPartnerPost = true;
                         }
                         localStorage.setItem('last_post_id', topPost.id);
                     }
-
-                    // 새 댓글 감지
                     if (latestComms.length > 0) {
-                        const topComm = latestComms[latestComms.length - 1];
-                        if (lastSeenCommId && topComm.id > parseInt(lastSeenCommId)) {
-                            hasNewContent = true;
-                        }
-                        localStorage.setItem('last_comm_id', topComm.id);
+                        localStorage.setItem('last_comm_id', latestComms[latestComms.length - 1].id);
                     }
 
-                    // 새 글이나 댓글이 있으면 페이지 새로고침 없이 현재 화면에서 실시간 리렌더링!
-                    if (hasNewContent) {
-                        postsData = latestPosts;
-                        commentsData = latestComms;
+                    postsData = latestPosts;
+                    commentsData = latestComms;
 
-                        // 현재 활성화된 뷰만 부드럽게 리렌더링
-                        if (currentView === 'home') renderHomeUpcomingSchedule();
-                        if (currentView === 'calendar') renderCalendar();
-                        if (currentView === 'board') renderBoardList();
-                        
-                        // 상세 모달이 열려있다면 댓글창도 실시간 리프레시
-                        const detailModal = document.getElementById('detailModal');
-                        if (detailModal && detailModal.classList.contains('active') && activePost) {
-                            renderComments();
-                        }
+                    if (currentView === 'home') renderHomeUpcomingSchedule();
+                    if (currentView === 'calendar') renderCalendar();
+                    if (currentView === 'board') renderBoardList();
 
-                        if (isPartnerPost) {
-                            const topPost = latestPosts[0];
-                            const postTitle = topPost ? ((topPost.author || '').split('|')[2] || '새로운 추억') : '새 글';
-                            showInteractiveToast({
-                                icon: 'fa-solid fa-heart',
-                                title: '상대방이 새로운 추억을 남겼어요! 💌',
-                                desc: `"${postTitle}" 탭하여 바로 확인해보세요.`,
-                                actionText: '지금 보기 ❯',
-                                onClick: () => {
-                                    if (topPost) openDetail(topPost.id);
-                                    else switchView('board', document.querySelectorAll('.nav-item')[2]);
-                                }
-                            });
-                            if ("Notification" in window && Notification.permission === "granted") {
-                                new Notification("Our Secret Space 💖", { 
-                                    body: `상대방이 "${postTitle}"을(를) 남겼어요!`, 
-                                    icon: "https://cdn-icons-png.flaticon.com/512/833/833472.png" 
-                                });
+                    const detailModal = document.getElementById('detailModal');
+                    if (detailModal && detailModal.classList.contains('active') && activePost) {
+                        renderComments();
+                    }
+
+                    if (isPartnerPost) {
+                        const topPost = latestPosts[0];
+                        const postTitle = topPost ? ((topPost.author || '').split('|')[2] || '새로운 추억') : '새 글';
+                        showInteractiveToast({
+                            icon: 'fa-solid fa-heart',
+                            title: '상대방이 새로운 추억을 남겼어요! 💌',
+                            desc: `"${postTitle}" 탭하여 바로 확인해보세요.`,
+                            actionText: '지금 보기 ❯',
+                            onClick: () => {
+                                if (topPost) openDetail(topPost.id);
+                                else switchView('board', document.querySelector('.nav-item[data-view="board"]'));
                             }
+                        });
+                        if ("Notification" in window && Notification.permission === "granted") {
+                            new Notification("Our Secret Space 💖", {
+                                body: `상대방이 "${postTitle}"을(를) 남겼어요!`
+                            });
                         }
                     }
-                } catch(e) {}
-            }, 8000); // 8초 주기 실시간 스마트 동기화
+                } catch (e) {}
+            }, 20000);
         }
 
 
