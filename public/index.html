@@ -5036,7 +5036,7 @@
         <div class="auth-card">
             <i class="fa-solid fa-heart auth-heart-icon"></i>
             <h1>Our Secret Place</h1>
-            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>Cloudflare 보안 암호(admin_key)를 입력해 주세요.</p>
+            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>암호를 입력해 주세요.</p>
             <div class="auth-input-wrap">
                 <i class="fa-solid fa-lock"></i>
                 <input type="password" class="auth-input" id="l_pw" placeholder="비밀 암호 입력" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitLogin()" autofocus>
@@ -6043,8 +6043,18 @@
                             </button>
                         </div>
                         <div class="form-group" style="margin-bottom: 10px;">
-                            <label class="form-label" style="font-size: 0.84rem;">휴대폰 백그라운드 푸시 토픽 (ntfy.sh)</label>
-                            <input type="text" id="settingNtfyTopic" class="form-input" placeholder="예: ourstory-secret-2026 (ntfy 앱에 동일하게 구독)">
+                            <label class="form-label" style="font-size: 0.84rem;">공용 푸시 토픽 (두 폰이 같은 토픽 구독 시)</label>
+                            <input type="text" id="settingNtfyTopic" class="form-input" placeholder="예: ourstory-secret-2026 (두 분 ntfy 앱에 동일하게 구독)">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 0.78rem;">👦 효니 폰 전용 토픽 (선택)</label>
+                                <input type="text" id="settingNtfyTopicHyoni" class="form-input" style="font-size: 0.84rem; padding: 8px 10px;" placeholder="히니가 보낼 때 수신">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" style="font-size: 0.78rem;">👧 히니 폰 전용 토픽 (선택)</label>
+                                <input type="text" id="settingNtfyTopicHini" class="form-input" style="font-size: 0.84rem; padding: 8px 10px;" placeholder="효니가 보낼 때 수신">
+                            </div>
                         </div>
                         <div style="display: flex; gap: 8px;">
                             <button type="button" class="btn-submit" style="flex: 1; padding: 9px 12px; font-size: 0.84rem; background: var(--secondary);" onclick="savePushSettings()">
@@ -6679,45 +6689,59 @@
             const sideDday = document.getElementById('sidebarDdayText');
             const sideCard = document.getElementById('sidebarProfileCard');
 
-            // 접속자 확인: 남자친구(효니) or 여자친구(히니)
-            const isBoyfriend = (user.fullName === '효니' || user.fullName === '남자친구' || user.fullName.includes('효'));
-            const isGirlfriend = (user.fullName === '히니' || user.fullName === '여자친구' || user.fullName.includes('히'));
+            // 접속자 확인: 남자친구(효니/정효재) or 여자친구(히니/정희원)
+            const full = String(user.fullName || '').trim();
+            const isBoyfriend = (full === '효니' || full === '남자친구' || full.includes('효') || full.toLowerCase() === 'hyoni');
+            const isGirlfriend = (full === '히니' || full === '여자친구' || full.includes('히') || full.includes('희') || full.includes('여') || full.toLowerCase() === 'hini');
 
             let partnerName = '우리와 함께';
             let partnerPhoto = '';
             let partnerDesc = '함께 만나는 중';
             let targetPhotoKey = 'profile_1';
 
+            const defaultHiniImg = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop';
+            const defaultHyoniImg = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop';
+
             if (isBoyfriend) {
                 // 남자친구로 접속 시 -> 여자친구의 애칭(히니)과 사진이 표시됨!
                 partnerName = '히니와 함께 💖';
-                partnerPhoto = siteSettings.profile_1 || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop';
+                partnerPhoto = siteSettings.profile_1 || defaultHiniImg;
                 partnerDesc = '소중한 내 여자친구 💕';
                 targetPhotoKey = 'profile_1'; // 클릭 시 여자친구 사진 변경
             } else if (isGirlfriend) {
                 // 여자친구로 접속 시 -> 남자친구의 애칭(효니)과 사진이 표시됨!
                 partnerName = '효니와 함께 💖';
-                partnerPhoto = siteSettings.profile_2 || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop';
+                partnerPhoto = siteSettings.profile_2 || defaultHyoniImg;
                 partnerDesc = '든든한 내 남자친구 💖';
                 targetPhotoKey = 'profile_2'; // 클릭 시 남자친구 사진 변경
             } else {
-                partnerName = `${user.fullName}와 함께 💖`;
-                partnerPhoto = siteSettings.profile_1 || siteSettings.profile_2 || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop';
+                partnerName = `${full}와 함께 💖`;
+                partnerPhoto = siteSettings.profile_1 || siteSettings.profile_2 || defaultHiniImg;
                 partnerDesc = '함께 사랑하는 중 💕';
                 targetPhotoKey = 'profile_1';
             }
 
             if (sideName) sideName.innerText = partnerName;
-            if (sideAvatar && partnerPhoto) sideAvatar.src = partnerPhoto;
+            if (sideAvatar && partnerPhoto) {
+                sideAvatar.onerror = () => {
+                    sideAvatar.onerror = null;
+                    sideAvatar.src = isGirlfriend ? defaultHyoniImg : defaultHiniImg;
+                };
+                sideAvatar.src = partnerPhoto;
+            }
 
-            if (sideDday && siteSettings.dday_date) {
-                const start = new Date(siteSettings.dday_date);
-                const now = new Date();
-                start.setHours(0,0,0,0);
-                now.setHours(0,0,0,0);
-                const diffDays = Math.ceil((now - start) / (1000 * 60 * 60 * 24)) + 1;
-                const ddayStr = diffDays > 0 ? `D+${diffDays}` : `D${diffDays}`;
-                sideDday.innerText = `${ddayStr}일 · ${partnerDesc}`;
+            if (sideDday) {
+                if (siteSettings.dday_date) {
+                    const start = new Date(siteSettings.dday_date);
+                    const now = new Date();
+                    start.setHours(0,0,0,0);
+                    now.setHours(0,0,0,0);
+                    const diffDays = Math.ceil((now - start) / (1000 * 60 * 60 * 24)) + 1;
+                    const ddayStr = diffDays > 0 ? `D+${diffDays}` : `D${diffDays}`;
+                    sideDday.innerText = `${ddayStr}일 · ${partnerDesc}`;
+                } else {
+                    sideDday.innerText = partnerDesc;
+                }
             }
 
             // 사이드바 카드를 클릭하면 상대방의 프로필 사진을 즉시 변경할 수 있도록 연결
@@ -7121,6 +7145,10 @@
 
             const ntfyInput = document.getElementById('settingNtfyTopic');
             if (ntfyInput) ntfyInput.value = siteSettings.push_ntfy_topic || '';
+            const ntfyHyoni = document.getElementById('settingNtfyTopicHyoni');
+            if (ntfyHyoni) ntfyHyoni.value = siteSettings.push_ntfy_topic_hyoni || '';
+            const ntfyHini = document.getElementById('settingNtfyTopicHini');
+            if (ntfyHini) ntfyHini.value = siteSettings.push_ntfy_topic_hini || '';
 
             try { timelineData = siteSettings.timeline_data ? JSON.parse(siteSettings.timeline_data) : []; } catch(e){}
             try { bucketData = siteSettings.bucket_list ? JSON.parse(siteSettings.bucket_list) : []; } catch(e){}
@@ -10749,6 +10777,7 @@
             try {
                 const res = await fetch('/api/chat', {
                     method: 'PUT',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'read', reader: myName, lastReadId: maxId })
                 });
@@ -10993,6 +11022,7 @@
             try {
                 const res = await fetch('/api/chat', {
                     method: 'PUT',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'react', id, emoji, sender })
                 });
@@ -11119,6 +11149,7 @@
                     const editId = chatEditTarget.id;
                     const res = await fetch('/api/chat', {
                         method: 'PUT',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ action: 'edit', id: editId, message: msg })
                     });
@@ -11161,10 +11192,11 @@
                     fd.append('reply_to_id', String(replyToId));
                     fd.append('reply_preview', replyPreview);
                     fd.append('image', compressed);
-                    res = await fetch('/api/chat', { method: 'POST', body: fd });
+                    res = await fetch('/api/chat', { method: 'POST', credentials: 'same-origin', body: fd });
                 } else {
                     res = await fetch('/api/chat', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ sender, message: msg, reply_to_id: replyToId, reply_preview: replyPreview })
                     });
@@ -11204,6 +11236,7 @@
             try {
                 const res = await fetch('/api/chat', {
                     method: 'DELETE',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ id })
                 });
@@ -11223,17 +11256,21 @@
         // [26. v2 휴대폰 푸시(ntfy) 설정 & 기존 대용량 사진 1클릭 일괄 WebP 최적화]
         // ==========================================================================
         async function savePushSettings() {
-            const inp = document.getElementById('settingNtfyTopic');
-            const topic = inp ? inp.value.trim() : '';
+            const topic = (document.getElementById('settingNtfyTopic')?.value || '').trim();
+            const topicHyoni = (document.getElementById('settingNtfyTopicHyoni')?.value || '').trim();
+            const topicHini = (document.getElementById('settingNtfyTopicHini')?.value || '').trim();
             try {
-                const res = await fetch('/api/settings', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ key: 'push_ntfy_topic', value: topic })
-                });
-                if (res.ok) {
+                const results = await Promise.all([
+                    fetch('/api/settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'push_ntfy_topic', value: topic }) }),
+                    fetch('/api/settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'push_ntfy_topic_hyoni', value: topicHyoni }) }),
+                    fetch('/api/settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'push_ntfy_topic_hini', value: topicHini }) }),
+                ]);
+                if (results.every(r => r.ok)) {
                     siteSettings.push_ntfy_topic = topic;
-                    showToast(topic ? '휴대폰 푸시 토픽이 저장되었습니다! 📱' : '푸시 토픽이 해제되었습니다.');
+                    siteSettings.push_ntfy_topic_hyoni = topicHyoni;
+                    siteSettings.push_ntfy_topic_hini = topicHini;
+                    const hasAny = !!(topic || topicHyoni || topicHini);
+                    showToast(hasAny ? '휴대폰 푸시 토픽이 저장되었습니다! 📱' : '푸시 토픽이 해제되었습니다.');
                 } else {
                     showToast('저장에 실패했습니다.');
                 }

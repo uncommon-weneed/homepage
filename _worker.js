@@ -261,30 +261,76 @@ function validateImageFile(file) {
   return { ok: true, mime, ext };
 }
 
-// 휴대폰 백그라운드 푸시 발송 헬퍼 (ntfy.sh 토픽 연동)
-async function sendMobilePush(env, ctx, { title, body, clickUrl }) {
+// 휴대폰 백그라운드 푸시 발송 헬퍼 (ntfy.sh JSON API: 한글·이모지 100% 안전 + 남친/여친 개별 토픽 지원)
+async function sendMobilePush(env, ctx, { title, body, clickUrl, sender = "", testAll = false }) {
   try {
-    const row = await env.DB.prepare("SELECT value FROM site_settings WHERE key = 'push_ntfy_topic'").first().catch(() => null);
-    const topic = String(row?.value || env.NTFY_TOPIC || "").trim();
-    if (!topic) return false;
+    const rowsRes = await env.DB.prepare(
+      "SELECT key, value FROM site_settings WHERE key IN ('push_ntfy_topic', 'push_ntfy_topic_hyoni', 'push_ntfy_topic_hini')"
+    ).all().catch(() => ({ results: [] }));
 
-    const endpoint = topic.startsWith("http://") || topic.startsWith("https://")
-      ? topic
-      : `https://ntfy.sh/${encodeURIComponent(topic)}`;
+    const cfg = {};
+    for (const r of (rowsRes.results || [])) {
+      cfg[r.key] = String(r.value || "").trim();
+    }
 
-    const pushPromise = fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Title": title || "Our Secret Space",
-        "Priority": "default",
-        "Tags": "sparkling_heart",
-        ...(clickUrl ? { "Click": clickUrl } : {}),
-        "Content-Type": "text/plain; charset=utf-8",
-      },
-      body: String(body || "새로운 소식이 도착했어요!"),
-    }).catch(() => {});
+    const sharedTopic = cfg.push_ntfy_topic || String(env.NTFY_TOPIC || "").trim();
+    const hyoniTopic = cfg.push_ntfy_topic_hyoni || "";
+    const hiniTopic = cfg.push_ntfy_topic_hini || "";
 
-    if (ctx && typeof ctx.waitUntil === "function") {
+    const targetTopics = new Set();
+    const s = String(sender || "").trim();
+    const isSenderBoyfriend = s === "효니" || s === "남자친구" || s.includes("효");
+    const isSenderGirlfriend = s === "히니" || s === "여자친구" || s.includes("히") || s.includes("희");
+
+    if (testAll) {
+      if (sharedTopic) targetTopics.add(sharedTopic);
+      if (hyoniTopic) targetTopics.add(hyoniTopic);
+      if (hiniTopic) targetTopics.add(hiniTopic);
+    } else if (isSenderBoyfriend) {
+      // 남자친구(효니)가 보냄 -> 여자친구(히니) 폰 토픽 우선, 없으면 공용 토픽
+      if (hiniTopic) targetTopics.add(hiniTopic);
+      else if (sharedTopic) targetTopics.add(sharedTopic);
+    } else if (isSenderGirlfriend) {
+      // 여자친구(히니)가 보냄 -> 남자친구(효니) 폰 토픽 우선, 없으면 공용 토픽
+      if (hyoniTopic) targetTopics.add(hyoniTopic);
+      else if (sharedTopic) targetTopics.add(sharedTopic);
+    } else {
+      if (sharedTopic) targetTopics.add(sharedTopic);
+      if (hyoniTopic) targetTopics.add(hyoniTopic);
+      if (hiniTopic) targetTopics.add(hiniTopic);
+    }
+
+    if (targetTopics.size === 0) return false;
+
+    const sendOne = async (rawTopic) => {
+      // 전체 URL을 입력한 경우와 토픽 이름만 입력한 경우 모두 지원
+      let serverUrl = "https://ntfy.sh";
+      let topicName = rawTopic;
+      if (rawTopic.startsWith("http://") || rawTopic.startsWith("https://")) {
+        try {
+          const u = new URL(rawTopic);
+          serverUrl = u.origin;
+          topicName = u.pathname.replace(/^\/+/, "");
+        } catch (_) {}
+      }
+      if (!topicName) return;
+      // ntfy JSON 발행 API는 한글/이모지 title을 HTTP 헤더가 아닌 UTF-8 JSON 본문으로 전송해 ByteString 오류를 원천 차단
+      await fetch(serverUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          topic: topicName,
+          title: String(title || "Our Secret Space 💖"),
+          message: String(body || "새로운 소식이 도착했어요!"),
+          priority: 3,
+          tags: ["sparkling_heart"],
+          ...(clickUrl ? { click: clickUrl } : {}),
+        }),
+      }).catch(() => {});
+    };
+
+    const pushPromise = Promise.all(Array.from(targetTopics).map(sendOne));
+    if (ctx && typeof ctx.waitUntil === "function" && !testAll) {
       ctx.waitUntil(pushPromise);
     } else {
       await pushPromise;
@@ -608,6 +654,7 @@ export default {
           title: `💬 ${sender}님의 새 메시지`,
           body: message || "사진을 보냈습니다 📸",
           clickUrl: url.origin,
+          sender,
         });
 
         return jsonResponse({
@@ -711,6 +758,7 @@ export default {
         title: "Our Secret Space 💖",
         body: "휴대폰 푸시 알람 연결 테스트가 성공했습니다!",
         clickUrl: url.origin,
+        testAll: true,
       });
       if (!sent) {
         return jsonResponse({ error: "먼저 푸시 토픽(ntfy)을 저장해주세요." }, 400);
