@@ -4743,6 +4743,25 @@
             color: var(--text-muted);
             padding: 0 4px;
         }
+        .chat-more-btn {
+            border: none;
+            background: rgba(148, 163, 184, 0.16);
+            color: var(--text-sub);
+            font-size: 0.75rem;
+            font-weight: 800;
+            line-height: 1;
+            padding: 2px 6px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+        }
+        .chat-more-btn:hover {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+        .chat-msg-row.pending .chat-bubble {
+            opacity: 0.72;
+        }
         /* 말풍선을 탭했을 때만 깔끔하게 펼쳐지는 미니 액션 바 */
         .chat-bubble-toolbar {
             display: none;
@@ -9252,7 +9271,7 @@
         function startNotificationPolling() {
             if (syncPollTimer) clearTimeout(syncPollTimer);
             const scheduleNext = () => {
-                const intervalMs = isChatModalOpen ? 5000 : 15000;
+                const intervalMs = isChatModalOpen ? 1500 : 8000;
                 syncPollTimer = setTimeout(async () => {
                     await runSyncPollOnce();
                     scheduleNext();
@@ -9260,6 +9279,14 @@
             };
             scheduleNext();
         }
+
+        // 백그라운드에서 앱/브라우저로 돌아오자마자 기다림 없이 즉시 동기화
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && user && user.fullName) runSyncPollOnce();
+        });
+        window.addEventListener('focus', () => {
+            if (!document.hidden && user && user.fullName) runSyncPollOnce();
+        });
 
 
         // ==========================================================================
@@ -11044,6 +11071,13 @@
                 return;
             }
             const myName = (user && user.fullName) ? user.fullName : '';
+            const isSameRole = (a, b) => {
+                if (!a || !b) return false;
+                if (a === b) return true;
+                const isBoy = (s) => s === '효니' || s === '남자친구' || s.includes('효');
+                const isGirl = (s) => s === '히니' || s === '여자친구' || s.includes('히') || s.includes('희');
+                return (isBoy(a) && isBoy(b)) || (isGirl(a) && isGirl(b));
+            };
             const partnerReadId = getPartnerReadId();
             const reactionEmojis = ['❤️', '😂', '👍', '🥺'];
             let lastDateKey = '';
@@ -11055,7 +11089,8 @@
                     : '';
                 if (dateLabel) lastDateKey = dateLabel;
 
-                const isMine = myName && m.sender === myName;
+                const isMine = isSameRole(m.sender, myName);
+                const isPending = !!m._pending;
                 const isDeleted = Number(m.is_deleted || 0) === 1;
                 const isEdited = Number(m.is_edited || 0) === 1;
                 const isUnreadByPartner = isMine && !isDeleted && Number(m.id) > partnerReadId;
@@ -11103,14 +11138,15 @@
 
                 return `
                     ${dividerHtml}
-                    <div class="chat-msg-row ${isMine ? 'mine' : ''}">
+                    <div class="chat-msg-row ${isMine ? 'mine' : ''} ${isPending ? 'pending' : ''}">
                         ${!isMine ? `<div class="chat-sender-label">${escapeHtml(m.sender || '상대방')}</div>` : ''}
                         ${bubbleContent}
                         ${reactionsHtml}
                         ${toolbarHtml}
                         <div class="chat-msg-meta">
-                            ${isUnreadByPartner ? '<span class="chat-unread-num" title="상대방이 아직 읽지 않음">1</span>' : ''}
-                            <span>${formatChatTime(m.created_at)}</span>
+                            ${isUnreadByPartner && !isPending ? '<span class="chat-unread-num" title="상대방이 아직 읽지 않음">1</span>' : ''}
+                            <span>${isPending ? '전송 중...' : formatChatTime(m.created_at)}</span>
+                            ${!isDeleted && !isPending ? `<button type="button" class="chat-more-btn" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="답장 · 수정 · 삭제">···</button>` : ''}
                         </div>
                     </div>
                 `;
@@ -11180,12 +11216,35 @@
             const sender = (user && user.fullName) ? user.fullName : '우리';
             const replyToId = chatReplyTarget ? chatReplyTarget.id : 0;
             const replyPreview = chatReplyTarget ? `${chatReplyTarget.sender}: ${chatReplyTarget.preview}` : '';
-            if (sendBtn) sendBtn.disabled = true;
+            const fileToUpload = chatSelectedFile;
+            const localImgPreview = fileToUpload ? URL.createObjectURL(fileToUpload) : '';
+
+            // 0ms 낙관적 UI: 누르자마자 입력창을 비우고 말풍선 즉시 표시
+            const tempId = -Date.now();
+            const tempMsg = {
+                id: tempId,
+                sender,
+                message: msg,
+                image_url: localImgPreview,
+                reply_to_id: replyToId,
+                reply_preview: replyPreview,
+                reactions_json: '{}',
+                is_edited: 0,
+                is_deleted: 0,
+                created_at: new Date().toISOString(),
+                _pending: true
+            };
+            if (inp) { inp.value = ''; autoResizeChatInput(inp); }
+            clearChatImage();
+            chatReplyTarget = null;
+            renderChatContextBar();
+            chatMessages.push(tempMsg);
+            renderChatMessages();
 
             try {
                 let res;
-                if (chatSelectedFile) {
-                    const compressed = await compressImageFile(chatSelectedFile, 1280, 0.80);
+                if (fileToUpload) {
+                    const compressed = await compressImageFile(fileToUpload, 1280, 0.80);
                     const fd = new FormData();
                     fd.append('sender', sender);
                     fd.append('message', msg);
@@ -11204,14 +11263,15 @@
 
                 const data = await res.json();
                 if (!res.ok) {
+                    chatMessages = chatMessages.filter(m => m.id !== tempId);
+                    renderChatMessages();
+                    if (inp && !inp.value && msg) { inp.value = msg; autoResizeChatInput(inp); }
                     showToast(data.error || '메시지 전송에 실패했습니다.');
                     return;
                 }
-                if (inp) { inp.value = ''; autoResizeChatInput(inp); }
-                clearChatImage();
-                chatReplyTarget = null;
-                renderChatContextBar();
-                chatMessages.push({
+
+                const idx = chatMessages.findIndex(m => m.id === tempId);
+                const confirmed = {
                     id: data.id,
                     sender: data.sender,
                     message: data.message,
@@ -11222,13 +11282,18 @@
                     is_edited: 0,
                     is_deleted: 0,
                     created_at: data.created_at
-                });
+                };
+                if (idx !== -1) chatMessages[idx] = confirmed;
+                else chatMessages.push(confirmed);
                 renderChatMessages();
                 markChatsAsRead();
             } catch (e) {
+                chatMessages = chatMessages.filter(m => m.id !== tempId);
+                renderChatMessages();
+                if (inp && !inp.value && msg) { inp.value = msg; autoResizeChatInput(inp); }
                 showToast('네트워크 오류로 메시지를 보내지 못했습니다.');
             } finally {
-                if (sendBtn) sendBtn.disabled = false;
+                if (localImgPreview) URL.revokeObjectURL(localImgPreview);
             }
         }
 
