@@ -5288,7 +5288,7 @@
         <div class="auth-card">
             <i class="fa-solid fa-heart auth-heart-icon"></i>
             <h1>Our Secret Place</h1>
-            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>Cloudflare 보안 암호(admin_key)를 입력해 주세요.</p>
+            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>암호를 입력해 주세요.</p>
             <div class="auth-input-wrap">
                 <i class="fa-solid fa-lock"></i>
                 <input type="password" class="auth-input" id="l_pw" placeholder="비밀 암호 입력" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitLogin()" autofocus>
@@ -6143,7 +6143,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v2.5</span></h3>
+                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v2.6</span></h3>
                 <button class="btn-close" onclick="hideModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
@@ -6281,45 +6281,56 @@
                         </div>
                     </div>
 
-                    <!-- 6.5 휴대폰 알람 & PWA 앱 알림 설정 -->
+                    <!-- 6.5 브라우저 자체 웹 푸시(기본) & 백업 ntfy 설정 -->
                     <div style="background: #F9FAFD; padding: 18px; border-radius: var(--radius-sm); border: 1.5px solid var(--border-light);">
                         <h4 style="font-size: 1rem; font-weight: 800; margin-bottom: 6px; color: var(--text-main);">
-                            <i class="fa-solid fa-mobile-screen-button" style="color: var(--primary);"></i> 휴대폰 알람 &amp; 푸시 설정
+                            <i class="fa-solid fa-bell" style="color: var(--primary);"></i> 브라우저 푸시 알람 (무료 · 무제한)
                         </h4>
                         <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.5;">
-                            브라우저 알림을 켜두면 새 글·메시지가 올 때 기기 알림이 울립니다. 브라우저가 꺼져 있을 때도 휴대폰 푸시를 받으려면 무료 <b>ntfy</b> 앱의 나만의 토픽 이름을 입력하세요.
+                            별도 앱 설치 없이 <b>브라우저 자체 푸시</b>로 알림을 받습니다. 두 분 각자의 폰에서 로그인한 상태로 <b>이 기기 푸시 켜기</b>를 한 번씩 눌러두면 상대방이 메시지·댓글을 남길 때 바로 울립니다. (아이폰은 사파리 '홈 화면에 추가' 후 실행)
                         </p>
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 10px 12px; background: white; border-radius: 10px; border: 1px solid var(--border-light);">
-                            <div>
-                                <div style="font-size: 0.86rem; font-weight: 800; color: var(--text-main);">기기/브라우저 알림 권한</div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 11px 12px; background: white; border-radius: 10px; border: 1px solid var(--border-light);">
+                            <div style="min-width: 0; flex: 1;">
+                                <div style="font-size: 0.86rem; font-weight: 800; color: var(--text-main);">이 기기 브라우저 푸시 상태</div>
                                 <div id="notifPermStatus" style="font-size: 0.78rem; color: var(--text-muted);">확인 중...</div>
                             </div>
-                            <button type="button" class="btn-submit" style="width: auto; padding: 8px 14px; font-size: 0.82rem;" onclick="requestNotificationPermission(true)">
-                                <i class="fa-solid fa-bell"></i> 알림 켜기
+                            <button type="button" id="btnEnableWebPush" class="btn-submit" style="width: auto; padding: 8px 14px; font-size: 0.82rem; flex-shrink: 0;" onclick="enableWebPushSubscription()">
+                                <i class="fa-solid fa-bell"></i> 이 기기 푸시 켜기
                             </button>
                         </div>
-                        <div class="form-group" style="margin-bottom: 10px;">
-                            <label class="form-label" style="font-size: 0.84rem;">공용 푸시 토픽 (두 폰이 같은 토픽 구독 시)</label>
-                            <input type="text" id="settingNtfyTopic" class="form-input" placeholder="예: ourstory-secret-2026 (두 분 ntfy 앱에 동일하게 구독)">
-                        </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label class="form-label" style="font-size: 0.78rem;">👦 효니 폰 전용 토픽 (선택)</label>
-                                <input type="text" id="settingNtfyTopicHyoni" class="form-input" style="font-size: 0.84rem; padding: 8px 10px;" placeholder="히니가 보낼 때 수신">
+                        <button type="button" class="btn-submit" style="width: 100%; padding: 10px 12px; font-size: 0.86rem; background: #1A202C; margin-bottom: 12px;" onclick="testMobilePush('webpush')">
+                            <i class="fa-solid fa-paper-plane"></i> 브라우저 푸시 테스트 보내기
+                        </button>
+
+                        <details style="background: white; border: 1px solid var(--border-light); border-radius: 10px; padding: 10px 12px;">
+                            <summary style="font-size: 0.82rem; font-weight: 800; color: var(--text-sub); cursor: pointer;">
+                                백업용 ntfy 설정 열기 (선택 · 브라우저 푸시 미등록 시에만 사용)
+                            </summary>
+                            <div style="margin-top: 10px;">
+                                <div class="form-group" style="margin-bottom: 8px;">
+                                    <label class="form-label" style="font-size: 0.8rem;">공용 ntfy 토픽</label>
+                                    <input type="text" id="settingNtfyTopic" class="form-input" style="font-size: 0.84rem; padding: 8px 10px;" placeholder="예: josh-zenia-lovestory-kr">
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label class="form-label" style="font-size: 0.76rem;">👦 효니 폰 토픽</label>
+                                        <input type="text" id="settingNtfyTopicHyoni" class="form-input" style="font-size: 0.82rem; padding: 8px 10px;" placeholder="히니가 보낼 때 수신">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label class="form-label" style="font-size: 0.76rem;">👧 히니 폰 토픽</label>
+                                        <input type="text" id="settingNtfyTopicHini" class="form-input" style="font-size: 0.82rem; padding: 8px 10px;" placeholder="효니가 보낼 때 수신">
+                                    </div>
+                                </div>
+                                <div style="display: flex; gap: 8px;">
+                                    <button type="button" class="btn-submit" style="flex: 1; padding: 8px 10px; font-size: 0.8rem; background: var(--secondary);" onclick="savePushSettings()">
+                                        <i class="fa-solid fa-floppy-disk"></i> ntfy 저장
+                                    </button>
+                                    <button type="button" class="btn-submit" style="flex: 1; padding: 8px 10px; font-size: 0.8rem; background: var(--text-muted);" onclick="testMobilePush('ntfy')">
+                                        <i class="fa-solid fa-vial"></i> ntfy 테스트
+                                    </button>
+                                </div>
                             </div>
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label class="form-label" style="font-size: 0.78rem;">👧 히니 폰 전용 토픽 (선택)</label>
-                                <input type="text" id="settingNtfyTopicHini" class="form-input" style="font-size: 0.84rem; padding: 8px 10px;" placeholder="효니가 보낼 때 수신">
-                            </div>
-                        </div>
-                        <div style="display: flex; gap: 8px;">
-                            <button type="button" class="btn-submit" style="flex: 1; padding: 9px 12px; font-size: 0.84rem; background: var(--secondary);" onclick="savePushSettings()">
-                                <i class="fa-solid fa-floppy-disk"></i> 푸시 토픽 저장
-                            </button>
-                            <button type="button" class="btn-submit" style="flex: 1; padding: 9px 12px; font-size: 0.84rem; background: #1A202C;" onclick="testMobilePush()">
-                                <i class="fa-solid fa-paper-plane"></i> 휴대폰 알림 테스트
-                            </button>
-                        </div>
+                        </details>
                     </div>
 
                     <!-- 6.6 기존 대용량 사진 일괄 최적화 (WebP 압축) -->
@@ -9390,29 +9401,116 @@
 
         // ================= [PWA 서비스 워커 & 휴대폰/브라우저 알림] =================
         let swRegistration = null;
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const rawData = atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+            return outputArray;
+        }
+
         async function registerServiceWorker() {
             if (!('serviceWorker' in navigator)) return;
             try {
                 swRegistration = await navigator.serviceWorker.register('/sw.js');
+                await updateNotifPermStatusUI();
+                // 이미 알림 권한이 허용되어 있다면 백그라운드에서 구독 상태 자동 동기화
+                if ('Notification' in window && Notification.permission === 'granted' && 'PushManager' in window) {
+                    const reg = await navigator.serviceWorker.ready;
+                    const existingSub = await reg.pushManager.getSubscription();
+                    if (existingSub && user && user.fullName) {
+                        fetch('/api/push/subscribe', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ subscription: existingSub.toJSON(), userName: user.fullName })
+                        }).catch(() => {});
+                    }
+                }
             } catch (e) {}
         }
 
-        function updateNotifPermStatusUI() {
+        async function updateNotifPermStatusUI() {
             const el = document.getElementById('notifPermStatus');
             if (!el) return;
-            if (!('Notification' in window)) {
-                el.innerText = '이 브라우저는 웹 알림을 지원하지 않습니다 (ntfy 앱 사용 권장)';
+            if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+                el.innerText = '이 브라우저는 백그라운드 웹 푸시 미지원 (아이폰은 홈 화면에 추가 후 실행)';
+                el.style.color = 'var(--text-muted)';
+                return;
+            }
+            if (Notification.permission === 'denied') {
+                el.innerText = '⛔ 차단됨 (주소창 자물쇠 → 알림 허용으로 변경)';
+                el.style.color = '#E53E3E';
                 return;
             }
             if (Notification.permission === 'granted') {
-                el.innerText = '✅ 허용됨 (새 글·메시지 시 알림 표시)';
-                el.style.color = '#2F855A';
-            } else if (Notification.permission === 'denied') {
-                el.innerText = '⛔ 차단됨 (브라우저 사이트 설정에서 허용 필요)';
-                el.style.color = '#E53E3E';
-            } else {
-                el.innerText = '아직 설정되지 않음 (오른쪽 버튼으로 허용)';
-                el.style.color = 'var(--text-muted)';
+                try {
+                    const reg = await navigator.serviceWorker.ready;
+                    const sub = await reg.pushManager.getSubscription();
+                    if (sub) {
+                        const who = (user && user.fullName) ? user.fullName : '현재 기기';
+                        el.innerText = `✅ 웹 푸시 연결됨 (${who} 기기로 백그라운드 수신 중)`;
+                        el.style.color = '#2F855A';
+                        return;
+                    }
+                } catch (e) {}
+                el.innerText = '알림 권한은 허용됨 · 오른쪽 버튼으로 기기 등록 완료하세요';
+                el.style.color = '#D69E2E';
+                return;
+            }
+            el.innerText = '미등록 (오른쪽 버튼으로 이 기기 푸시 켜기)';
+            el.style.color = 'var(--text-muted)';
+        }
+
+        async function enableWebPushSubscription() {
+            if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+                showToast('이 브라우저는 웹 푸시를 지원하지 않습니다. 아이폰은 사파리에서 "홈 화면에 추가" 후 열어주세요.');
+                return;
+            }
+            const btn = document.getElementById('btnEnableWebPush');
+            if (btn) btn.disabled = true;
+            try {
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') {
+                    showToast('알림 권한이 거부되었습니다. 브라우저 사이트 설정에서 알림을 허용해 주세요.');
+                    await updateNotifPermStatusUI();
+                    return;
+                }
+                const reg = await navigator.serviceWorker.ready;
+                const keyRes = await fetch('/api/push/vapid-public-key', { credentials: 'same-origin', cache: 'no-store' });
+                const keyData = await keyRes.json().catch(() => ({}));
+                if (!keyRes.ok || !keyData.publicKey) {
+                    showToast(keyData.error || '푸시 키를 불러오지 못했습니다.');
+                    return;
+                }
+
+                let sub = await reg.pushManager.getSubscription();
+                if (!sub) {
+                    sub = await reg.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+                    });
+                }
+
+                const who = (user && user.fullName) ? user.fullName : '우리';
+                const saveRes = await fetch('/api/push/subscribe', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ subscription: sub.toJSON(), userName: who })
+                });
+                if (!saveRes.ok) {
+                    const err = await saveRes.json().catch(() => ({}));
+                    showToast(err.error || '기기 구독 저장에 실패했습니다.');
+                    return;
+                }
+                await updateNotifPermStatusUI();
+                showToast(`이 기기가 ${who} 푸시 수신 기기로 등록되었습니다! 🔔`);
+            } catch (e) {
+                showToast('웹 푸시 등록 중 오류: ' + (e?.message || '다시 시도해 주세요.'));
+            } finally {
+                if (btn) btn.disabled = false;
             }
         }
 
@@ -11641,27 +11739,36 @@
             }
         }
 
-        async function testMobilePush() {
-            const t1 = (document.getElementById('settingNtfyTopic')?.value || '').trim();
-            const t2 = (document.getElementById('settingNtfyTopicHyoni')?.value || '').trim();
-            const t3 = (document.getElementById('settingNtfyTopicHini')?.value || '').trim();
-            if (
-                t1 !== (siteSettings.push_ntfy_topic || '') ||
-                t2 !== (siteSettings.push_ntfy_topic_hyoni || '') ||
-                t3 !== (siteSettings.push_ntfy_topic_hini || '')
-            ) {
-                await savePushSettings();
+        async function testMobilePush(mode = 'webpush') {
+            if (mode === 'ntfy') {
+                const t1 = (document.getElementById('settingNtfyTopic')?.value || '').trim();
+                const t2 = (document.getElementById('settingNtfyTopicHyoni')?.value || '').trim();
+                const t3 = (document.getElementById('settingNtfyTopicHini')?.value || '').trim();
+                if (
+                    t1 !== (siteSettings.push_ntfy_topic || '') ||
+                    t2 !== (siteSettings.push_ntfy_topic_hyoni || '') ||
+                    t3 !== (siteSettings.push_ntfy_topic_hini || '')
+                ) {
+                    await savePushSettings();
+                }
             }
             try {
-                const res = await fetch('/api/push/test', { method: 'POST', credentials: 'same-origin' });
+                const res = await fetch('/api/push/test', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode })
+                });
                 const data = await res.json().catch(() => ({}));
                 if (res.ok) {
-                    const topicsStr = Array.isArray(data.sentTopics) && data.sentTopics.length
-                        ? ` (${data.sentTopics.join(', ')})`
-                        : '';
-                    showToast(`테스트 푸시 발송 성공!${topicsStr} 📱🔔`);
+                    if (mode === 'ntfy') {
+                        const topicsStr = Array.isArray(data.sentTopics) && data.sentTopics.length ? ` (${data.sentTopics.join(', ')})` : '';
+                        showToast(`백업 ntfy 발송 성공!${topicsStr} 📱`);
+                    } else {
+                        showToast(`브라우저 푸시 발송 성공! (등록된 기기 ${data.sentCount || 1}대) 🔔`);
+                    }
                 } else {
-                    showToast(data.error || '먼저 푸시 토픽을 입력하고 저장해주세요.');
+                    showToast(data.error || '푸시 테스트에 실패했습니다.');
                 }
             } catch (e) {
                 showToast('푸시 테스트 요청 중 오류가 발생했습니다.');

@@ -94,6 +94,17 @@ async function ensureTablesOnce(env) {
         )
       `),
       env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_role TEXT NOT NULL DEFAULT 'couple',
+          endpoint TEXT NOT NULL UNIQUE,
+          p256dh TEXT NOT NULL,
+          auth TEXT NOT NULL,
+          user_agent TEXT DEFAULT '',
+          created_at TEXT
+        )
+      `),
+      env.DB.prepare(`
         CREATE TABLE IF NOT EXISTS couple_chat (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           sender TEXT NOT NULL,
@@ -261,48 +272,169 @@ function validateImageFile(file) {
   return { ok: true, mime, ext };
 }
 
-// 휴대폰 백그라운드 푸시 발송 헬퍼 (ntfy.sh JSON API: 한글·이모지 100% 안전 + 남친/여친 개별 토픽 지원)
-async function sendMobilePush(env, ctx, { title, body, clickUrl, sender = "", testAll = false }) {
+// ============================================================================
+// [Web Push (RFC 8291 aes128gcm + RFC 8292 VAPID ES256) 자체 엔진 + ntfy 백업]
+// ============================================================================
+function base64UrlToBytes(str) {
+  const padded = String(str || "").replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(str || "").length + 3) % 4);
+  const bin = atob(padded);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function concatUint8(...arrays) {
+  const total = arrays.reduce((s, a) => s + a.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const a of arrays) {
+    out.set(a, off);
+    off += a.length;
+  }
+  return out;
+}
+
+async function hmacSha256Bytes(keyBytes, dataBytes) {
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, dataBytes));
+}
+
+async function hkdfExpandBytes(prk, info, length) {
+  const t1 = await hmacSha256Bytes(prk, concatUint8(info, new Uint8Array([1])));
+  return t1.slice(0, length);
+}
+
+function normalizePushRole(name) {
+  const s = String(name || "").trim();
+  if (!s) return "couple";
+  if (s === "효니" || s === "남자친구" || s.includes("효") || s.toLowerCase() === "hyoni") return "hyoni";
+  if (s === "히니" || s === "여자친구" || s.includes("히") || s.includes("희") || s.toLowerCase() === "hini") return "hini";
+  return "couple";
+}
+
+async function getOrCreateVapidKeys(env) {
+  try {
+    const row = await env.DB.prepare("SELECT value FROM site_settings WHERE key = 'webpush_vapid_keys'").first();
+    if (row && row.value) {
+      const parsed = JSON.parse(row.value);
+      if (parsed && parsed.publicKey && parsed.privateJwk) return parsed;
+    }
+  } catch (_) {}
+
+  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const rawPub = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
+  const privateJwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+  const publicKey = base64UrlEncode(rawPub);
+  const record = { publicKey, privateJwk };
+  const jsonStr = JSON.stringify(record);
+  await env.DB.prepare("INSERT INTO site_settings (key, value) VALUES ('webpush_vapid_keys', ?) ON CONFLICT(key) DO UPDATE SET value = ?")
+    .bind(jsonStr, jsonStr)
+    .run();
+  return record;
+}
+
+async function buildVapidAuthHeader(endpointUrl, vapid) {
+  const origin = new URL(endpointUrl).origin;
+  const headerB64 = base64UrlEncode(new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const payloadB64 = base64UrlEncode(new TextEncoder().encode(JSON.stringify({
+    aud: origin,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: "mailto:admin@uncommonweneed.shop",
+  })));
+  const signingInput = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
+  const privKey = await crypto.subtle.importKey("jwk", vapid.privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const sigBytes = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, privKey, signingInput));
+  const jwt = `${headerB64}.${payloadB64}.${base64UrlEncode(sigBytes)}`;
+  return `vapid t=${jwt}, k=${vapid.publicKey}`;
+}
+
+async function encryptWebPushPayload(p256dhB64, authB64, payloadStr) {
+  const uaPubBytes = base64UrlToBytes(p256dhB64);
+  const authSecret = base64UrlToBytes(authB64);
+  const uaPubKey = await crypto.subtle.importKey("raw", uaPubBytes, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const asKp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPubBytes = new Uint8Array(await crypto.subtle.exportKey("raw", asKp.publicKey));
+  const sharedSecret = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaPubKey }, asKp.privateKey, 256));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+
+  const te = new TextEncoder();
+  const prkKey = await hmacSha256Bytes(authSecret, sharedSecret);
+  const keyInfo = concatUint8(te.encode("WebPush: info\0"), uaPubBytes, asPubBytes);
+  const ikm = await hkdfExpandBytes(prkKey, keyInfo, 32);
+
+  const prk = await hmacSha256Bytes(salt, ikm);
+  const cek = await hkdfExpandBytes(prk, te.encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdfExpandBytes(prk, te.encode("Content-Encoding: nonce\0"), 12);
+
+  const padded = concatUint8(te.encode(payloadStr), new Uint8Array([2]));
+  const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aesKey, padded));
+
+  const rsBytes = new Uint8Array([0, 0, 16, 0]); // 4096
+  const idlen = new Uint8Array([asPubBytes.length]); // 65
+  return concatUint8(salt, rsBytes, idlen, asPubBytes, ciphertext);
+}
+
+async function sendSingleWebPush(env, sub, vapid, payloadObj) {
+  try {
+    const authHeader = await buildVapidAuthHeader(sub.endpoint, vapid);
+    const bodyBytes = await encryptWebPushPayload(sub.p256dh, sub.auth, JSON.stringify(payloadObj));
+    const res = await fetch(sub.endpoint, {
+      method: "POST",
+      headers: {
+        "Authorization": authHeader,
+        "Content-Encoding": "aes128gcm",
+        "Content-Type": "application/octet-stream",
+        "TTL": "86400",
+        "Urgency": "high",
+      },
+      body: bodyBytes,
+    });
+    if (res.status === 404 || res.status === 410) {
+      // 만료된 브라우저 구독은 자동 정리
+      await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(sub.endpoint).run().catch(() => {});
+      return { ok: false, status: res.status, role: sub.user_role, error: "만료된 기기 구독 자동 삭제" };
+    }
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => "");
+      return { ok: false, status: res.status, role: sub.user_role, error: errTxt.slice(0, 120) || `HTTP ${res.status}` };
+    }
+    return { ok: true, status: res.status, role: sub.user_role };
+  } catch (e) {
+    return { ok: false, role: sub.user_role, error: e?.message || "전송 오류" };
+  }
+}
+
+async function sendNtfyBackup(env, { title, body, clickUrl, sender = "", testAll = false }) {
   try {
     const rowsRes = await env.DB.prepare(
       "SELECT key, value FROM site_settings WHERE key IN ('push_ntfy_topic', 'push_ntfy_topic_hyoni', 'push_ntfy_topic_hini')"
     ).all().catch(() => ({ results: [] }));
-
     const cfg = {};
-    for (const r of (rowsRes.results || [])) {
-      cfg[r.key] = String(r.value || "").trim();
-    }
+    for (const r of (rowsRes.results || [])) cfg[r.key] = String(r.value || "").trim();
 
     const sharedTopic = cfg.push_ntfy_topic || String(env.NTFY_TOPIC || "").trim();
     const hyoniTopic = cfg.push_ntfy_topic_hyoni || "";
     const hiniTopic = cfg.push_ntfy_topic_hini || "";
 
+    const role = normalizePushRole(sender);
     const targetTopics = new Set();
-    const s = String(sender || "").trim();
-    const isSenderBoyfriend = s === "효니" || s === "남자친구" || s.includes("효");
-    const isSenderGirlfriend = s === "히니" || s === "여자친구" || s.includes("히") || s.includes("희");
-
     if (testAll) {
       if (sharedTopic) targetTopics.add(sharedTopic);
       if (hyoniTopic) targetTopics.add(hyoniTopic);
       if (hiniTopic) targetTopics.add(hiniTopic);
-    } else if (isSenderBoyfriend) {
-      // 남자친구(효니)가 보냄 -> 여자친구(히니) 폰 토픽 우선, 없으면 공용 토픽
+    } else if (role === "hyoni") {
       if (hiniTopic) targetTopics.add(hiniTopic);
       else if (sharedTopic) targetTopics.add(sharedTopic);
-    } else if (isSenderGirlfriend) {
-      // 여자친구(히니)가 보냄 -> 남자친구(효니) 폰 토픽 우선, 없으면 공용 토픽
+    } else if (role === "hini") {
       if (hyoniTopic) targetTopics.add(hyoniTopic);
       else if (sharedTopic) targetTopics.add(sharedTopic);
     } else {
       if (sharedTopic) targetTopics.add(sharedTopic);
-      if (hyoniTopic) targetTopics.add(hyoniTopic);
-      if (hiniTopic) targetTopics.add(hiniTopic);
     }
+    if (targetTopics.size === 0) return [];
 
-    if (targetTopics.size === 0) return false;
-
-    const sendOne = async (rawTopic) => {
+    return await Promise.all(Array.from(targetTopics).map(async (rawTopic) => {
       let serverUrl = "https://ntfy.sh";
       let topicName = String(rawTopic || "").trim();
       if (topicName.startsWith("http://") || topicName.startsWith("https://")) {
@@ -312,9 +444,8 @@ async function sendMobilePush(env, ctx, { title, body, clickUrl, sender = "", te
           topicName = u.pathname.replace(/^\/+/, "");
         } catch (_) {}
       }
-      if (!topicName) return { topic: rawTopic, ok: false, error: "빈 토픽" };
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(topicName)) {
-        return { topic: topicName, ok: false, error: "토픽 이름은 영문·숫자·하이픈(-)·언더바(_)만 사용할 수 있습니다." };
+        return { topic: topicName, ok: false, error: "토픽 이름은 영문·숫자·-·_만 가능합니다." };
       }
       try {
         const res = await fetch(serverUrl, {
@@ -330,25 +461,65 @@ async function sendMobilePush(env, ctx, { title, body, clickUrl, sender = "", te
           }),
         });
         if (!res.ok) {
-          const errTxt = await res.text().catch(() => "");
-          return { topic: topicName, ok: false, status: res.status, error: errTxt.slice(0, 120) || `HTTP ${res.status}` };
+          const t = await res.text().catch(() => "");
+          return { topic: topicName, ok: false, status: res.status, error: t.slice(0, 120) || `HTTP ${res.status}` };
         }
         return { topic: topicName, ok: true, status: res.status };
-      } catch (err) {
-        return { topic: topicName, ok: false, error: err?.message || "네트워크 오류" };
+      } catch (e) {
+        return { topic: topicName, ok: false, error: e?.message || "네트워크 오류" };
       }
-    };
-
-    const pushPromise = Promise.all(Array.from(targetTopics).map(sendOne));
-    if (ctx && typeof ctx.waitUntil === "function" && !testAll) {
-      ctx.waitUntil(pushPromise);
-      return true;
-    }
-    const results = await pushPromise;
-    return testAll ? results : results.some((r) => r.ok);
+    }));
   } catch (e) {
-    return testAll ? [{ ok: false, error: e?.message || "발송 오류" }] : false;
+    return [{ ok: false, error: e?.message || "ntfy 오류" }];
   }
+}
+
+// 통합 푸시 발송: 브라우저 Web Push(기본·무료·무제한) 우선, 구독 기기 없을 때만 ntfy 백업 사용
+async function sendMobilePush(env, ctx, { title, body, clickUrl, sender = "", testAll = false, mode = "webpush" }) {
+  const run = async () => {
+    if (mode === "ntfy") {
+      return await sendNtfyBackup(env, { title, body, clickUrl, sender, testAll: true });
+    }
+
+    const senderRole = normalizePushRole(sender);
+    let subs = [];
+    try {
+      if (testAll || senderRole === "couple") {
+        const r = await env.DB.prepare("SELECT * FROM push_subscriptions").all();
+        subs = r.results || [];
+      } else {
+        const targetRole = senderRole === "hyoni" ? "hini" : "hyoni";
+        const r = await env.DB.prepare("SELECT * FROM push_subscriptions WHERE user_role = ? OR user_role = 'couple'")
+          .bind(targetRole)
+          .all();
+        subs = r.results || [];
+      }
+    } catch (_) {
+      subs = [];
+    }
+
+    if (subs.length > 0) {
+      const vapid = await getOrCreateVapidKeys(env);
+      const payload = {
+        title: String(title || "Our Secret Space 💖"),
+        body: String(body || "새로운 소식이 도착했어요!"),
+        url: clickUrl || "/",
+      };
+      return await Promise.all(subs.map((sub) => sendSingleWebPush(env, sub, vapid, payload)));
+    }
+
+    // 브라우저 푸시 구독 기기가 아직 없는 경우에만 백업 ntfy 시도 (단, webpush 전용 테스트에서는 제외)
+    if (!testAll) {
+      return await sendNtfyBackup(env, { title, body, clickUrl, sender, testAll: false });
+    }
+    return [];
+  };
+
+  if (ctx && typeof ctx.waitUntil === "function" && !testAll) {
+    ctx.waitUntil(run());
+    return true;
+  }
+  return await run();
 }
 
 export default {
@@ -473,6 +644,7 @@ export default {
       "daily_planner_json",
       "couple_coupons_json",
       "chat_read_state",
+      "webpush_vapid_keys",
     ]);
 
     const getSettingJson = async (key, defaultVal = []) => {
@@ -767,24 +939,86 @@ export default {
       }
     }
 
-    // 5. [휴대폰 푸시 테스트 API] /api/push/test
+    // 5. [브라우저 Web Push 구독 & 테스트 API]
+    if (url.pathname === "/api/push/vapid-public-key" && request.method === "GET") {
+      try {
+        const vapid = await getOrCreateVapidKeys(env);
+        const cntRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM push_subscriptions").first().catch(() => ({ cnt: 0 }));
+        return jsonResponse({ publicKey: vapid.publicKey, subscribedCount: Number(cntRow?.cnt || 0) });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/push/subscribe" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const sub = body.subscription || body;
+        const endpoint = String(sub?.endpoint || "").trim();
+        const p256dh = String(sub?.keys?.p256dh || "").trim();
+        const auth = String(sub?.keys?.auth || "").trim();
+        const role = normalizePushRole(body.userName || body.role || "");
+        if (!endpoint || !p256dh || !auth) {
+          return jsonResponse({ error: "유효한 푸시 구독 정보가 아닙니다." }, 400);
+        }
+        const ua = String(request.headers.get("User-Agent") || "").slice(0, 180);
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare(
+          `INSERT INTO push_subscriptions (user_role, endpoint, p256dh, auth, user_agent, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(endpoint) DO UPDATE SET user_role = excluded.user_role, p256dh = excluded.p256dh, auth = excluded.auth, user_agent = excluded.user_agent`
+        )
+          .bind(role, endpoint, p256dh, auth, ua, nowIso)
+          .run();
+        return jsonResponse({ success: true, role });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/push/unsubscribe" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const endpoint = String(body.endpoint || "").trim();
+        if (endpoint) {
+          await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(endpoint).run();
+        }
+        return jsonResponse({ success: true });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
     if (url.pathname === "/api/push/test" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const mode = body.mode === "ntfy" ? "ntfy" : "webpush";
       const results = await sendMobilePush(env, ctx, {
         title: "Our Secret Space 💖",
-        body: "휴대폰 푸시 알람 연결 테스트가 성공했습니다!",
+        body: mode === "ntfy" ? "백업 ntfy 푸시 테스트 성공!" : "브라우저 자체 푸시 알람 연결 성공! 🔔",
         clickUrl: url.origin,
         testAll: true,
+        mode,
       });
-      if (!results || (Array.isArray(results) && results.length === 0)) {
-        return jsonResponse({ error: "먼저 푸시 토픽(ntfy)을 입력하고 저장해주세요." }, 400);
-      }
       const list = Array.isArray(results) ? results : [];
-      const failed = list.filter((r) => !r.ok);
-      const succeeded = list.filter((r) => r.ok).map((r) => r.topic);
-      if (succeeded.length === 0) {
-        return jsonResponse({ error: `ntfy 발송 실패: ${failed[0]?.error || "알 수 없는 오류"}`, results: list }, 400);
+      if (list.length === 0) {
+        return jsonResponse({
+          error: mode === "ntfy"
+            ? "먼저 백업용 ntfy 토픽을 입력하고 저장해주세요."
+            : "먼저 위 [이 기기 푸시 켜기] 버튼을 눌러 이 브라우저를 구독 등록해 주세요.",
+        }, 400);
       }
-      return jsonResponse({ success: true, sentTopics: succeeded, failed });
+      const failed = list.filter((r) => !r.ok);
+      const succeeded = list.filter((r) => r.ok);
+      if (succeeded.length === 0) {
+        return jsonResponse({ error: `발송 실패: ${failed[0]?.error || "알 수 없는 오류"}`, results: list }, 400);
+      }
+      return jsonResponse({
+        success: true,
+        mode,
+        sentCount: succeeded.length,
+        sentTopics: succeeded.map((r) => r.topic).filter(Boolean),
+        failed,
+      });
     }
 
     // 6. [기존 대용량 R2 이미지 제자리 최적화 API] /api/admin/optimize-image
