@@ -4640,28 +4640,57 @@
             pointer-events: none;
         }
 
-        /* 실시간 커플 대화 모달 */
+        /* 실시간 커플 대화 모달 (모바일 키보드 대응 네이티브 메신저 UI) */
         .chat-modal-content {
-            max-width: 480px !important;
-            height: min(82vh, 660px);
+            max-width: 460px !important;
+            height: min(82dvh, 660px);
             display: flex;
             flex-direction: column;
             overflow: hidden;
+            border-radius: 22px;
+        }
+        @media (max-width: 768px) {
+            #chatModal {
+                padding: 0 !important;
+                align-items: flex-end !important;
+            }
+            #chatModal .chat-modal-content {
+                width: 100% !important;
+                max-width: 100% !important;
+                height: 100dvh;
+                max-height: 100dvh;
+                border-radius: 0 !important;
+                margin: 0 !important;
+            }
+        }
+        body.force-mobile #chatModal {
+            padding: 0 !important;
+            align-items: flex-end !important;
+        }
+        body.force-mobile #chatModal .chat-modal-content {
+            width: 100% !important;
+            max-width: 460px !important;
+            height: 100dvh;
+            max-height: 100dvh;
+            border-radius: 0 !important;
+            margin: 0 auto !important;
         }
         .chat-messages-box {
             flex: 1;
+            min-height: 0;
             overflow-y: auto;
-            padding: 16px;
-            background: #F6F8FC;
+            -webkit-overflow-scrolling: touch;
+            padding: 16px 14px;
+            background: #F4F6FA;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 10px;
         }
         .chat-msg-row {
             display: flex;
             flex-direction: column;
             align-items: flex-start;
-            max-width: 82%;
+            max-width: 80%;
         }
         .chat-msg-row.mine {
             align-self: flex-end;
@@ -4675,22 +4704,25 @@
             padding: 0 4px;
         }
         .chat-bubble {
+            width: fit-content;
+            max-width: 100%;
             background: white;
             color: var(--text-main);
-            padding: 10px 14px;
-            border-radius: 16px 16px 16px 4px;
-            font-size: 0.92rem;
+            padding: 9px 13px;
+            border-radius: 18px 18px 18px 5px;
+            font-size: 0.94rem;
             line-height: 1.48;
             word-break: break-word;
             white-space: pre-wrap;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
-            border: 1px solid var(--border-light);
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+            border: 1px solid rgba(15, 23, 42, 0.05);
+            cursor: pointer;
         }
         .chat-msg-row.mine .chat-bubble {
             background: linear-gradient(135deg, var(--primary), var(--primary-dark, #E85D6B));
             color: white;
             border-color: transparent;
-            border-radius: 16px 16px 4px 16px;
+            border-radius: 18px 18px 5px 18px;
         }
         .chat-img-thumb {
             max-width: 220px;
@@ -4705,22 +4737,57 @@
         .chat-msg-meta {
             display: flex;
             align-items: center;
-            gap: 8px;
-            margin-top: 4px;
+            gap: 6px;
+            margin-top: 3px;
             font-size: 0.7rem;
             color: var(--text-muted);
             padding: 0 4px;
         }
-        .chat-del-btn {
+        /* 말풍선을 탭했을 때만 깔끔하게 펼쳐지는 미니 액션 바 */
+        .chat-bubble-toolbar {
+            display: none;
+            align-items: center;
+            gap: 4px;
+            margin-top: 5px;
+            padding: 4px 8px;
+            background: white;
+            border: 1px solid var(--border-light);
+            border-radius: 999px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+        }
+        .chat-bubble-toolbar.show {
+            display: inline-flex;
+        }
+        .chat-toolbar-btn {
             border: none;
             background: transparent;
-            color: var(--text-muted);
-            font-size: 0.72rem;
+            color: var(--text-sub);
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 4px 7px;
+            border-radius: 999px;
             cursor: pointer;
-            padding: 0 2px;
+            white-space: nowrap;
         }
-        .chat-del-btn:hover {
+        .chat-toolbar-btn:hover {
+            background: #F4F6FA;
+            color: var(--primary);
+        }
+        .chat-toolbar-btn.danger:hover {
             color: #E53E3E;
+            background: #FFF5F5;
+        }
+        .chat-toolbar-emoji {
+            border: none;
+            background: transparent;
+            font-size: 0.96rem;
+            padding: 2px 4px;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: transform 0.12s;
+        }
+        .chat-toolbar-emoji:hover {
+            transform: scale(1.2);
         }
         .chat-preview-strip {
             display: none;
@@ -4741,22 +4808,31 @@
         }
         .chat-composer {
             display: flex;
-            align-items: center;
+            align-items: flex-end;
             gap: 8px;
-            padding: 12px 14px;
+            padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
             background: white;
             border-top: 1px solid var(--border-light);
+            flex-shrink: 0;
         }
-        .chat-composer input[type="text"] {
+        .chat-textarea {
             flex: 1;
-            padding: 10px 14px;
-            border-radius: var(--radius-full);
+            min-height: 40px;
+            max-height: 120px;
+            padding: 9px 14px;
+            border-radius: 20px;
             border: 1.5px solid var(--border-light);
-            font-size: 0.92rem;
+            font-size: 16px;
+            line-height: 1.4;
+            font-family: inherit;
+            color: var(--text-main);
             outline: none;
-            background: #F9FAFD;
+            background: #F6F8FC;
+            resize: none;
+            overflow-y: auto;
+            transition: border-color 0.2s, background 0.2s;
         }
-        .chat-composer input[type="text"]:focus {
+        .chat-textarea:focus {
             border-color: var(--primary);
             background: white;
         }
@@ -4777,6 +4853,143 @@
         }
         .chat-send-btn:active {
             transform: scale(0.94);
+        }
+        .chat-date-divider {
+            align-self: center;
+            margin: 6px 0 2px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.18);
+            color: var(--text-sub);
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+        .chat-bubble.deleted {
+            background: #EDF2F7 !important;
+            color: var(--text-muted) !important;
+            font-style: italic;
+            font-size: 0.84rem;
+            box-shadow: none;
+            border: 1px dashed #CBD5E0 !important;
+        }
+        .chat-reply-quote {
+            font-size: 0.76rem;
+            padding: 5px 8px;
+            margin-bottom: 6px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.06);
+            border-left: 3px solid var(--primary);
+            color: var(--text-sub);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 220px;
+        }
+        .chat-msg-row.mine .chat-reply-quote {
+            background: rgba(255, 255, 255, 0.22);
+            border-left-color: rgba(255, 255, 255, 0.85);
+            color: rgba(255, 255, 255, 0.95);
+        }
+        .chat-unread-num {
+            font-size: 0.72rem;
+            font-weight: 900;
+            color: #E07A00;
+            margin-right: 2px;
+        }
+        .chat-edited-tag {
+            font-size: 0.68rem;
+            opacity: 0.75;
+            margin-left: 4px;
+        }
+        .chat-reactions-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 4px;
+        }
+        .chat-reaction-chip {
+            border: 1px solid var(--border-light);
+            background: white;
+            border-radius: 999px;
+            padding: 2px 7px;
+            font-size: 0.74rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            color: var(--text-main);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+        .chat-reaction-chip.active {
+            border-color: var(--primary);
+            background: var(--primary-light);
+            color: var(--primary-dark, var(--primary));
+            font-weight: 800;
+        }
+        .chat-msg-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .chat-action-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            cursor: pointer;
+            padding: 1px 3px;
+            border-radius: 4px;
+        }
+        .chat-action-btn:hover {
+            color: var(--primary);
+            background: rgba(255, 117, 130, 0.08);
+        }
+        .chat-react-picker {
+            display: none;
+            align-items: center;
+            gap: 4px;
+            background: white;
+            border: 1px solid var(--border-light);
+            border-radius: 999px;
+            padding: 3px 8px;
+            margin-top: 4px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+        }
+        .chat-react-picker.show {
+            display: inline-flex;
+        }
+        .chat-react-picker button {
+            border: none;
+            background: transparent;
+            font-size: 1rem;
+            cursor: pointer;
+            padding: 2px 4px;
+            border-radius: 50%;
+            transition: transform 0.12s;
+        }
+        .chat-react-picker button:hover {
+            transform: scale(1.22);
+        }
+        .chat-context-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 14px;
+            background: #FFF5F7;
+            border-top: 1px solid var(--border-light);
+            font-size: 0.8rem;
+            color: var(--text-sub);
+        }
+        .chat-context-bar.show {
+            display: flex;
+        }
+        .chat-context-bar-text {
+            min-width: 0;
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
     </style>
 </head>
@@ -5651,12 +5864,18 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
+            <div id="chatContextBar" class="chat-context-bar">
+                <div class="chat-context-bar-text" id="chatContextBarText"></div>
+                <button type="button" class="icon-btn" onclick="cancelChatContext()" title="취소" style="width: 26px; height: 26px; font-size: 0.78rem;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
             <div class="chat-composer">
                 <input type="file" id="chatImageInput" accept="image/*" style="display: none;" onchange="handleChatImageSelect(event)">
                 <button type="button" class="icon-btn" onclick="document.getElementById('chatImageInput').click()" title="사진 보내기" style="width: 40px; height: 40px; flex-shrink: 0;">
                     <i class="fa-regular fa-image"></i>
                 </button>
-                <input type="text" id="chatMessageInput" placeholder="메시지를 입력하세요..." onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); sendChatMessage(); }">
+                <textarea id="chatMessageInput" class="chat-textarea" rows="1" placeholder="메시지를 입력하세요..." oninput="autoResizeChatInput(this)" onkeydown="handleChatInputKeydown(event)"></textarea>
                 <button type="button" id="chatSendBtn" class="chat-send-btn" onclick="sendChatMessage()" title="전송">
                     <i class="fa-solid fa-paper-plane"></i>
                 </button>
@@ -6975,13 +7194,16 @@
                 renderCouponsList();
                 renderHomeCouponSummary();
 
+                if (data.chatReadState && typeof data.chatReadState === 'object') {
+                    chatReadState = data.chatReadState;
+                }
                 if (Array.isArray(data.chats)) {
                     chatMessages = data.chats;
                     const lastChat = chatMessages[chatMessages.length - 1];
                     const lastReadId = parseInt(localStorage.getItem('last_read_chat_id') || '0', 10);
                     if (lastChat && lastReadId > 0) {
                         const myName = (user && user.fullName) ? user.fullName : '';
-                        unreadChatCount = chatMessages.filter(m => m.id > lastReadId && m.sender !== myName).length;
+                        unreadChatCount = chatMessages.filter(m => m.id > lastReadId && m.sender !== myName && !m.is_deleted).length;
                     } else if (lastChat) {
                         localStorage.setItem('last_read_chat_id', String(lastChat.id));
                         unreadChatCount = 0;
@@ -8980,13 +9202,21 @@
                     }
                 }
 
-                // 2) 실시간 대화 변경 감지
-                const chatSig = `${meta.latestChatId || 0}:${meta.chatCount || 0}`;
+                // 2) 실시간 대화 변경 감지 (새 메시지 · 수정 · 소프트삭제 · 리액션 · 읽음 상태)
+                const incomingReadState = (meta.chatReadState && typeof meta.chatReadState === 'object') ? meta.chatReadState : {};
+                const prevReadJson = JSON.stringify(chatReadState || {});
+                const nextReadJson = JSON.stringify(incomingReadState);
+                if (prevReadJson !== nextReadJson) {
+                    chatReadState = incomingReadState;
+                    if (isChatModalOpen) renderChatMessages();
+                }
+                const chatSig = `${meta.latestChatId || 0}:${meta.chatCount || 0}:${meta.chatUpdatedAt || ''}`;
                 if (!lastChatSig) {
                     lastChatSig = chatSig;
                 } else if (chatSig !== lastChatSig) {
+                    const prevLatestId = Number((lastChatSig.split(':')[0]) || 0);
                     lastChatSig = chatSig;
-                    await syncIncomingChatMessages();
+                    await syncIncomingChatMessages(Number(meta.latestChatId || 0) > prevLatestId);
                 }
             } catch (e) {}
         }
@@ -10478,12 +10708,15 @@
         }
 
         // ==========================================================================
-        // [25. v2 둘만의 실시간 대화(채팅)]
+        // [25. v2 둘만의 실시간 대화(채팅) - 읽음표시(1) · 수정/소프트삭제 · 답장 · 리액션 · 날짜구분선]
         // ==========================================================================
         let chatMessages = [];
+        let chatReadState = {};
         let chatSelectedFile = null;
         let unreadChatCount = 0;
         let isChatModalOpen = false;
+        let chatReplyTarget = null; // { id, sender, preview }
+        let chatEditTarget = null;  // { id, oldMessage }
 
         function updateChatUnreadBadge() {
             const badge = document.getElementById('chatUnreadBadge');
@@ -10496,27 +10729,111 @@
             }
         }
 
+        function getPartnerReadId() {
+            const myName = (user && user.fullName) ? user.fullName : '';
+            let partnerMax = 0;
+            Object.entries(chatReadState || {}).forEach(([name, idVal]) => {
+                if (name && name !== myName) {
+                    const num = Number(idVal || 0);
+                    if (num > partnerMax) partnerMax = num;
+                }
+            });
+            return partnerMax;
+        }
+
+        async function syncChatReadStateToServer(maxId) {
+            const myName = (user && user.fullName) ? user.fullName : '';
+            if (!myName || !maxId) return;
+            if (Number(chatReadState[myName] || 0) >= maxId) return;
+            chatReadState[myName] = maxId;
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'read', reader: myName, lastReadId: maxId })
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    if (data.chatReadState) chatReadState = data.chatReadState;
+                }
+            } catch (e) {}
+        }
+
         function markChatsAsRead() {
             unreadChatCount = 0;
             updateChatUnreadBadge();
             if (chatMessages.length > 0) {
                 const maxId = chatMessages[chatMessages.length - 1].id;
                 localStorage.setItem('last_read_chat_id', String(maxId));
+                syncChatReadStateToServer(maxId);
             }
+        }
+
+        function autoResizeChatInput(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            const nextH = Math.min(Math.max(el.scrollHeight, 40), 120);
+            el.style.height = nextH + 'px';
+        }
+
+        function handleChatInputKeydown(e) {
+            const isMobileTouch = window.innerWidth <= 768 || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isMobileTouch) {
+                e.preventDefault();
+                sendChatMessage();
+            }
+        }
+
+        function syncChatViewportHeight() {
+            const content = document.querySelector('#chatModal .chat-modal-content');
+            if (!content) return;
+            const isMobileSheet = window.innerWidth <= 768 || document.body.classList.contains('force-mobile');
+            if (!isMobileSheet) {
+                content.style.height = '';
+                content.style.maxHeight = '';
+                return;
+            }
+            if (window.visualViewport) {
+                const h = Math.round(window.visualViewport.height);
+                content.style.height = h + 'px';
+                content.style.maxHeight = h + 'px';
+                const box = document.getElementById('chatMessagesList');
+                if (box) box.scrollTop = box.scrollHeight;
+            }
+        }
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', () => {
+                if (isChatModalOpen) syncChatViewportHeight();
+            });
+        }
+
+        function toggleChatBubbleToolbar(id, ev) {
+            if (ev && ev.target && ev.target.tagName === 'IMG') return;
+            const targetId = `chatToolbar-${id}`;
+            document.querySelectorAll('.chat-bubble-toolbar.show').forEach(el => {
+                if (el.id !== targetId) el.classList.remove('show');
+            });
+            const bar = document.getElementById(targetId);
+            if (bar) bar.classList.toggle('show');
         }
 
         async function openChatModal() {
             isChatModalOpen = true;
             showModal('chatModal');
+            syncChatViewportHeight();
             await loadChatMessages(0);
             markChatsAsRead();
             startNotificationPolling();
             const inp = document.getElementById('chatMessageInput');
-            if (inp) setTimeout(() => inp.focus(), 120);
+            if (inp) autoResizeChatInput(inp);
         }
 
         function closeChatModal() {
             isChatModalOpen = false;
+            cancelChatContext();
+            const content = document.querySelector('#chatModal .chat-modal-content');
+            if (content) { content.style.height = ''; content.style.maxHeight = ''; }
             hideModal('chatModal');
             startNotificationPolling();
         }
@@ -10538,26 +10855,25 @@
             } catch (e) {}
         }
 
-        async function syncIncomingChatMessages() {
-            const lastId = chatMessages.length > 0 ? chatMessages[chatMessages.length - 1].id : 0;
+        async function syncIncomingChatMessages(hasNewMessage = true) {
+            const prevMaxId = chatMessages.length > 0 ? chatMessages[chatMessages.length - 1].id : 0;
             try {
-                const res = await fetch(lastId > 0 ? `/api/chat?afterId=${lastId}` : '/api/chat', { cache: 'no-store' });
+                // 수정·소프트삭제·리액션까지 완벽 반영하기 위해 최근 80개 전체 스냅샷 동기화
+                const res = await fetch('/api/chat', { cache: 'no-store' });
                 if (!res.ok) return;
                 const rows = await res.json();
-                if (!Array.isArray(rows) || rows.length === 0) return;
+                if (!Array.isArray(rows)) return;
 
-                const existingIds = new Set(chatMessages.map(m => m.id));
-                const newRows = rows.filter(r => !existingIds.has(r.id));
-                if (newRows.length === 0) return;
+                const newRows = rows.filter(r => r.id > prevMaxId && !r.is_deleted);
+                chatMessages = rows;
 
-                chatMessages.push(...newRows);
                 const myName = (user && user.fullName) ? user.fullName : '';
                 const partnerMsgs = newRows.filter(m => m.sender !== myName);
 
                 if (isChatModalOpen) {
                     renderChatMessages();
-                    markChatsAsRead();
-                } else if (partnerMsgs.length > 0) {
+                    if (newRows.length > 0) markChatsAsRead();
+                } else if (hasNewMessage && partnerMsgs.length > 0) {
                     unreadChatCount += partnerMsgs.length;
                     updateChatUnreadBadge();
                     const latest = partnerMsgs[partnerMsgs.length - 1];
@@ -10580,7 +10896,114 @@
             if (isNaN(d.getTime())) return '';
             const hh = String(d.getHours()).padStart(2, '0');
             const mm = String(d.getMinutes()).padStart(2, '0');
-            return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
+            return `${hh}:${mm}`;
+        }
+
+        function formatChatDateLabel(isoStr) {
+            if (!isoStr) return '';
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '';
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+        }
+
+        function renderChatContextBar() {
+            const bar = document.getElementById('chatContextBar');
+            const txt = document.getElementById('chatContextBarText');
+            if (!bar || !txt) return;
+            if (chatEditTarget) {
+                txt.innerHTML = `<i class="fa-solid fa-pen" style="color:var(--primary); margin-right:5px;"></i> <b>메시지 수정 중</b> · ${escapeHtml(chatEditTarget.oldMessage.slice(0, 40))}`;
+                bar.classList.add('show');
+            } else if (chatReplyTarget) {
+                txt.innerHTML = `<i class="fa-solid fa-reply" style="color:var(--primary); margin-right:5px;"></i> <b>${escapeHtml(chatReplyTarget.sender)}님에게 답장</b> · ${escapeHtml(chatReplyTarget.preview.slice(0, 40))}`;
+                bar.classList.add('show');
+            } else {
+                bar.classList.remove('show');
+                txt.innerHTML = '';
+            }
+        }
+
+        function cancelChatContext() {
+            chatReplyTarget = null;
+            if (chatEditTarget) {
+                chatEditTarget = null;
+                const inp = document.getElementById('chatMessageInput');
+                if (inp) { inp.value = ''; autoResizeChatInput(inp); }
+            }
+            renderChatContextBar();
+        }
+
+        function startReplyChat(id) {
+            const target = chatMessages.find(m => Number(m.id) === Number(id));
+            if (!target || target.is_deleted) return;
+            chatEditTarget = null;
+            chatReplyTarget = {
+                id: target.id,
+                sender: target.sender || '상대방',
+                preview: target.message || (target.image_url ? '사진 📸' : '')
+            };
+            renderChatContextBar();
+            const inp = document.getElementById('chatMessageInput');
+            if (inp) inp.focus();
+        }
+
+        function startEditChat(id) {
+            const target = chatMessages.find(m => Number(m.id) === Number(id));
+            if (!target || target.is_deleted) return;
+            chatReplyTarget = null;
+            chatEditTarget = { id: target.id, oldMessage: target.message || '' };
+            renderChatContextBar();
+            const inp = document.getElementById('chatMessageInput');
+            if (inp) {
+                inp.value = target.message || '';
+                autoResizeChatInput(inp);
+                inp.focus();
+            }
+        }
+
+        function toggleReactPicker(id) {
+            document.querySelectorAll('.chat-react-picker.show').forEach(el => {
+                if (el.id !== `reactPicker-${id}`) el.classList.remove('show');
+            });
+            const picker = document.getElementById(`reactPicker-${id}`);
+            if (picker) picker.classList.toggle('show');
+        }
+
+        async function toggleChatReaction(id, emoji) {
+            const sender = (user && user.fullName) ? user.fullName : '우리';
+            const picker = document.getElementById(`reactPicker-${id}`);
+            if (picker) picker.classList.remove('show');
+
+            // 낙관적 UI 즉시 반영
+            const target = chatMessages.find(m => Number(m.id) === Number(id));
+            if (target) {
+                let reactions = {};
+                try { reactions = JSON.parse(target.reactions_json || '{}'); } catch (e) {}
+                const list = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
+                if (list.includes(sender)) {
+                    reactions[emoji] = list.filter(u => u !== sender);
+                    if (reactions[emoji].length === 0) delete reactions[emoji];
+                } else {
+                    reactions[emoji] = [...list, sender];
+                }
+                target.reactions_json = JSON.stringify(reactions);
+                renderChatMessages();
+            }
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'react', id, emoji, sender })
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    if (target && data.reactions_json) {
+                        target.reactions_json = data.reactions_json;
+                        renderChatMessages();
+                    }
+                }
+            } catch (e) {}
         }
 
         function renderChatMessages() {
@@ -10591,22 +11014,73 @@
                 return;
             }
             const myName = (user && user.fullName) ? user.fullName : '';
+            const partnerReadId = getPartnerReadId();
+            const reactionEmojis = ['❤️', '😂', '👍', '🥺'];
+            let lastDateKey = '';
+
             box.innerHTML = chatMessages.map(m => {
-                const isMine = myName && m.sender === myName;
-                const imgHtml = m.image_url
-                    ? `<img src="${safeUrl(m.image_url)}" class="chat-img-thumb" alt="채팅 사진" loading="lazy" onclick="window.open('${safeUrl(m.image_url)}', '_blank')">`
+                const dateLabel = formatChatDateLabel(m.created_at);
+                const dividerHtml = (dateLabel && dateLabel !== lastDateKey)
+                    ? `<div class="chat-date-divider">${dateLabel}</div>`
                     : '';
-                const textHtml = m.message ? `<div>${escapeHtml(m.message)}</div>` : '';
+                if (dateLabel) lastDateKey = dateLabel;
+
+                const isMine = myName && m.sender === myName;
+                const isDeleted = Number(m.is_deleted || 0) === 1;
+                const isEdited = Number(m.is_edited || 0) === 1;
+                const isUnreadByPartner = isMine && !isDeleted && Number(m.id) > partnerReadId;
+
+                let bubbleContent = '';
+                if (isDeleted) {
+                    bubbleContent = `<div class="chat-bubble deleted"><i class="fa-regular fa-circle-xmark" style="margin-right:4px;"></i>삭제된 메시지입니다</div>`;
+                } else {
+                    const replyHtml = m.reply_preview
+                        ? `<div class="chat-reply-quote">↩ ${escapeHtml(m.reply_preview)}</div>`
+                        : '';
+                    const imgHtml = m.image_url
+                        ? `<img src="${safeUrl(m.image_url)}" class="chat-img-thumb" alt="채팅 사진" loading="lazy" onclick="window.open('${safeUrl(m.image_url)}', '_blank')">`
+                        : '';
+                    const textHtml = m.message
+                        ? `<div>${escapeHtml(m.message)}${isEdited ? '<span class="chat-edited-tag">(수정됨)</span>' : ''}</div>`
+                        : '';
+                    bubbleContent = `<div class="chat-bubble" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="눌러서 답장·리액션·수정">${replyHtml}${textHtml}${imgHtml}</div>`;
+                }
+
+                // 리액션 칩 렌더링
+                let reactionsHtml = '';
+                if (!isDeleted && m.reactions_json) {
+                    try {
+                        const rObj = JSON.parse(m.reactions_json || '{}');
+                        const entries = Object.entries(rObj).filter(([, arr]) => Array.isArray(arr) && arr.length > 0);
+                        if (entries.length > 0) {
+                            reactionsHtml = `<div class="chat-reactions-row">` + entries.map(([em, users]) => {
+                                const mineReacted = myName && users.includes(myName);
+                                return `<button type="button" class="chat-reaction-chip ${mineReacted ? 'active' : ''}" onclick="toggleChatReaction(${Number(m.id)}, '${em}')">${em} <span>${users.length}</span></button>`;
+                            }).join('') + `</div>`;
+                        }
+                    } catch (e) {}
+                }
+
+                // 말풍선 탭 시에만 열리는 깔끔한 통합 미니 툴바 (이모지 + 답장/수정/삭제)
+                const toolbarHtml = !isDeleted ? `
+                    <div id="chatToolbar-${Number(m.id)}" class="chat-bubble-toolbar">
+                        ${reactionEmojis.map(em => `<button type="button" class="chat-toolbar-emoji" onclick="toggleChatReaction(${Number(m.id)}, '${em}')">${em}</button>`).join('')}
+                        <button type="button" class="chat-toolbar-btn" onclick="startReplyChat(${Number(m.id)})">답장</button>
+                        ${isMine && m.message ? `<button type="button" class="chat-toolbar-btn" onclick="startEditChat(${Number(m.id)})">수정</button>` : ''}
+                        ${isMine ? `<button type="button" class="chat-toolbar-btn danger" onclick="deleteChatMessage(${Number(m.id)})">삭제</button>` : ''}
+                    </div>
+                ` : '';
+
                 return `
+                    ${dividerHtml}
                     <div class="chat-msg-row ${isMine ? 'mine' : ''}">
                         ${!isMine ? `<div class="chat-sender-label">${escapeHtml(m.sender || '상대방')}</div>` : ''}
-                        <div class="chat-bubble">
-                            ${textHtml}
-                            ${imgHtml}
-                        </div>
+                        ${bubbleContent}
+                        ${reactionsHtml}
+                        ${toolbarHtml}
                         <div class="chat-msg-meta">
+                            ${isUnreadByPartner ? '<span class="chat-unread-num" title="상대방이 아직 읽지 않음">1</span>' : ''}
                             <span>${formatChatTime(m.created_at)}</span>
-                            ${isMine ? `<button type="button" class="chat-del-btn" onclick="deleteChatMessage(${Number(m.id)})" title="삭제">삭제</button>` : ''}
                         </div>
                     </div>
                 `;
@@ -10636,9 +11110,45 @@
             const inp = document.getElementById('chatMessageInput');
             const sendBtn = document.getElementById('chatSendBtn');
             const msg = inp ? inp.value.trim() : '';
+
+            // 수정 모드일 경우 PUT /api/chat (action: 'edit')
+            if (chatEditTarget) {
+                if (!msg) { showToast('수정할 내용을 입력해주세요.'); return; }
+                if (sendBtn) sendBtn.disabled = true;
+                try {
+                    const editId = chatEditTarget.id;
+                    const res = await fetch('/api/chat', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'edit', id: editId, message: msg })
+                    });
+                    if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        showToast(err.error || '수정에 실패했습니다.');
+                        return;
+                    }
+                    const target = chatMessages.find(m => Number(m.id) === Number(editId));
+                    if (target) {
+                        target.message = msg;
+                        target.is_edited = 1;
+                    }
+                    if (inp) { inp.value = ''; autoResizeChatInput(inp); }
+                    chatEditTarget = null;
+                    renderChatContextBar();
+                    renderChatMessages();
+                } catch (e) {
+                    showToast('네트워크 오류로 수정에 실패했습니다.');
+                } finally {
+                    if (sendBtn) sendBtn.disabled = false;
+                }
+                return;
+            }
+
             if (!msg && !chatSelectedFile) return;
 
             const sender = (user && user.fullName) ? user.fullName : '우리';
+            const replyToId = chatReplyTarget ? chatReplyTarget.id : 0;
+            const replyPreview = chatReplyTarget ? `${chatReplyTarget.sender}: ${chatReplyTarget.preview}` : '';
             if (sendBtn) sendBtn.disabled = true;
 
             try {
@@ -10648,13 +11158,15 @@
                     const fd = new FormData();
                     fd.append('sender', sender);
                     fd.append('message', msg);
+                    fd.append('reply_to_id', String(replyToId));
+                    fd.append('reply_preview', replyPreview);
                     fd.append('image', compressed);
                     res = await fetch('/api/chat', { method: 'POST', body: fd });
                 } else {
                     res = await fetch('/api/chat', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ sender, message: msg })
+                        body: JSON.stringify({ sender, message: msg, reply_to_id: replyToId, reply_preview: replyPreview })
                     });
                 }
 
@@ -10663,13 +11175,20 @@
                     showToast(data.error || '메시지 전송에 실패했습니다.');
                     return;
                 }
-                if (inp) inp.value = '';
+                if (inp) { inp.value = ''; autoResizeChatInput(inp); }
                 clearChatImage();
+                chatReplyTarget = null;
+                renderChatContextBar();
                 chatMessages.push({
                     id: data.id,
                     sender: data.sender,
                     message: data.message,
                     image_url: data.image_url || '',
+                    reply_to_id: data.reply_to_id || 0,
+                    reply_preview: data.reply_preview || '',
+                    reactions_json: data.reactions_json || '{}',
+                    is_edited: 0,
+                    is_deleted: 0,
                     created_at: data.created_at
                 });
                 renderChatMessages();
@@ -10689,7 +11208,12 @@
                     body: JSON.stringify({ id })
                 });
                 if (res.ok) {
-                    chatMessages = chatMessages.filter(m => m.id !== id);
+                    const target = chatMessages.find(m => Number(m.id) === Number(id));
+                    if (target) {
+                        target.message = '';
+                        target.image_url = '';
+                        target.is_deleted = 1;
+                    }
                     renderChatMessages();
                 }
             } catch (e) {}

@@ -99,10 +99,28 @@ async function ensureTablesOnce(env) {
           sender TEXT NOT NULL,
           message TEXT DEFAULT '',
           image_url TEXT DEFAULT '',
+          reply_to_id INTEGER DEFAULT 0,
+          reply_preview TEXT DEFAULT '',
+          reactions_json TEXT DEFAULT '{}',
+          is_edited INTEGER DEFAULT 0,
+          is_deleted INTEGER DEFAULT 0,
+          updated_at TEXT DEFAULT '',
           created_at TEXT
         )
       `),
     ]);
+    // 기존 couple_chat 테이블이 있을 경우 신규 컬럼만 안전하게 점진 마이그레이션
+    const chatMigrations = [
+      "ALTER TABLE couple_chat ADD COLUMN reply_to_id INTEGER DEFAULT 0",
+      "ALTER TABLE couple_chat ADD COLUMN reply_preview TEXT DEFAULT ''",
+      "ALTER TABLE couple_chat ADD COLUMN reactions_json TEXT DEFAULT '{}'",
+      "ALTER TABLE couple_chat ADD COLUMN is_edited INTEGER DEFAULT 0",
+      "ALTER TABLE couple_chat ADD COLUMN is_deleted INTEGER DEFAULT 0",
+      "ALTER TABLE couple_chat ADD COLUMN updated_at TEXT DEFAULT ''",
+    ];
+    for (const sql of chatMigrations) {
+      try { await env.DB.prepare(sql).run(); } catch (_) {}
+    }
     tablesInitialized = true;
   } catch (e) {
     // 일부 테이블이 이미 다르거나 제약이 있어도 개별 API에서 fallback 처리
@@ -393,6 +411,7 @@ export default {
       "couple_places_json",
       "daily_planner_json",
       "couple_coupons_json",
+      "chat_read_state",
     ]);
 
     const getSettingJson = async (key, defaultVal = []) => {
@@ -462,6 +481,9 @@ export default {
         const coupons = (batchResults[6]?.results?.length ? batchResults[6].results : fallbackMap.couple_coupons_json) || [];
         const chats = (batchResults[7]?.results || []).reverse();
 
+        const chatReadState = (fallbackMap.chat_read_state && typeof fallbackMap.chat_read_state === "object")
+          ? fallbackMap.chat_read_state
+          : {};
         return jsonResponse({
           settings,
           posts,
@@ -471,23 +493,30 @@ export default {
           questions,
           coupons,
           chats,
+          chatReadState,
         });
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
       }
     }
 
-    // 3. [경량 동기화 API] 게시글·댓글·채팅 변경 감지
+    // 3. [경량 동기화 API] 게시글·댓글·채팅(수정/삭제/리액션/읽음 포함) 변경 감지
     if (url.pathname === "/api/sync" && request.method === "GET") {
       try {
         const res = await env.DB.batch([
           env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM posts"),
           env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM comments"),
-          env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM couple_chat"),
+          env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt, MAX(updated_at) AS maxUpd FROM couple_chat"),
+          env.DB.prepare("SELECT value FROM site_settings WHERE key = 'chat_read_state'"),
         ]);
         const postMeta = res[0]?.results?.[0] || {};
         const commMeta = res[1]?.results?.[0] || {};
         const chatMeta = res[2]?.results?.[0] || {};
+        let chatReadState = {};
+        try {
+          const rawRead = res[3]?.results?.[0]?.value;
+          if (rawRead) chatReadState = JSON.parse(rawRead);
+        } catch (_) {}
         return jsonResponse({
           latestPostId: Number(postMeta.maxId || 0),
           postCount: Number(postMeta.cnt || 0),
@@ -495,9 +524,14 @@ export default {
           commentCount: Number(commMeta.cnt || 0),
           latestChatId: Number(chatMeta.maxId || 0),
           chatCount: Number(chatMeta.cnt || 0),
+          chatUpdatedAt: String(chatMeta.maxUpd || ""),
+          chatReadState,
         });
       } catch (e) {
-        return jsonResponse({ latestPostId: 0, postCount: 0, latestCommentId: 0, commentCount: 0, latestChatId: 0, chatCount: 0 });
+        return jsonResponse({
+          latestPostId: 0, postCount: 0, latestCommentId: 0, commentCount: 0,
+          latestChatId: 0, chatCount: 0, chatUpdatedAt: "", chatReadState: {},
+        });
       }
     }
 
@@ -524,12 +558,16 @@ export default {
         let sender = "우리";
         let message = "";
         let imageUrl = "";
+        let replyToId = 0;
+        let replyPreview = "";
         const ct = request.headers.get("Content-Type") || "";
 
         if (ct.includes("multipart/form-data")) {
           const fd = await request.formData();
           sender = String(fd.get("sender") || "우리").trim();
           message = String(fd.get("message") || "").trim();
+          replyToId = parseInt(String(fd.get("reply_to_id") || "0"), 10) || 0;
+          replyPreview = String(fd.get("reply_preview") || "").trim().slice(0, 120);
           const file = fd.get("image");
           if (file && typeof file === "object" && file.size > 0) {
             const check = validateImageFile(file);
@@ -544,22 +582,108 @@ export default {
           const body = await request.json().catch(() => ({}));
           sender = String(body.sender || "우리").trim();
           message = String(body.message || "").trim();
+          replyToId = parseInt(String(body.reply_to_id || "0"), 10) || 0;
+          replyPreview = String(body.reply_preview || "").trim().slice(0, 120);
         }
 
         if (!message && !imageUrl) return jsonResponse({ error: "메시지나 사진을 입력해주세요." }, 400);
         const nowIso = new Date().toISOString();
-        const res = await env.DB.prepare("INSERT INTO couple_chat (sender, message, image_url, created_at) VALUES (?, ?, ?, ?)")
-          .bind(sender, message, imageUrl, nowIso)
+        const res = await env.DB.prepare(
+          "INSERT INTO couple_chat (sender, message, image_url, reply_to_id, reply_preview, reactions_json, is_edited, is_deleted, updated_at, created_at) VALUES (?, ?, ?, ?, ?, '{}', 0, 0, ?, ?)"
+        )
+          .bind(sender, message, imageUrl, replyToId, replyPreview, nowIso, nowIso)
           .run();
 
         const newId = res?.meta?.last_row_id || Date.now();
+
+        // 보낸 사람의 읽음 위치를 최신 메시지로 자동 갱신
+        try {
+          const readState = await getSettingJson("chat_read_state", {});
+          const safeState = (readState && typeof readState === "object" && !Array.isArray(readState)) ? readState : {};
+          safeState[sender] = Math.max(Number(safeState[sender] || 0), Number(newId));
+          await saveSettingJson("chat_read_state", safeState);
+        } catch (_) {}
+
         await sendMobilePush(env, ctx, {
           title: `💬 ${sender}님의 새 메시지`,
           body: message || "사진을 보냈습니다 📸",
           clickUrl: url.origin,
         });
 
-        return jsonResponse({ success: true, id: newId, sender, message, image_url: imageUrl, created_at: nowIso });
+        return jsonResponse({
+          success: true,
+          id: newId,
+          sender,
+          message,
+          image_url: imageUrl,
+          reply_to_id: replyToId,
+          reply_preview: replyPreview,
+          reactions_json: "{}",
+          is_edited: 0,
+          is_deleted: 0,
+          updated_at: nowIso,
+          created_at: nowIso,
+        });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/chat" && request.method === "PUT") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const action = String(body.action || "").trim();
+        const nowIso = new Date().toISOString();
+
+        if (action === "read") {
+          const reader = String(body.reader || "").trim();
+          const lastReadId = parseInt(String(body.lastReadId || "0"), 10) || 0;
+          if (!reader || lastReadId <= 0) return jsonResponse({ success: true });
+          const readState = await getSettingJson("chat_read_state", {});
+          const safeState = (readState && typeof readState === "object" && !Array.isArray(readState)) ? readState : {};
+          if (lastReadId > Number(safeState[reader] || 0)) {
+            safeState[reader] = lastReadId;
+            await saveSettingJson("chat_read_state", safeState);
+          }
+          return jsonResponse({ success: true, chatReadState: safeState });
+        }
+
+        const id = parseInt(String(body.id || "0"), 10);
+        if (!id) return jsonResponse({ error: "유효한 메시지 ID가 필요합니다." }, 400);
+
+        if (action === "edit") {
+          const newMessage = String(body.message || "").trim();
+          if (!newMessage) return jsonResponse({ error: "수정할 내용을 입력해주세요." }, 400);
+          await env.DB.prepare("UPDATE couple_chat SET message = ?, is_edited = 1, updated_at = ? WHERE id = ? AND COALESCE(is_deleted, 0) = 0")
+            .bind(newMessage, nowIso, id)
+            .run();
+          return jsonResponse({ success: true, id, message: newMessage, is_edited: 1, updated_at: nowIso });
+        }
+
+        if (action === "react") {
+          const emoji = String(body.emoji || "").trim().slice(0, 8);
+          const sender = String(body.sender || "우리").trim();
+          if (!emoji) return jsonResponse({ error: "이모지를 선택해주세요." }, 400);
+          const row = await env.DB.prepare("SELECT reactions_json FROM couple_chat WHERE id = ?").bind(id).first();
+          let reactions = {};
+          try {
+            if (row?.reactions_json) reactions = JSON.parse(row.reactions_json);
+          } catch (_) { reactions = {}; }
+          const list = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
+          if (list.includes(sender)) {
+            reactions[emoji] = list.filter((u) => u !== sender);
+            if (reactions[emoji].length === 0) delete reactions[emoji];
+          } else {
+            reactions[emoji] = [...list, sender];
+          }
+          const rJson = JSON.stringify(reactions);
+          await env.DB.prepare("UPDATE couple_chat SET reactions_json = ?, updated_at = ? WHERE id = ?")
+            .bind(rJson, nowIso, id)
+            .run();
+          return jsonResponse({ success: true, id, reactions_json: rJson, updated_at: nowIso });
+        }
+
+        return jsonResponse({ error: "지원하지 않는 요청입니다." }, 400);
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
       }
@@ -568,10 +692,14 @@ export default {
     if (url.pathname === "/api/chat" && request.method === "DELETE") {
       try {
         const { id } = await request.json();
+        const nowIso = new Date().toISOString();
         const row = await env.DB.prepare("SELECT image_url FROM couple_chat WHERE id = ?").bind(id).first();
         if (row?.image_url) await deleteR2ByUrl(row.image_url);
-        await env.DB.prepare("DELETE FROM couple_chat WHERE id = ?").bind(id).run();
-        return jsonResponse({ success: true });
+        // 소프트 삭제: 대화 맥락이 끊기지 않도록 말풍선 자리에 '삭제된 메시지입니다' 유지
+        await env.DB.prepare("UPDATE couple_chat SET message = '', image_url = '', is_deleted = 1, updated_at = ? WHERE id = ?")
+          .bind(nowIso, id)
+          .run();
+        return jsonResponse({ success: true, id, is_deleted: 1, updated_at: nowIso });
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
       }
