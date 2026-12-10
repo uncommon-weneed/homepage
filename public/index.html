@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -4617,6 +4618,86 @@
             color: var(--text-muted);
         }
 
+        /* 상단 헤더 현재 로그인 사용자 표시 배지 (클릭 시 프로필 전환) */
+        .header-user-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px 4px 5px;
+            border-radius: 999px;
+            background: white;
+            border: 1.5px solid var(--border-light);
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: var(--text-main);
+            transition: border-color 0.18s, background 0.18s;
+            max-width: 120px;
+            flex-shrink: 0;
+        }
+        .header-user-chip:hover {
+            border-color: var(--primary);
+            background: var(--primary-light);
+        }
+        .header-user-avatar {
+            width: 24px !important;
+            height: 24px !important;
+            min-width: 24px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1.5px solid var(--primary);
+            display: block;
+            flex-shrink: 0;
+        }
+        .header-user-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        /* 채팅 말풍선 옆 프로필 아바타 레이아웃 */
+        .chat-msg-wrap {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            max-width: 88%;
+        }
+        .chat-msg-wrap.mine {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+        .chat-avatar-sm {
+            width: 34px !important;
+            height: 34px !important;
+            min-width: 34px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1.5px solid var(--border-light);
+            flex-shrink: 0;
+            margin-top: 2px;
+            background: white;
+        }
+        .chat-msg-wrap.mine .chat-avatar-sm {
+            border-color: var(--primary);
+        }
+        .chat-msg-col {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            min-width: 0;
+        }
+        .chat-msg-wrap.mine .chat-msg-col {
+            align-items: flex-end;
+        }
+        .chat-header-me-pill {
+            font-size: 0.74rem;
+            font-weight: 800;
+            color: var(--primary);
+            background: var(--primary-light);
+            padding: 3px 9px;
+            border-radius: 999px;
+            margin-left: 6px;
+        }
+
         /* 헤더 실시간 대화 버튼 & 미읽음 배지 */
         .header-chat-btn {
             position: relative;
@@ -5055,7 +5136,7 @@
         <div class="auth-card">
             <i class="fa-solid fa-heart auth-heart-icon"></i>
             <h1>Our Secret Place</h1>
-            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>암호를 입력해 주세요.</p>
+            <p>소중한 둘만의 추억이 담긴 공간입니다.<br>Cloudflare 보안 암호(admin_key)를 입력해 주세요.</p>
             <div class="auth-input-wrap">
                 <i class="fa-solid fa-lock"></i>
                 <input type="password" class="auth-input" id="l_pw" placeholder="비밀 암호 입력" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitLogin()" autofocus>
@@ -5163,6 +5244,10 @@
                     <i class="fa-regular fa-clock"></i>
                     <span id="top-clock">2026. 10. 03</span>
                 </div>
+                <button type="button" class="header-user-chip" id="headerUserChip" onclick="showModal('authorSelectModal')" title="현재 로그인 프로필 (클릭하여 전환)">
+                    <img id="headerUserAvatar" class="header-user-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop" alt="내 프로필">
+                    <span id="headerUserLabel" class="header-user-name">우리</span>
+                </button>
                 <button class="icon-btn header-chat-btn" id="headerChatBtn" onclick="openChatModal()" title="둘만의 실시간 대화">
                     <i class="fa-solid fa-comments"></i>
                     <span id="chatUnreadBadge" class="chat-unread-badge" style="display:none;">0</span>
@@ -5794,8 +5879,8 @@
             <!-- [해결]: 모바일 키보드가 올라오거나 내용이 길어도 등록 버튼이 화면 밖으로 나가지 않도록 하단 고정 푸터로 배치 -->
             <div class="modal-footer detail-comment-footer">
                 <div class="comment-input-row">
-                    <input type="text" id="modal-comment-input" placeholder="사랑이 담긴 댓글을 남겨주세요." autocomplete="off" onkeydown="if(event.key==='Enter') submitComment()" onfocus="handleCommentInputFocus(this)">
-                    <button class="btn-comment-submit" onclick="submitComment()"><i class="fa-solid fa-paper-plane"></i> 등록</button>
+                    <input type="text" id="modal-comment-input" placeholder="사랑이 담긴 댓글을 남겨주세요." autocomplete="off" onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); submitComment(); }" onfocus="handleCommentInputFocus(this)">
+                    <button type="button" class="btn-comment-submit" onmousedown="event.preventDefault()" onclick="submitComment()"><i class="fa-solid fa-paper-plane"></i> 등록</button>
                 </div>
             </div>
         </div>
@@ -5870,7 +5955,7 @@
     <div class="modal-overlay" id="chatModal">
         <div class="modal-content chat-modal-content">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-comments" style="color: var(--primary);"></i> 둘만의 실시간 대화</h3>
+                <h3 class="modal-title" style="display:flex; align-items:center; flex-wrap:wrap;"><i class="fa-solid fa-comments" style="color: var(--primary); margin-right:6px;"></i> 둘만의 실시간 대화 <span id="chatHeaderMePill" class="chat-header-me-pill"></span></h3>
                 <button class="btn-close" onclick="closeChatModal()"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div id="chatMessagesList" class="chat-messages-box">
@@ -6768,6 +6853,24 @@
                 sideCard.onclick = () => triggerSiteImgUpload(targetPhotoKey);
                 sideCard.title = `클릭하여 ${partnerName} 사진 교체하기`;
             }
+
+            // 상단 헤더 & 채팅창 헤더에 현재 로그인한 본인 프로필 표시
+            const myAvatarUrl = isBoyfriend
+                ? (siteSettings.profile_2 || defaultHyoniImg)
+                : (siteSettings.profile_1 || defaultHiniImg);
+            const myDisplayLabel = isBoyfriend ? '효니' : (isGirlfriend ? '히니' : full);
+            const hdrAvatar = document.getElementById('headerUserAvatar');
+            const hdrLabel = document.getElementById('headerUserLabel');
+            const chatMePill = document.getElementById('chatHeaderMePill');
+            if (hdrAvatar) {
+                hdrAvatar.onerror = () => {
+                    hdrAvatar.onerror = null;
+                    hdrAvatar.src = isBoyfriend ? defaultHyoniImg : defaultHiniImg;
+                };
+                hdrAvatar.src = myAvatarUrl;
+            }
+            if (hdrLabel) hdrLabel.innerText = myDisplayLabel;
+            if (chatMePill) chatMePill.innerText = `나: ${myDisplayLabel}`;
         }
 
         function initApp() {
@@ -8643,7 +8746,9 @@
             }
         }
 
+        let isSubmittingComment = false;
         async function submitComment() {
+            if (isSubmittingComment) return;
             if (!activePost) {
                 showToast("게시글 정보를 찾을 수 없습니다.");
                 return;
@@ -8672,32 +8777,57 @@
             else if (authorName === '히니') userLoginId = 'hini';
 
             const nowIso = new Date().toISOString();
-            showToast("댓글 저장 중...");
+            const postIdNum = Number(activePost.id);
+            const tempId = -Date.now();
+            if (!Array.isArray(commentsData)) commentsData = [];
+
+            // 0ms 낙관적 UI: 누르자마자 댓글 즉시 표시
+            isSubmittingComment = true;
+            if (input) input.value = '';
+            commentsData.push({
+                id: tempId,
+                post_id: postIdNum,
+                author: authorName,
+                username: userLoginId,
+                content: content,
+                created_at: nowIso
+            });
+            renderComments();
 
             try {
                 const res = await fetch('/api/comments', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                        postId: Number(activePost.id),
-                        post_id: Number(activePost.id),
-                        author: authorName, 
+                    body: JSON.stringify({
+                        postId: postIdNum,
+                        post_id: postIdNum,
+                        author: authorName,
                         username: userLoginId,
-                        content: content, 
-                        exactTime: nowIso 
+                        content: content,
+                        exactTime: nowIso
                     })
                 });
 
                 if (res.ok) {
-                    if (input) input.value = ''; // 입력창 비우기
-                    const resJson = await (await fetch('/api/comments', { cache: 'no-store' })).json();
-                    commentsData = Array.isArray(resJson) ? resJson : [];
-                    renderComments();
+                    const data = await res.json().catch(() => ({}));
+                    if (data && data.comment) {
+                        const idx = commentsData.findIndex(c => c.id === tempId);
+                        if (idx !== -1) commentsData[idx] = data.comment;
+                        renderComments();
+                    } else {
+                        const resJson = await (await fetch('/api/comments', { credentials: 'same-origin', cache: 'no-store' })).json();
+                        commentsData = Array.isArray(resJson) ? resJson : [];
+                        renderComments();
+                    }
                     if (document.getElementById('view-board') && document.getElementById('view-board').classList.contains('active')) {
                         renderBoardList();
                     }
                     showToast("댓글이 소중히 등록되었습니다! 💬");
                 } else {
+                    commentsData = commentsData.filter(c => c.id !== tempId);
+                    renderComments();
+                    if (input && !input.value) input.value = content;
                     let errMsg = "댓글 등록에 실패했습니다.";
                     try {
                         const errData = await res.json();
@@ -8706,7 +8836,12 @@
                     showToast(errMsg);
                 }
             } catch(e) {
+                commentsData = commentsData.filter(c => c.id !== tempId);
+                renderComments();
+                if (input && !input.value) input.value = content;
                 showToast("서버 연결 실패로 댓글을 남기지 못했습니다.");
+            } finally {
+                isSubmittingComment = false;
             }
         }
 
@@ -11136,17 +11271,27 @@
                     </div>
                 ` : '';
 
+                const senderStr = String(m.sender || '');
+                const senderIsBoy = senderStr === '효니' || senderStr === '남자친구' || senderStr.includes('효');
+                const avatarSrc = senderIsBoy
+                    ? (siteSettings.profile_2 || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop')
+                    : (siteSettings.profile_1 || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop');
+                const senderLabel = senderIsBoy ? '효니' : (senderStr || '히니');
+
                 return `
                     ${dividerHtml}
-                    <div class="chat-msg-row ${isMine ? 'mine' : ''} ${isPending ? 'pending' : ''}">
-                        ${!isMine ? `<div class="chat-sender-label">${escapeHtml(m.sender || '상대방')}</div>` : ''}
-                        ${bubbleContent}
-                        ${reactionsHtml}
-                        ${toolbarHtml}
-                        <div class="chat-msg-meta">
-                            ${isUnreadByPartner && !isPending ? '<span class="chat-unread-num" title="상대방이 아직 읽지 않음">1</span>' : ''}
-                            <span>${isPending ? '전송 중...' : formatChatTime(m.created_at)}</span>
-                            ${!isDeleted && !isPending ? `<button type="button" class="chat-more-btn" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="답장 · 수정 · 삭제">···</button>` : ''}
+                    <div class="chat-msg-wrap ${isMine ? 'mine' : ''} ${isPending ? 'pending' : ''}">
+                        <img src="${safeUrl(avatarSrc)}" class="chat-avatar-sm" alt="${escapeHtml(senderLabel)}" loading="lazy">
+                        <div class="chat-msg-col">
+                            <div class="chat-sender-label">${escapeHtml(senderLabel)}</div>
+                            ${bubbleContent}
+                            ${reactionsHtml}
+                            ${toolbarHtml}
+                            <div class="chat-msg-meta">
+                                ${isUnreadByPartner && !isPending ? '<span class="chat-unread-num" title="상대방이 아직 읽지 않음">1</span>' : ''}
+                                <span>${isPending ? '전송 중...' : formatChatTime(m.created_at)}</span>
+                                ${!isDeleted && !isPending ? `<button type="button" class="chat-more-btn" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="답장 · 수정 · 삭제">···</button>` : ''}
+                            </div>
                         </div>
                     </div>
                 `;
@@ -11345,16 +11490,24 @@
         }
 
         async function testMobilePush() {
-            const inp = document.getElementById('settingNtfyTopic');
-            const topic = inp ? inp.value.trim() : '';
-            if (topic && topic !== (siteSettings.push_ntfy_topic || '')) {
+            const t1 = (document.getElementById('settingNtfyTopic')?.value || '').trim();
+            const t2 = (document.getElementById('settingNtfyTopicHyoni')?.value || '').trim();
+            const t3 = (document.getElementById('settingNtfyTopicHini')?.value || '').trim();
+            if (
+                t1 !== (siteSettings.push_ntfy_topic || '') ||
+                t2 !== (siteSettings.push_ntfy_topic_hyoni || '') ||
+                t3 !== (siteSettings.push_ntfy_topic_hini || '')
+            ) {
                 await savePushSettings();
             }
             try {
-                const res = await fetch('/api/push/test', { method: 'POST' });
+                const res = await fetch('/api/push/test', { method: 'POST', credentials: 'same-origin' });
                 const data = await res.json().catch(() => ({}));
                 if (res.ok) {
-                    showToast('휴대폰으로 테스트 푸시를 발송했습니다! 📱🔔');
+                    const topicsStr = Array.isArray(data.sentTopics) && data.sentTopics.length
+                        ? ` (${data.sentTopics.join(', ')})`
+                        : '';
+                    showToast(`테스트 푸시 발송 성공!${topicsStr} 📱🔔`);
                 } else {
                     showToast(data.error || '먼저 푸시 토픽을 입력하고 저장해주세요.');
                 }
@@ -11437,3 +11590,4 @@
     </script>
 </body>
 </html>
+```
