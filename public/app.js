@@ -643,13 +643,70 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        // FAB 클릭 시 분기 (요구사항: 캘린더에선 해당 날짜, 그 외엔 오늘 날짜)
+        // 현재 게시판 탭에 대응하는 글쓰기 카테고리/라벨 매핑 (v5.8)
+        function getBoardTabWriteMeta() {
+            const tab = (typeof currentBoardMainCat !== 'undefined' && currentBoardMainCat) ? currentBoardMainCat : '전체';
+            if (tab === '다이어리') return { cat: '다이어리', btn: '📝 다이어리 쓰기', title: '<i class="fa-solid fa-book-open" style="color:var(--primary);"></i> 다이어리 쓰기', allowed: ['다이어리'] };
+            if (tab === '게시판') return { cat: '게시판', btn: '💬 게시판 글쓰기', title: '<i class="fa-solid fa-comments" style="color:var(--primary);"></i> 게시판 글쓰기', allowed: ['게시판', '편지'] };
+            if (tab === '여행일정') return { cat: '긴 여행일정', btn: '✈️ 여행일정 쓰기', title: '<i class="fa-solid fa-plane-departure" style="color:var(--primary);"></i> 여행일정 작성', allowed: ['긴 여행일정'] };
+            if (tab === '갤러리') return { cat: '갤러리', btn: '📸 갤러리 올리기', title: '<i class="fa-solid fa-camera-retro" style="color:var(--primary);"></i> 갤러리 사진 올리기', allowed: ['갤러리'] };
+            return { cat: '게시판', btn: '새 글 쓰기', title: '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 스토리 새 글 쓰기', allowed: ['게시판', '다이어리', '갤러리', '편지', '긴 여행일정'] };
+        }
+
+        function updateBoardWriteButtonLabel() {
+            const btn = document.getElementById('boardContextWriteBtn');
+            if (!btn) return;
+            const meta = getBoardTabWriteMeta();
+            const span = btn.querySelector('span');
+            if (span) span.textContent = meta.btn;
+        }
+
+        function openCurrentBoardWriteModal() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            const meta = getBoardTabWriteMeta();
+            openWriteModal(meta.cat, todayStr, { boardScoped: true, boardMeta: meta });
+        }
+
+        // FAB 클릭 시 각 메뉴 전용 작성 기능으로만 엄격 분기 (v5.9)
         function handleFabClick() {
-            if (currentView === 'calendar' && currentSelectedCalDate) {
-                openWriteModal('일정', currentSelectedCalDate);
+            const todayStr = new Date().toISOString().split('T')[0];
+            if (currentView === 'calendar') {
+                openWriteModal('일정', currentSelectedCalDate || todayStr);
+            } else if (currentView === 'board') {
+                openCurrentBoardWriteModal();
+            } else if (currentView === 'planner') {
+                const packSec = document.getElementById('plannerTabSectionPacking');
+                const noteSec = document.getElementById('plannerTabSectionNotes');
+                if (packSec && packSec.style.display !== 'none') {
+                    openAddPackingItemModal();
+                } else if (noteSec && noteSec.style.display !== 'none') {
+                    const memoEl = document.getElementById('plannerNotesTextarea') || noteSec.querySelector('textarea');
+                    if (memoEl) { memoEl.focus(); showToast('데이트 메모를 바로 입력해 보세요 💡'); }
+                } else {
+                    openAddPlannerSlotModal();
+                }
+            } else if (currentView === 'places') {
+                openAddPlaceModal();
+            } else if (currentView === 'couple') {
+                const couponSec = document.getElementById('coupleSectionCoupons');
+                const capSec = document.getElementById('coupleSectionCapsules');
+                const recapSec = document.getElementById('coupleSectionRecap');
+                const rouletteSec = document.getElementById('coupleSectionRoulette');
+                if (couponSec && couponSec.style.display !== 'none') {
+                    openAddCouponModal();
+                } else if (capSec && capSec.style.display !== 'none') {
+                    openAddCapsuleModal();
+                } else if (recapSec && recapSec.style.display !== 'none') {
+                    openPlannerAddCostQuick();
+                } else if (rouletteSec && rouletteSec.style.display !== 'none') {
+                    if (typeof spinDateRoulette === 'function') spinDateRoulette();
+                } else {
+                    const qaInput = document.querySelector('#coupleSectionQa textarea, #coupleSectionQa input[type="text"]');
+                    if (qaInput) { qaInput.scrollIntoView({ behavior: 'smooth', block: 'center' }); qaInput.focus(); }
+                    else showToast('오늘의 질문에 답변을 남겨보세요 💌');
+                }
             } else {
-                const todayStr = new Date().toISOString().split('T')[0];
-                openWriteModal('일상', todayStr);
+                openWriteModal('게시판', todayStr);
             }
         }
 
@@ -1788,7 +1845,7 @@
             clearWriteImage();
         }
 
-        function openWriteModal(catDefault, targetDate) {
+        function openWriteModal(catDefault, targetDate, opts = null) {
             if (!targetDate) {
                 if (currentView === 'calendar' && currentSelectedCalDate) {
                     targetDate = currentSelectedCalDate;
@@ -1798,23 +1855,31 @@
             }
 
             const ctx = (currentView === 'calendar') ? 'calendar' : (currentView === 'board' ? 'board' : 'home');
+            const boardMeta = (opts && opts.boardScoped && opts.boardMeta) ? opts.boardMeta : (ctx === 'board' ? getBoardTabWriteMeta() : null);
             const chips = document.querySelectorAll('#writeCategoryChips .cat-chip-item');
             let firstVisible = null;
             chips.forEach((chip) => {
-                const allowed = String(chip.getAttribute('data-ctx') || 'home,board,calendar').split(',');
-                const show = allowed.includes(ctx) || (catDefault && chip.getAttribute('data-cat') === catDefault);
+                const chipCat = chip.getAttribute('data-cat');
+                let show = false;
+                if (boardMeta && Array.isArray(boardMeta.allowed)) {
+                    show = boardMeta.allowed.includes(chipCat) || (catDefault && chipCat === catDefault);
+                } else {
+                    const allowed = String(chip.getAttribute('data-ctx') || 'home,board,calendar').split(',');
+                    show = allowed.includes(ctx) || (catDefault && chipCat === catDefault);
+                }
                 chip.style.display = show ? 'flex' : 'none';
-                if (show && !firstVisible) firstVisible = chip.getAttribute('data-cat');
+                if (show && !firstVisible) firstVisible = chipCat;
             });
             const titleEl = document.querySelector('#writeModal .modal-title');
             if (titleEl) {
-                if (ctx === 'calendar') titleEl.innerHTML = '<i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 캘린더 일정 · 기록 남기기';
-                else if (ctx === 'board') titleEl.innerHTML = '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 게시판 새 글 쓰기';
+                if (boardMeta && boardMeta.title) titleEl.innerHTML = boardMeta.title;
+                else if (ctx === 'calendar') titleEl.innerHTML = '<i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 캘린더 일정 · 기록 남기기';
                 else titleEl.innerHTML = '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 새로운 기록 남기기';
             }
-            const chosenCat = catDefault || firstVisible || (ctx === 'calendar' ? '일정' : '게시판');
+            const chosenCat = catDefault || (boardMeta && boardMeta.cat) || firstVisible || (ctx === 'calendar' ? '일정' : '게시판');
             resetWriteForm();
             selectWriteCategory(chosenCat);
+            if (typeof renderWriteMoodTags === 'function') renderWriteMoodTags();
             const dateInput = document.getElementById('postDate');
             if (dateInput) dateInput.value = targetDate;
             showModal('writeModal');
@@ -3715,7 +3780,7 @@
             slots.forEach(s => {
                 if (s.cost) totalBudget += Number(s.cost) || 0;
             });
-            if (budgetEl) budgetEl.innerText = `총 예상 비용: ${totalBudget.toLocaleString()}원`;
+            if (budgetEl) budgetEl.innerText = `총 예상 비용: ${totalBudget.toLocaleString()}원 · 가계부 ❯`;
 
             if (slots.length === 0) {
                 listEl.innerHTML = `
@@ -3759,6 +3824,8 @@
                                     <a href="${mapDirUrl}" target="_blank" rel="noopener noreferrer" class="itinerary-btn-naver-dir" style="color: var(--secondary); border-color: var(--secondary);">
                                         <i class="fa-solid fa-route"></i> 길찾기
                                     </a>
+                                    <button type="button" class="slot-mini-link-btn" onclick="setDestinationByPlaceName('${escapeHtml(s.place).replace(/'/g, "\\'")}')">🎯 목적지</button>
+                                    <button type="button" class="slot-mini-link-btn" onclick="savePlannerPlaceToWishlist('${escapeHtml(s.place).replace(/'/g, "\\'")}', '${escapeHtml(s.memo || '').replace(/'/g, "\\'")}')">📍 장소저장</button>
                                 ` : ''}
                                 ${costTxt ? `<span style="font-size: 0.84rem; font-weight: 800; color: var(--text-muted); margin-left: 4px;">예상 ${costTxt}</span>` : ''}
                             </div>
@@ -3813,7 +3880,8 @@
             hideModal('addPlannerSlotModal');
             savePlannerData(currentPlannerDate);
             renderPlannerItinerary();
-            showToast("새로운 데이트 코스가 등록되었습니다! ✨");
+            if (typeof renderRecapDashboard === 'function') renderRecapDashboard();
+            showToast(cost && Number(cost) > 0 ? "코스 등록 완료! 커플존 가계부에도 자동 반영됐어요 💳" : "새로운 데이트 코스가 등록되었습니다! ✨");
         }
 
         function deletePlannerSlot(idx) {
@@ -3823,7 +3891,8 @@
                     plan.timetable.splice(idx, 1);
                     savePlannerData(currentPlannerDate);
                     renderPlannerItinerary();
-                    showToast("일정 코스가 삭제되었습니다.");
+                    if (typeof renderRecapDashboard === 'function') renderRecapDashboard();
+                    showToast("일정 코스가 삭제되었습니다. (가계부 자동 반영)");
                 }
             });
         }
@@ -4201,9 +4270,12 @@
                                     <i class="fa-solid fa-route"></i> 길찾기
                                 </a>
                             </div>
-                            <div style="display: flex; gap: 8px;">
-                                <button type="button" class="btn-add-to-plan" onclick="addPlaceToItinerary(${p.id})">
-                                    <i class="fa-solid fa-calendar-plus"></i> 오늘 일정에 추가
+                            <div style="display: flex; gap: 6px;">
+                                <button type="button" class="btn-add-to-plan" style="flex:1;" onclick="addPlaceToItinerary(${p.id})">
+                                    <i class="fa-solid fa-calendar-plus"></i> 플래너 추가
+                                </button>
+                                <button type="button" class="slot-mini-link-btn" style="padding:0 11px; white-space:nowrap;" onclick="setDestinationByPlaceName('${escapeHtml(p.address || p.name).replace(/'/g, "\\'")}', '${escapeHtml(p.name).replace(/'/g, "\\'")}')" title="실시간 GPS 목적지로 지정">
+                                    🎯 목적지
                                 </button>
                                 <button type="button" class="icon-btn edit-mode-only-inline" onclick="deletePlace(${p.id})" title="삭제" style="width: 38px; height: 38px; color: #FC8181; flex-shrink: 0;">
                                     <i class="fa-solid fa-trash-can"></i>
@@ -6500,25 +6572,37 @@
             const titleEl = document.getElementById('recapMonthTitle');
             if (titleEl) titleEl.innerText = `${y}년 ${m}월 추억 & 가계부`;
 
-            let allPlans = [];
+            const planMap = new Map();
             try {
                 const res = await fetch('/api/planner', { credentials: 'same-origin', cache: 'no-store' });
                 if (res.ok) {
                     const rows = await res.json();
-                    if (Array.isArray(rows)) allPlans = rows;
+                    if (Array.isArray(rows)) {
+                        rows.forEach(r => { if (r && r.plan_date) planMap.set(r.plan_date, r); });
+                    }
                 }
             } catch (_) {}
+            // 로컬에서 방금 수정/추가한 플래너 데이터도 즉시 합쳐 실시간 가계부 반영
+            if (typeof plannerData === 'object' && plannerData) {
+                Object.keys(plannerData).forEach(dt => {
+                    const lp = plannerData[dt];
+                    if (lp && Array.isArray(lp.timetable)) {
+                        planMap.set(dt, { plan_date: dt, timetable: lp.timetable });
+                    }
+                });
+            }
 
-            const monthPlans = allPlans.filter(p => String(p.plan_date || '').startsWith(ymPrefix));
+            const monthPlans = Array.from(planMap.values()).filter(p => String(p.plan_date || '').startsWith(ymPrefix));
             const expenseRows = [];
             let totalCost = 0;
             monthPlans.forEach(p => {
                 let slots = [];
                 try { slots = typeof p.timetable_json === 'string' ? JSON.parse(p.timetable_json || '[]') : (p.timetable || []); } catch (_) {}
-                const dayCost = slots.reduce((s, x) => s + (Number(x.cost) || 0), 0);
+                const paidSlots = slots.filter(x => Number(x.cost) > 0);
+                const dayCost = paidSlots.reduce((s, x) => s + (Number(x.cost) || 0), 0);
                 if (dayCost > 0) {
                     totalCost += dayCost;
-                    const names = slots.filter(x => Number(x.cost) > 0).map(x => x.title || x.place || '코스').join(', ');
+                    const names = paidSlots.map(x => `${x.title || x.place || '코스'} (${Number(x.cost).toLocaleString()}원)`).join(' · ');
                     expenseRows.push({ date: p.plan_date, cost: dayCost, names });
                 }
             });
@@ -7177,6 +7261,7 @@ ${tagText}` : tagText;
             document.querySelectorAll('.board-tab').forEach(b => b.classList.remove('active'));
             if (btnEl) btnEl.classList.add('active');
             renderBoardSubCategoryBar();
+            updateBoardWriteButtonLabel();
             renderBoardList();
         }
 
@@ -8400,49 +8485,74 @@ ${tagText}` : tagText;
                     subEl.textContent = '앱을 실행하면 실시간 활동이 여기에 표시돼요';
                 }
 
-                // GPS 위치 표시 & 목적지 ETA 계산
+                // v5.6 내 위치 + 상대방 위치(한글 주소 포함) + 내장 미니 지도 + 목적지 ETA 표시
                 const pLoc = d.location ? d.location[partnerKey] : null;
+                const myLoc = (myRole && d.location) ? d.location[myRole] : null;
+                const myName = myRole === 'hyoni' ? '효니' : '히니';
                 const dest = d.destination || null;
+                const rowsEl = document.getElementById('partnerLocRows');
                 if (clearDestBtn) clearDestBtn.style.display = dest ? 'inline-flex' : 'none';
 
-                if (pLoc && pLoc.enabled && pLoc.lat && pLoc.lng && (serverNow - pLoc.ts) < 3 * 3600 * 1000) {
-                    locBox.style.display = 'block';
-                    const moveStr = pLoc.moving
-                        ? (pLoc.speedKmh >= 15 ? `🚗 차량 이동 중 (${pLoc.speedKmh}km/h)` : '🚶 이동 중')
-                        : '🏠 머무르는 중';
-                    let myDistStr = '';
-                    if (_myLastCoords) {
-                        const dm = calcDistMeters(_myLastCoords.lat, _myLastCoords.lng, pLoc.lat, pLoc.lng);
-                        myDistStr = ` · 나와의 거리 ${formatDistKo(dm)}`;
-                    }
-                    locSummary.textContent = `${partnerName}님 ${moveStr}${myDistStr} (${formatAgoKo(pLoc.ts, serverNow)} 갱신)`;
+                const isValidLoc = (l) => Boolean(l && l.enabled && l.lat && l.lng && (serverNow - l.ts) < 6 * 3600 * 1000);
+                const pActive = isValidLoc(pLoc);
+                const myActive = isValidLoc(myLoc);
 
-                    if (dest && dest.lat && dest.lng) {
-                        const distM = calcDistMeters(pLoc.lat, pLoc.lng, dest.lat, dest.lng);
-                        if (distM <= 150) {
-                            destEtaEl.textContent = `🎉 [${dest.name}] 도착 완료! (반경 ${distM}m)`;
+                if (pActive || myActive || (dest && dest.name)) {
+                    locBox.style.display = 'block';
+                    let rowsHtml = '';
+                    if (pActive) {
+                        const moveTag = pLoc.pingLabel || (pLoc.moving ? (pLoc.speedKmh >= 15 ? `🚗 이동 중(${pLoc.speedKmh}km/h)` : '🚶 이동 중') : '📍 머무르는 중');
+                        const addrStr = pLoc.addressKo || `위도 ${pLoc.lat.toFixed(4)}, 경도 ${pLoc.lng.toFixed(4)}`;
+                        rowsHtml += `<div class="loc-person-row"><div><span class="loc-person-addr">${partnerName}: ${escapeHtml(addrStr)}</span> <span style="font-size:0.74rem; color:var(--primary-dark);">${escapeHtml(moveTag)}</span></div><span class="loc-person-meta">${formatAgoKo(pLoc.ts, serverNow)}</span></div>`;
+                    }
+                    if (myActive) {
+                        const myAddr = myLoc.addressKo || `위도 ${myLoc.lat.toFixed(4)}, 경도 ${myLoc.lng.toFixed(4)}`;
+                        const myTag = myLoc.pingLabel ? ` <span style="font-size:0.73rem; color:var(--primary-dark);">${escapeHtml(myLoc.pingLabel)}</span>` : '';
+                        rowsHtml += `<div class="loc-person-row"><div><span style="color:var(--text-sub); font-weight:700;">내 위치(${myName}): ${escapeHtml(myAddr)}</span>${myTag}</div><span class="loc-person-meta">${formatAgoKo(myLoc.ts, serverNow)}</span></div>`;
+                    }
+                    if (pActive && myActive) {
+                        const betweenM = calcDistMeters(myLoc.lat, myLoc.lng, pLoc.lat, pLoc.lng);
+                        rowsHtml += `<div style="font-size:0.75rem; color:var(--text-muted);">💞 지금 두 분 사이 거리: <b>${formatDistKo(betweenM)}</b></div>`;
+                    }
+                    if (!pActive && !myActive && dest) {
+                        rowsHtml += `<div class="loc-person-row"><span class="loc-person-addr">🎯 목적지: ${escapeHtml(dest.name)}</span><span class="loc-person-meta">위치 공유 OFF</span></div>`;
+                    }
+                    if (rowsEl) rowsEl.innerHTML = rowsHtml;
+
+                    // 목적지 ETA 표시 (상대방 우선, 없으면 내 위치 기준)
+                    const refLoc = pActive ? pLoc : (myActive ? myLoc : null);
+                    const refLabel = pActive ? partnerName : myName;
+                    if (dest && dest.lat && dest.lng && refLoc) {
+                        const distM = calcDistMeters(refLoc.lat, refLoc.lng, dest.lat, dest.lng);
+                        if (distM <= 80) {
+                            destEtaEl.textContent = `🎉 ${refLabel}님 [${dest.name}] 도착 완료! (반경 ${distM}m)`;
                         } else {
-                            const spdKmh = pLoc.speedKmh >= 12 ? pLoc.speedKmh : (pLoc.moving ? 25 : 4.5);
+                            const spdKmh = refLoc.speedKmh >= 12 ? refLoc.speedKmh : (refLoc.moving ? 25 : 4.5);
                             const etaMin = Math.max(1, Math.round((distM / 1000) / spdKmh * 60));
-                            destEtaEl.textContent = `🎯 [${dest.name}]까지 ${formatDistKo(distM)} · 약 ${etaMin}분 남음`;
+                            destEtaEl.textContent = `🎯 ${refLabel}님 → [${dest.name}] ${formatDistKo(distM)} 남음 (약 ${etaMin}분)`;
                         }
+                        destEtaEl.style.display = 'block';
+                    } else if (dest && dest.name) {
+                        destEtaEl.textContent = `🎯 설정된 목적지: ${dest.name}`;
                         destEtaEl.style.display = 'block';
                     } else {
                         destEtaEl.style.display = 'none';
                     }
 
+                    // 지도 기준 좌표 (상대방 위치 > 내 위치 > 목적지)
+                    const mapTarget = pActive ? { lat: pLoc.lat, lng: pLoc.lng, label: partnerName + '님 위치' }
+                        : (myActive ? { lat: myLoc.lat, lng: myLoc.lng, label: '내 위치' }
+                        : { lat: dest.lat, lng: dest.lng, label: dest.name });
+                    window._lastMapTarget = mapTarget;
+
                     const naverBtn = document.getElementById('btnPartnerNaverMap');
                     const kakaoBtn = document.getElementById('btnPartnerKakaoMap');
-                    if (naverBtn) naverBtn.href = `https://map.naver.com/v5/?c=${pLoc.lng},${pLoc.lat},16,0,0,0,dh`;
-                    if (kakaoBtn) kakaoBtn.href = `https://map.kakao.com/link/map/${encodeURIComponent(partnerName + '님 위치')},${pLoc.lat},${pLoc.lng}`;
-                } else if (dest && dest.name) {
-                    locBox.style.display = 'block';
-                    locSummary.textContent = `🎯 설정된 목적지: ${dest.name} (상대방 위치 공유 OFF)`;
-                    destEtaEl.style.display = 'none';
-                    const naverBtn = document.getElementById('btnPartnerNaverMap');
-                    const kakaoBtn = document.getElementById('btnPartnerKakaoMap');
-                    if (naverBtn) naverBtn.href = `https://map.naver.com/v5/?c=${dest.lng},${dest.lat},16,0,0,0,dh`;
-                    if (kakaoBtn) kakaoBtn.href = `https://map.kakao.com/link/map/${encodeURIComponent(dest.name)},${dest.lat},${dest.lng}`;
+                    if (naverBtn) naverBtn.href = `https://map.naver.com/v5/?c=${mapTarget.lng},${mapTarget.lat},16,0,0,0,dh`;
+                    if (kakaoBtn) kakaoBtn.href = `https://map.kakao.com/link/map/${encodeURIComponent(mapTarget.label)},${mapTarget.lat},${mapTarget.lng}`;
+
+                    // 미니 지도가 열려 있으면 자동 갱신
+                    const miniWrap = document.getElementById('partnerMiniMapWrap');
+                    if (miniWrap && miniWrap.style.display !== 'none') updateMiniMapIframe();
                 } else {
                     locBox.style.display = 'none';
                 }
@@ -8473,7 +8583,7 @@ ${tagText}` : tagText;
             }, {
                 enableHighAccuracy: mode === 'precise',
                 timeout: 12000,
-                maximumAge: mode === 'precise' ? 10000 : 45000
+                maximumAge: mode === 'precise' ? 5000 : 20000
             });
         }
 
@@ -8537,13 +8647,33 @@ ${tagText}` : tagText;
         async function sendQuickStatusPing(text) {
             const myRole = getMyRoleKey();
             if (!myRole) return showToast('먼저 효니 또는 히니로 로그인해 주세요.', 'warn');
+            let coords = null;
+            if ('geolocation' in navigator) {
+                coords = await new Promise((resolve) => {
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
+                        () => resolve(null),
+                        { enableHighAccuracy: true, timeout: 4500, maximumAge: 10000 }
+                    );
+                });
+            }
             try {
-                await fetch('/api/location/ping', {
+                const payload = { userName: myRole, text };
+                if (coords) {
+                    payload.lat = coords.lat;
+                    payload.lng = coords.lng;
+                    payload.accuracy = coords.accuracy;
+                    _myLastCoords = { lat: coords.lat, lng: coords.lng };
+                }
+                const res = await fetch('/api/location/ping', {
                     method: 'POST', credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userName: myRole, text })
+                    body: JSON.stringify(payload)
                 });
-                showToast(`상대방에게 "${text}" 알림을 보냈어요 💌`, 'success');
+                const d = await res.json().catch(() => ({}));
+                const addrHint = d.addressKo ? ` (${d.addressKo})` : '';
+                showToast(`"${text}" 알림${addrHint ? ' + 현재 위치' + addrHint : ''}를 보냈어요 💌`, 'success');
+                refreshPartnerPresenceAndLocation();
             } catch (_) { showToast('알림 전송에 실패했습니다.', 'warn'); }
         }
 
@@ -8578,3 +8708,193 @@ ${tagText}` : tagText;
         window.addEventListener('DOMContentLoaded', () => {
             setTimeout(initPresenceAndGps, 1200);
         });
+
+        // ==================== [v5.6 내장 미니 지도 & 목적지 검색 모달] ====================
+        function updateMiniMapIframe() {
+            const t = window._lastMapTarget;
+            const iframe = document.getElementById('partnerMiniMapFrame');
+            if (!t || !iframe) return;
+            const d = 0.0045;
+            const bbox = `${(t.lng - d).toFixed(6)},${(t.lat - d).toFixed(6)},${(t.lng + d).toFixed(6)},${(t.lat + d).toFixed(6)}`;
+            const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${t.lat.toFixed(6)},${t.lng.toFixed(6)}`;
+            if (iframe.dataset.lastSrc !== src) {
+                iframe.dataset.lastSrc = src;
+                iframe.src = src;
+            }
+        }
+
+        function togglePartnerMiniMap() {
+            const wrap = document.getElementById('partnerMiniMapWrap');
+            const btn = document.getElementById('btnToggleMiniMap');
+            if (!wrap) return;
+            const willShow = wrap.style.display === 'none';
+            wrap.style.display = willShow ? 'block' : 'none';
+            if (btn) btn.textContent = willShow ? '🗺️ 지도 닫기' : '🗺️ 지도 보기';
+            if (willShow) updateMiniMapIframe();
+        }
+
+        function openDestPickerModal() {
+            const resBox = document.getElementById('destSearchResults');
+            const inp = document.getElementById('destSearchInput');
+            if (inp) inp.value = '';
+            if (resBox) resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px 2px;">예: 울산 삼산동, 언양읍, 서울역, 부산 해운대 등 검색해 보세요.</div>';
+            showModal('destPickerModal');
+            setTimeout(() => inp && inp.focus(), 120);
+        }
+
+        async function searchDestinationPlaces() {
+            const inp = document.getElementById('destSearchInput');
+            const resBox = document.getElementById('destSearchResults');
+            const q = (inp?.value || '').trim();
+            if (!q) return showToast('검색할 장소나 주소를 입력해 주세요.', 'warn');
+            resBox.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted); padding:8px;">검색 중...</div>';
+            try {
+                const res = await fetch(`/api/location/search?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
+                const data = await res.json().catch(() => ({}));
+                const list = Array.isArray(data.results) ? data.results : [];
+                if (list.length === 0) {
+                    resBox.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted); padding:8px;">검색 결과가 없습니다. 동 이름이나 시/군/구 이름으로 다시 검색해 보세요.</div>';
+                    return;
+                }
+                resBox.innerHTML = list.map((it) => `
+                    <button type="button" class="dest-result-item" onclick="selectSearchedDestination('${escapeHtml(it.name).replace(/'/g, "\\'")}', ${it.lat}, ${it.lng})">
+                        <div style="font-weight:800; font-size:0.85rem; color:var(--text-main);">📍 ${escapeHtml(it.name)}</div>
+                        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(it.address)}</div>
+                    </button>`).join('');
+            } catch (_) {
+                resBox.innerHTML = '<div style="font-size:0.8rem; color:#E53E3E; padding:8px;">장소 검색에 실패했습니다. (_worker.js v5.6 배포 확인)</div>';
+            }
+        }
+
+        async function selectSearchedDestination(name, lat, lng) {
+            try {
+                const res = await fetch('/api/location/destination', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, lat, lng, userName: (user && user.fullName) || '우리' })
+                });
+                if (res.ok) {
+                    hideModal('destPickerModal');
+                    showToast(`🎯 [${name}] 목적지가 설정되었습니다!`, 'success');
+                    await refreshPartnerPresenceAndLocation();
+                }
+            } catch (_) { showToast('목적지 저장에 실패했습니다.', 'warn'); }
+        }
+
+        function setDestinationToMyGps() {
+            const name = (document.getElementById('destMyGpsName')?.value || '').trim() || '만날 장소';
+            if (!('geolocation' in navigator)) return showToast('이 브라우저는 GPS를 지원하지 않습니다.', 'warn');
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                await selectSearchedDestination(name, pos.coords.latitude, pos.coords.longitude);
+            }, () => showToast('현재 위치를 가져오지 못했습니다. 위치 권한을 확인해 주세요.', 'warn'), { enableHighAccuracy: true, timeout: 10000 });
+        }
+
+        // ================= [v5.9 게시판 간 유기적 연계 헬퍼] =================
+        function openRecapForPlannerMonth() {
+            const dt = (typeof currentPlannerDate === 'string' && currentPlannerDate) ? currentPlannerDate : new Date().toISOString().split('T')[0];
+            const [y, m] = dt.split('-').map(Number);
+            if (y && m) recapDate = new Date(y, m - 1, 1);
+            switchView('couple', document.querySelectorAll('.nav-item')[5]);
+            switchCoupleTab('recap', document.getElementById('coupleTabBtnRecap'));
+        }
+
+        function openPlannerAddCostQuick() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            openPlannerForDate(todayStr);
+            setTimeout(() => {
+                openAddPlannerSlotModal();
+                const costEl = document.getElementById('slotCost');
+                if (costEl) costEl.placeholder = '지출 금액 입력 → 커플존 가계부 자동 연동';
+            }, 220);
+        }
+
+        function syncPlannerToCalendar() {
+            const dt = (typeof currentPlannerDate === 'string' && currentPlannerDate) ? currentPlannerDate : new Date().toISOString().split('T')[0];
+            const plan = getDailyPlan(dt);
+            const slots = (plan && Array.isArray(plan.timetable)) ? plan.timetable : [];
+            if (slots.length === 0) return showToast('먼저 플래너에 오늘 일정을 1개 이상 추가해 주세요.', 'warn');
+            const totalCost = slots.reduce((s, x) => s + (Number(x.cost) || 0), 0);
+            const lines = slots.map(s => `• ${s.time || ''} ${s.title}${s.place ? ' (' + s.place + ')' : ''}${s.cost ? ' - ' + Number(s.cost).toLocaleString() + '원' : ''}`);
+            if (totalCost > 0) lines.push(`
+💳 총 예상 비용: ${totalCost.toLocaleString()}원`);
+            switchView('calendar', document.querySelectorAll('.nav-item')[1]);
+            setTimeout(() => {
+                openWriteModal('일정', dt);
+                const tEl = document.getElementById('postTitle');
+                const cEl = document.getElementById('postContent');
+                if (tEl) tEl.value = `${dt} 데이트 코스 (${slots[0].title}${slots.length > 1 ? ' 외 ' + (slots.length - 1) + '곳' : ''})`;
+                if (cEl) cEl.value = lines.join('\n');
+            }, 180);
+        }
+
+        function createStoryFromPlanner() {
+            const dt = (typeof currentPlannerDate === 'string' && currentPlannerDate) ? currentPlannerDate : new Date().toISOString().split('T')[0];
+            const plan = getDailyPlan(dt);
+            const slots = (plan && Array.isArray(plan.timetable)) ? plan.timetable : [];
+            const totalCost = slots.reduce((s, x) => s + (Number(x.cost) || 0), 0);
+            const lines = slots.map(s => `- ${s.time || ''} ${s.title}${s.place ? ' @ ' + s.place : ''}`);
+            if (totalCost > 0) lines.push(`
+💳 오늘 데이트 비용: ${totalCost.toLocaleString()}원`);
+            switchView('board', document.querySelectorAll('.nav-item')[2]);
+            setTimeout(() => {
+                setBoardMainCategory('다이어리', document.querySelector('.board-tab[data-maincat="다이어리"]'));
+                openCurrentBoardWriteModal();
+                const dEl = document.getElementById('postDate');
+                const tEl = document.getElementById('postTitle');
+                const cEl = document.getElementById('postContent');
+                if (dEl) dEl.value = dt;
+                if (tEl) tEl.value = slots.length ? `${slots[0].place || slots[0].title} 데이트 기록 💕` : `${dt} 오늘의 데이트 기록 💕`;
+                if (cEl && lines.length) cEl.value = lines.join('\n') + '\n\n';
+            }, 180);
+        }
+
+        async function savePlannerPlaceToWishlist(placeName, memo = '') {
+            const name = String(placeName || '').trim();
+            if (!name) return;
+            if ((placesData || []).some(p => String(p.name || '').trim() === name)) {
+                return showToast(`'${name}'은(는) 이미 장소 목록에 저장되어 있어요! 📍`);
+            }
+            const newPlace = { id: Date.now(), name, category: '데이트', address: '', naver_map_url: '', notes: memo || '플래너에서 저장', visited: 0 };
+            placesData.unshift(newPlace);
+            if (typeof savePlacesLocal === 'function') savePlacesLocal();
+            if (typeof renderPlacesList === 'function') renderPlacesList();
+            if (typeof renderHomePlacesSummary === 'function') renderHomePlacesSummary();
+            try {
+                await fetch('/api/places', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newPlace)
+                });
+            } catch (_) {}
+            showToast(`'${name}'을(를) 장소 위시리스트에 저장했어요! 📍`, 'success');
+        }
+
+        async function setDestinationByPlaceName(queryStr, displayName = '') {
+            const q = String(queryStr || '').trim();
+            const label = String(displayName || queryStr || '').trim();
+            if (!q) return;
+            showToast(`'${label}' 위치를 찾는 중... 🔍`);
+            try {
+                const res = await fetch('/api/location/search?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
+                const d = await res.json().catch(() => ({}));
+                const first = (d.results && d.results[0]) ? d.results[0] : null;
+                if (!first) {
+                    showToast('자동 검색 결과가 없어 목적지 검색 창을 열었어요.', 'warn');
+                    openDestPickerModal();
+                    const inp = document.getElementById('destSearchInput');
+                    if (inp) inp.value = label;
+                    return;
+                }
+                const saveRes = await fetch('/api/location/destination', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: label, lat: first.lat, lng: first.lng, userName: (user && user.fullName) || '우리' })
+                });
+                if (saveRes.ok) {
+                    showToast(`🎯 [${label}]을(를) 실시간 GPS 목적지로 지정했어요!`, 'success');
+                    if (typeof refreshPartnerPresenceAndLocation === 'function') refreshPartnerPresenceAndLocation();
+                }
+            } catch (_) {
+                showToast('목적지 설정 중 오류가 발생했어요.', 'warn');
+            }
+        }

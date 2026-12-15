@@ -1383,6 +1383,53 @@ export default {
       }
     }
 
+
+    const _reverseGeocodeKo = async (lat, lng) => {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&accept-language=ko`,
+          { headers: { "User-Agent": "OurSecretSpaceCoupleApp/5.7" } }
+        );
+        if (!res.ok) return "";
+        const d = await res.json().catch(() => null);
+        if (!d || !d.address) return "";
+        const a = d.address;
+        const parts = [
+          a.city || a.province || a.state || "",
+          a.borough || a.county || a.city_district || a.suburb || "",
+          a.quarter || a.neighbourhood || a.village || a.town || "",
+          a.road || "",
+          a.amenity || a.building || a.shop || ""
+        ].filter(Boolean);
+        return [...new Set(parts)].slice(0, 4).join(" ");
+      } catch (_) { return ""; }
+    };
+
+    if (url.pathname === "/api/location/search" && request.method === "GET") {
+      try {
+        const q = String(url.searchParams.get("q") || "").trim();
+        if (!q) return jsonResponse({ results: [] });
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&countrycodes=kr&limit=6&accept-language=ko&addressdetails=1`,
+          { headers: { "User-Agent": "OurSecretSpaceCoupleApp/5.6" } }
+        );
+        if (!res.ok) return jsonResponse({ results: [] });
+        const arr = await res.json().catch(() => []);
+        const results = (Array.isArray(arr) ? arr : []).map((it) => {
+          const a = it.address || {};
+          const shortAddr = [a.city || a.province || a.state, a.borough || a.county || a.city_district || a.suburb, a.quarter || a.neighbourhood || a.town || a.road]
+            .filter(Boolean).slice(0, 3).join(" ");
+          return {
+            name: String(it.name || q).slice(0, 40),
+            address: shortAddr || String(it.display_name || "").slice(0, 80),
+            lat: Number(it.lat),
+            lng: Number(it.lon),
+          };
+        }).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng));
+        return jsonResponse({ results });
+      } catch (e) { return jsonResponse({ results: [], error: e.message }); }
+    }
+
     if (url.pathname === "/api/location" && request.method === "POST") {
       try {
         const body = await request.json().catch(() => ({}));
@@ -1404,7 +1451,7 @@ export default {
         const prev = curLoc[role] || {};
         const movedFromAnchor = (prev.anchorLat && prev.anchorLng) ? haversineMeters(prev.anchorLat, prev.anchorLng, lat, lng) : 0;
         const speedKmh = Number.isFinite(Number(body.speedKmh)) ? Math.max(0, Math.round(Number(body.speedKmh))) : 0;
-        const isMoving = speedKmh >= 4 || movedFromAnchor >= 150;
+        const isMoving = speedKmh >= 4 || movedFromAnchor >= 50;
         const senderLabel = role === "hyoni" ? "효니" : "히니";
 
         let lastMovePushTs = Number(prev.lastMovePushTs || 0);
@@ -1412,20 +1459,32 @@ export default {
         let anchorLat = prev.anchorLat || lat;
         let anchorLng = prev.anchorLng || lng;
 
-        // 1) 정지 상태에서 150m 이상 이동 시작 시 자동 푸시 (20분 쿨다운)
-        if (isMoving && movedFromAnchor >= 150 && (now - lastMovePushTs) > 20 * 60 * 1000) {
+        // 현재 한글 주소를 푸시 전에 먼저 확보 (30m 이상 이동 시 갱신)
+        let addressKo = prev.addressKo || "";
+        const movedFromPrev = (prev.lat && prev.lng) ? haversineMeters(prev.lat, prev.lng, lat, lng) : 9999;
+        if (!addressKo || movedFromPrev >= 30) {
+          const fetched = await _reverseGeocodeKo(lat, lng);
+          if (fetched) addressKo = fetched;
+        }
+
+        let pingLabel = "";
+        const dest = await _getPresenceJson("partner_destination", null);
+
+        // 1) 정지 상태에서 50m 이상 이동 시작 시 자동 푸시 (20분 쿨다운)
+        if (isMoving && movedFromAnchor >= 50 && (now - lastMovePushTs) > 20 * 60 * 1000) {
           lastMovePushTs = now;
           anchorLat = lat;
           anchorLng = lng;
-          const dest = await _getPresenceJson("partner_destination", null);
+          pingLabel = "🚗 출발 위치";
           let destHint = "";
           if (dest && Number.isFinite(Number(dest.lat)) && Number.isFinite(Number(dest.lng))) {
             const distM = haversineMeters(lat, lng, Number(dest.lat), Number(dest.lng));
             destHint = ` (${dest.name}까지 ${distM >= 1000 ? (distM / 1000).toFixed(1) + "km" : distM + "m"})`;
           }
+          const fromHint = addressKo ? ` [${addressKo}] 부근에서` : "";
           sendMobilePush(env, ctx, {
             title: `🚗 ${senderLabel}님이 이동 중이에요`,
-            body: `${senderLabel}님이 출발했습니다!${destHint}`,
+            body: `${senderLabel}님이${fromHint} 출발했습니다!${destHint}`,
             clickUrl: "/",
             sender: senderLabel,
           });
@@ -1434,15 +1493,16 @@ export default {
           anchorLng = lng;
         }
 
-        // 2) 설정한 목적지 반경 250m 이내 근접/도착 자동 푸시 (20분 쿨다운)
-        const dest = await _getPresenceJson("partner_destination", null);
+        // 2) 설정한 목적지 반경 100m 이내 근접/도착 자동 푸시 (20분 쿨다운)
         if (dest && Number.isFinite(Number(dest.lat)) && Number.isFinite(Number(dest.lng))) {
           const distToDest = haversineMeters(lat, lng, Number(dest.lat), Number(dest.lng));
-          if (distToDest <= 250 && (now - lastArrivePushTs) > 20 * 60 * 1000) {
+          if (distToDest <= 100 && (now - lastArrivePushTs) > 20 * 60 * 1000) {
             lastArrivePushTs = now;
+            pingLabel = "🏠 도착 위치";
+            const addrSuffix = addressKo ? ` (${addressKo})` : "";
             sendMobilePush(env, ctx, {
               title: `📍 ${senderLabel}님 거의 도착!`,
-              body: `[${dest.name}] 반경 ${distToDest}m 이내에 도착했어요 💕`,
+              body: `[${dest.name}] 반경 ${distToDest}m 이내에 도착했어요${addrSuffix} 💕`,
               clickUrl: "/",
               sender: senderLabel,
             });
@@ -1453,10 +1513,12 @@ export default {
           enabled: true,
           lat,
           lng,
+          addressKo,
           accuracy: Math.round(Number(body.accuracy || 0)),
           speedKmh,
           moving: isMoving,
           mode: body.mode === "precise" ? "precise" : "eco",
+          pingLabel,
           ts: now,
           anchorLat,
           anchorLng,
@@ -1493,18 +1555,58 @@ export default {
         const role = normalizePushRole(body.userName || "");
         const senderLabel = role === "hyoni" ? "효니" : (role === "hini" ? "히니" : "우리");
         const text = String(body.text || "지금 출발해요 🚗").trim().slice(0, 80);
+        const lat = Number(body.lat);
+        const lng = Number(body.lng);
+        const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+        const now = Date.now();
+        let addressKo = "";
+
+        const pingLabel = text.includes("출발") ? "🚗 출발 위치"
+          : (text.includes("도착") ? "🏠 도착 위치"
+          : (text.includes("거의") ? "📍 도착 임박" : "💌 알림 위치"));
+
+        if (hasCoords && (role === "hyoni" || role === "hini")) {
+          addressKo = await _reverseGeocodeKo(lat, lng);
+          const curLoc = await _getPresenceJson("partner_location", {});
+          const prev = curLoc[role] || {};
+          curLoc[role] = {
+            ...prev,
+            enabled: true,
+            lat,
+            lng,
+            addressKo: addressKo || prev.addressKo || "",
+            accuracy: Math.round(Number(body.accuracy || 0)),
+            speedKmh: 0,
+            moving: text.includes("출발") || text.includes("거의"),
+            mode: prev.mode && prev.mode !== "off" ? prev.mode : "ping",
+            pingLabel,
+            ts: now,
+            anchorLat: lat,
+            anchorLng: lng,
+          };
+          await _savePresenceJson("partner_location", curLoc);
+        }
+
         const cur = await _getPresenceJson("partner_presence", {});
         if (role === "hyoni" || role === "hini") {
-          cur[role] = { ...(cur[role] || {}), ts: Date.now(), status: "online", action: text, detail: "원터치 알림" };
+          cur[role] = {
+            ...(cur[role] || {}),
+            ts: now,
+            status: "online",
+            action: text,
+            detail: addressKo ? `${pingLabel} · ${addressKo}` : "원터치 알림",
+          };
           await _savePresenceJson("partner_presence", cur);
         }
+
+        const pushBody = addressKo ? `${text} · ${addressKo}` : text;
         sendMobilePush(env, ctx, {
           title: `${senderLabel}님의 상태 알림 💌`,
-          body: text,
+          body: pushBody,
           clickUrl: "/",
           sender: senderLabel,
         });
-        return jsonResponse({ success: true });
+        return jsonResponse({ success: true, addressKo, hasCoords });
       } catch (e) { return jsonResponse({ error: e.message }, 500); }
     }
 

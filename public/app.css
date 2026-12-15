@@ -9394,3 +9394,150 @@ body.dark-mode .loc-map-btn { background: #1E293B; color: #F1F5F9; }
     color: var(--primary-dark);
 }
 body.dark-mode .quick-ping-chip { background: #1E293B; color: #E2E8F0; }
+
+/* v5.6 실시간 주소 표시 + 내장 미니 지도 + 목적지 검색 결과 */
+.partner-loc-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.loc-person-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.81rem;
+    line-height: 1.4;
+    color: var(--text-main);
+}
+.loc-person-addr {
+    font-weight: 800;
+    color: var(--text-main);
+}
+.loc-person-meta {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+.partner-minimap-wrap {
+    margin-top: 9px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border-light);
+    height: 190px;
+    background: #EDF2F7;
+}
+.partner-minimap-wrap iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+}
+.loc-map-btn.primary {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+}
+.dest-result-item {
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border-light);
+    background: #F8FAFC;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.18s, background 0.18s;
+}
+.dest-result-item:hover {
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+
+/* v5.7 홈 배너 하단 위젯 그리드 내 위치 카드 여백 정리 */
+.widgets-grid .partner-live-card {
+    margin-bottom: 0;
+}
+
+/* v5.8 게시판별 전용 글쓰기 버튼 */
+.board-right-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.board-ctx-write-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(255, 117, 130, 0.24);
+    transition: transform 0.16s ease, opacity 0.16s ease;
+}
+.board-ctx-write-btn:hover {
+    transform: translateY(-1px);
+    opacity: 0.94;
+}
+@media (max-width: 640px) {
+    .board-right-tools {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+
+/* v5.9 게시판 간 유기적 연계 칩 스타일 */
+.planner-link-strip {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin: -6px 0 14px;
+}
+.planner-link-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-card, #fff);
+    color: var(--text-sub);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+.planner-link-pill:hover {
+    border-color: var(--primary);
+    color: var(--primary-dark);
+    background: var(--primary-light);
+}
+body.dark-mode .planner-link-pill {
+    background: #1E293B;
+    color: #E2E8F0;
+}
+.slot-mini-link-btn {
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: #F8FAFC;
+    color: var(--text-sub);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.slot-mini-link-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary-dark);
+    background: var(--primary-light);
+}
+body.dark-mode .slot-mini-link-btn {
+    background: #1E293B;
+    color: #E2E8F0;
+}

@@ -243,46 +243,6 @@
         <!-- [VIEW 1] 홈 화면 -->
         <main class="view-section active" id="view-home">
             <div class="home-container">
-                <!-- v5.5 실시간 상대방 접속 상태 · 마지막 활동 · GPS 위치/도착 공유 카드 -->
-                <section id="partnerLiveCard" class="partner-live-card">
-                    <div class="partner-live-top">
-                        <div class="partner-presence-info">
-                            <span id="partnerOnlineDot" class="presence-dot offline"></span>
-                            <div style="min-width:0;">
-                                <div id="partnerPresenceTitle" class="partner-presence-title">상대방 접속 상태 확인 중...</div>
-                                <div id="partnerPresenceSub" class="partner-presence-sub">최근 활동 내역을 불러오고 있어요</div>
-                            </div>
-                        </div>
-                        <div class="partner-gps-ctrl">
-                            <select id="gpsModeSelect" class="gps-mode-select" onchange="onGpsModeChange(this.value)" title="내 GPS 공유 모드">
-                                <option value="off">📍 위치 공유 OFF (배터리 0%)</option>
-                                <option value="eco">🔋 저전력 공유 (60초 · 시간당 ~1~2%)</option>
-                                <option value="precise">🚗 정밀 이동 공유 (15초 · 시간당 ~4~7%)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- 상대방 실시간 위치 & 목적지 ETA 표시 영역 -->
-                    <div id="partnerLocBox" class="partner-loc-box" style="display:none;">
-                        <div id="partnerLocSummary" class="partner-loc-summary"></div>
-                        <div id="partnerDestEta" class="partner-dest-eta" style="display:none;"></div>
-                        <div class="partner-loc-actions">
-                            <a id="btnPartnerNaverMap" class="loc-map-btn" target="_blank" rel="noopener">네이버 지도</a>
-                            <a id="btnPartnerKakaoMap" class="loc-map-btn" target="_blank" rel="noopener">카카오맵</a>
-                            <button type="button" class="loc-map-btn" onclick="openDestPrompt()">🎯 목적지 설정</button>
-                            <button type="button" id="btnClearDest" class="loc-map-btn" style="display:none;" onclick="clearSharedDestination()">목적지 해제</button>
-                        </div>
-                    </div>
-
-                    <!-- 배터리 0% 원터치 이동·도착 알림 칩 -->
-                    <div class="partner-quick-pings">
-                        <button type="button" class="quick-ping-chip" onclick="sendQuickStatusPing('🚗 지금 출발해요!')">🚗 지금 출발해</button>
-                        <button type="button" class="quick-ping-chip" onclick="sendQuickStatusPing('📍 거의 다 왔어요!')">📍 거의 다 왔어</button>
-                        <button type="button" class="quick-ping-chip" onclick="sendQuickStatusPing('🏠 안전하게 도착했어요!')">🏠 안전 도착</button>
-                        <button type="button" class="quick-ping-chip" onclick="openDestPrompt()">🎯 만날 위치 지정</button>
-                    </div>
-                </section>
-
                 <!-- 감성 배너 영역 (네모 비율 및 다중 사진 슬라이더 & 일시정지 지원) -->
                 <div class="banner-wrap" id="bannerWrap">
                     <div id="slideTrack">
@@ -351,6 +311,50 @@
                         <span class="home-stat-lbl">타임캡슐</span>
                     </button>
                 </div>
+                <!-- v5.5 실시간 상대방 접속 상태 · 마지막 활동 · GPS 위치/도착 공유 카드 -->
+                <section id="partnerLiveCard" class="partner-live-card grid-full-width">
+                    <div class="partner-live-top">
+                        <div class="partner-presence-info">
+                            <span id="partnerOnlineDot" class="presence-dot offline"></span>
+                            <div style="min-width:0;">
+                                <div id="partnerPresenceTitle" class="partner-presence-title">상대방 접속 상태 확인 중...</div>
+                                <div id="partnerPresenceSub" class="partner-presence-sub">최근 활동 내역을 불러오고 있어요</div>
+                            </div>
+                        </div>
+                        <div class="partner-gps-ctrl">
+                            <select id="gpsModeSelect" class="gps-mode-select" onchange="onGpsModeChange(this.value)" title="내 GPS 공유 모드">
+                                <option value="off">📍 위치 공유 OFF (배터리 0%)</option>
+                                <option value="eco">🔋 저전력 공유 (60초 · 시간당 ~1~2%)</option>
+                                <option value="precise">🚗 정밀 이동 공유 (15초 · 시간당 ~4~7%)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 상대방·내 실시간 위치 & 미니 지도 & 목적지 ETA 표시 영역 (v5.6) -->
+                    <div id="partnerLocBox" class="partner-loc-box" style="display:none;">
+                        <div id="partnerLocRows" class="partner-loc-rows"></div>
+                        <div id="partnerDestEta" class="partner-dest-eta" style="display:none;"></div>
+                        <div id="partnerMiniMapWrap" class="partner-minimap-wrap" style="display:none;">
+                            <iframe id="partnerMiniMapFrame" title="실시간 위치 지도" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                        </div>
+                        <div class="partner-loc-actions">
+                            <button type="button" id="btnToggleMiniMap" class="loc-map-btn primary" onclick="togglePartnerMiniMap()">🗺️ 지도 보기</button>
+                            <a id="btnPartnerNaverMap" class="loc-map-btn" target="_blank" rel="noopener">네이버 지도</a>
+                            <a id="btnPartnerKakaoMap" class="loc-map-btn" target="_blank" rel="noopener">카카오맵</a>
+                            <button type="button" class="loc-map-btn" onclick="openDestPickerModal()">🎯 목적지 설정</button>
+                            <button type="button" id="btnClearDest" class="loc-map-btn" style="display:none;" onclick="clearSharedDestination()">목적지 해제</button>
+                        </div>
+                    </div>
+
+                    <!-- 배터리 0% 원터치 이동·도착 알림 칩 -->
+                    <div class="partner-quick-pings">
+                        <button type="button" class="quick-ping-chip" onclick="sendQuickStatusPing('🚗 지금 출발해요!')">🚗 지금 출발해</button>
+                        <button type="button" class="quick-ping-chip" onclick="sendQuickStatusPing('📍 거의 다 왔어요!')">📍 거의 다 왔어</button>
+                        <button type="button" class="quick-ping-chip" onclick="sendQuickStatusPing('🏠 안전하게 도착했어요!')">🏠 안전 도착</button>
+                        <button type="button" class="quick-ping-chip" onclick="openDestPickerModal()">🎯 만날 위치 지정</button>
+                    </div>
+                </section>
+
                 <div class="widget-card upcoming-card grid-full-width" id="homeUpcomingWidget">
                         <div class="widget-title">
                             <div class="widget-title-left">
@@ -576,8 +580,8 @@
                             <button class="btn-submit" style="background: var(--secondary); flex: 1; min-width: 140px;" onclick="openWriteModal('일정', currentSelectedCalDate)">
                                 <i class="fa-solid fa-calendar-plus"></i> 일정 추가
                             </button>
-                            <button class="btn-submit" style="flex: 1; min-width: 140px;" onclick="openWriteModal('다이어리', currentSelectedCalDate)">
-                                <i class="fa-solid fa-book"></i> 다이어리 쓰기
+                            <button class="btn-submit" style="flex: 1; min-width: 140px;" onclick="openWriteModal('긴 여행일정', currentSelectedCalDate)">
+                                <i class="fa-solid fa-plane-departure"></i> 여행일정 추가
                             </button>
                             <button class="btn-submit" style="background: #9D7BE8; flex: 1 1 100%;" onclick="openPlannerForDate(currentSelectedCalDate)">
                                 <i class="fa-solid fa-clipboard-check"></i> 이 날의 하루 일정 계획 & 챙길 물품 열기 ❯
@@ -599,8 +603,13 @@
                         <button class="board-tab" data-maincat="여행일정" onclick="setBoardMainCategory('여행일정', this)">✈️ 여행일정</button>
                         <button class="board-tab" data-maincat="갤러리" onclick="setBoardMainCategory('갤러리', this)">📸 갤러리</button>
                     </div>
-                    <!-- 보기 모드 전환기 (카드형 / 목록형 / 사각 그리드) -->
-                    <div class="board-view-mode-bar" id="boardViewModeBar"></div>
+                    <!-- 게시판별 전용 글쓰기 버튼 + 보기 모드 전환기 -->
+                    <div class="board-right-tools">
+                        <button type="button" id="boardContextWriteBtn" class="board-ctx-write-btn" onclick="openCurrentBoardWriteModal()">
+                            <i class="fa-solid fa-pen"></i> <span>새 글 쓰기</span>
+                        </button>
+                        <div class="board-view-mode-bar" id="boardViewModeBar"></div>
+                    </div>
                 </div>
                 <div class="board-subcat-bar" id="boardSubCategoryBar"></div>
                 <!-- 스토리 통합 검색바 (제목·내용·작성자) -->
@@ -667,11 +676,16 @@
                             </div>
                         </div>
                         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                            <div class="itinerary-budget-chip" id="itineraryTotalBudget">총 예상 비용: 0원</div>
+                            <button type="button" class="itinerary-budget-chip" id="itineraryTotalBudget" onclick="openRecapForPlannerMonth()" title="커플존 가계부에서 월별 지출 보기" style="cursor:pointer;">총 예상 비용: 0원</button>
                             <button class="btn-submit" style="width: auto; padding: 10px 18px; font-size: 0.88rem;" onclick="openAddPlannerSlotModal()">
                                 <i class="fa-solid fa-plus"></i> 일정 추가
                             </button>
                         </div>
+                    </div>
+                    <div class="planner-link-strip">
+                        <button type="button" class="planner-link-pill" onclick="openRecapForPlannerMonth()">💳 커플존 가계부 보기</button>
+                        <button type="button" class="planner-link-pill" onclick="syncPlannerToCalendar()">📅 캘린더 일정으로 등록</button>
+                        <button type="button" class="planner-link-pill" onclick="createStoryFromPlanner()">📝 오늘 데이트 스토리로 남기기</button>
                     </div>
 
                     <!-- 일정 타임라인 카드 목록 -->
@@ -877,9 +891,12 @@
                     </div>
                     <div class="recap-kpi-grid" id="recapKpiGrid"></div>
                     <div class="widget-card" style="margin-top: 18px;">
-                        <div class="widget-title" style="margin-bottom: 14px;">
-                            <div class="widget-title-left"><i class="fa-solid fa-wallet"></i> 월별 데이트 지출 내역</div>
-                            <span id="recapTotalCostBadge" style="font-size: 0.92rem; font-weight: 800; color: var(--primary);">0원</span>
+                        <div class="widget-title" style="margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+                            <div class="widget-title-left"><i class="fa-solid fa-wallet"></i> 월별 데이트 지출 내역 <span style="font-size:0.75rem; font-weight:600; color:var(--text-muted);">(플래너 자동 연동)</span></div>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span id="recapTotalCostBadge" style="font-size: 0.92rem; font-weight: 800; color: var(--primary);">0원</span>
+                                <button type="button" class="planner-link-pill" onclick="openPlannerAddCostQuick()">+ 지출 기록</button>
+                            </div>
                         </div>
                         <div id="recapExpenseList"></div>
                     </div>
@@ -953,7 +970,7 @@
                     <label class="form-label"><i class="fa-solid fa-shapes" style="color: var(--primary);"></i> 카테고리 선택</label>
                     <div class="category-chip-group category-chip-grid-clean" id="writeCategoryChips">
                         <div class="cat-chip-item active" data-cat="게시판" data-ctx="home,board" onclick="selectWriteCategory('게시판')"><span class="chip-icon">💬</span><span class="chip-text">게시판</span></div>
-                        <div class="cat-chip-item" data-cat="다이어리" data-ctx="home,board,calendar" onclick="selectWriteCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></div>
+                        <div class="cat-chip-item" data-cat="다이어리" data-ctx="home,board" onclick="selectWriteCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></div>
                         <div class="cat-chip-item" data-cat="갤러리" data-ctx="home,board" onclick="selectWriteCategory('갤러리')"><span class="chip-icon">📸</span><span class="chip-text">갤러리</span></div>
                         <div class="cat-chip-item" data-cat="편지" data-ctx="board" onclick="selectWriteCategory('편지')"><span class="chip-icon">💌</span><span class="chip-text">편지</span></div>
                         <div class="cat-chip-item" data-cat="일정" data-ctx="home,calendar" onclick="selectWriteCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">일정·약속</span></div>
@@ -1205,7 +1222,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v5.5</span></h3>
+                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v5.6</span></h3>
                 <button class="btn-close" onclick="hideModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
@@ -2187,6 +2204,34 @@
                     <i class="fa-solid fa-download"></i> 지금 바로 앱 설치하기
                 </button>
                 <div id="directInstallFallbackHint" style="display:none; width:100%; padding:11px 12px; border-radius:12px; background:var(--bg-base); font-size:0.79rem; color:var(--text-sub); line-height:1.5; text-align:left; word-break:keep-all;"></div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- v5.6 목적지 검색 및 지정 모달 -->
+    <div class="modal-overlay" id="destPickerModal" style="z-index: 2400;" onclick="if(event.target===this) hideModal('destPickerModal')">
+        <div class="modal-content" style="max-width: 460px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-location-crosshairs" style="color: var(--primary);"></i> 만날 목적지 설정</h3>
+                <button class="btn-close" onclick="hideModal('destPickerModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+                <p style="font-size:0.82rem; color:var(--text-muted); margin:0; line-height:1.45;">
+                    장소명이나 동·도로명 주소를 검색해서 목적지를 정하면, 상대방이 목적지까지 <b>몇 m / 몇 분 남았는지</b>와 도착 알림을 바로 볼 수 있어요.
+                </p>
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="destSearchInput" class="form-input" placeholder="예: 울산 삼산동, 부산 해운대, 성수동..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchDestinationPlaces(); }">
+                    <button type="button" class="btn-submit" style="width:auto; padding:0 16px; white-space:nowrap;" onclick="searchDestinationPlaces()">검색</button>
+                </div>
+                <div id="destSearchResults" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;"></div>
+                <div style="border-top:1px solid var(--border-light); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
+                    <div style="font-size:0.8rem; font-weight:800; color:var(--text-main);">또는 현재 내 GPS 위치로 바로 지정</div>
+                    <div style="display:flex; gap:6px;">
+                        <input type="text" id="destMyGpsName" class="form-input" placeholder="예: 우리 집, 내 직장, 지금 있는 카페">
+                        <button type="button" class="btn-submit" style="width:auto; padding:0 14px; white-space:nowrap; background:var(--secondary);" onclick="setDestinationToMyGps()">현재 위치 지정</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
