@@ -19,7 +19,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link rel="stylesheet" href="/app.css?v=5.0">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="/app.css?v=6.0">
 </head>
 <body>
     <!-- v5.2 카카오톡/네이버 인앱 브라우저 & 아이폰 호환 안내 바 -->
@@ -333,12 +335,24 @@
                     <!-- 상대방·내 실시간 위치 & 미니 지도 & 목적지 ETA 표시 영역 (v5.6) -->
                     <div id="partnerLocBox" class="partner-loc-box" style="display:none;">
                         <div id="partnerLocRows" class="partner-loc-rows"></div>
-                        <div id="partnerDestEta" class="partner-dest-eta" style="display:none;"></div>
+                        <div id="partnerDestEtaRow" class="partner-dest-eta-row" style="display:none;">
+                            <div id="partnerDestEta" class="partner-dest-eta"></div>
+                            <div class="dest-travel-toggle" id="destTravelToggle">
+                                <button type="button" id="btnModeWalk" class="travel-mode-pill active" onclick="switchActiveDestTravelMode('walk')">🚶 도보</button>
+                                <button type="button" id="btnModeCar" class="travel-mode-pill" onclick="switchActiveDestTravelMode('car')">🚗 차량</button>
+                            </div>
+                        </div>
                         <div id="partnerMiniMapWrap" class="partner-minimap-wrap" style="display:none;">
-                            <iframe id="partnerMiniMapFrame" title="실시간 위치 지도" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                            <div id="liveTrackMap" class="live-track-map"></div>
+                            <div class="live-map-float-ctrls">
+                                <button type="button" class="live-map-ctrl-btn" onclick="focusLiveMapOn('me')">📍 내 위치</button>
+                                <button type="button" class="live-map-ctrl-btn" onclick="focusLiveMapOn('partner')">💕 상대방</button>
+                                <button type="button" class="live-map-ctrl-btn" onclick="focusLiveMapOn('all')">🗺️ 전체 보기</button>
+                            </div>
                         </div>
                         <div class="partner-loc-actions">
                             <button type="button" id="btnToggleMiniMap" class="loc-map-btn primary" onclick="togglePartnerMiniMap()">🗺️ 지도 보기</button>
+                            <a id="btnPartnerNaverDir" class="loc-map-btn" style="display:none;" target="_blank" rel="noopener">🧭 네이버 길찾기</a>
                             <a id="btnPartnerNaverMap" class="loc-map-btn" target="_blank" rel="noopener">네이버 지도</a>
                             <a id="btnPartnerKakaoMap" class="loc-map-btn" target="_blank" rel="noopener">카카오맵</a>
                             <button type="button" class="loc-map-btn" onclick="openDestPickerModal()">🎯 목적지 설정</button>
@@ -994,9 +1008,74 @@
                     </div>
                 </div>
 
-                <div class="form-group" id="colorSelectGroup" style="display: none; align-items: center; justify-content: space-between; background: #F8FAFD; padding: 14px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
-                    <label class="form-label" style="margin: 0;"><i class="fa-solid fa-palette" style="color: var(--primary);"></i> 일정 포인트 색상</label>
-                    <input type="color" id="postColor" value="#FF7582" style="height: 38px; width: 65px; border: none; background: transparent; cursor: pointer;">
+                <!-- v6.3 네이버 캘린더 스타일 일정 추가 항목 (종일·시간 / 기념일 / 반복 / 알림 / 색상) -->
+                <div id="writeNaverCalExtras" class="naver-cal-extras" style="display: none;">
+                    <div class="ncal-row">
+                        <div class="ncal-row-left"><i class="fa-regular fa-clock"></i><span>종일</span></div>
+                        <label class="ncal-switch">
+                            <input type="checkbox" id="postAllDay" checked onchange="toggleWriteAllDay(this.checked)">
+                            <span class="ncal-slider"></span>
+                        </label>
+                    </div>
+                    <div class="ncal-time-row" id="writeTimeRangeRow" style="display: none;">
+                        <input type="time" id="postStartTime" class="form-input ncal-time-input" value="19:00">
+                        <span style="color:var(--text-muted); font-weight:800;">›</span>
+                        <input type="time" id="postEndTime" class="form-input ncal-time-input" value="21:00">
+                    </div>
+                    <div class="ncal-row">
+                        <div class="ncal-row-left"><i class="fa-solid fa-cake-candles"></i><span>기념일</span></div>
+                        <label class="ncal-switch">
+                            <input type="checkbox" id="postAnniversary">
+                            <span class="ncal-slider"></span>
+                        </label>
+                    </div>
+                    <div class="ncal-row">
+                        <div class="ncal-row-left"><i class="fa-solid fa-repeat"></i><span>반복</span></div>
+                        <select id="postRepeat" class="ncal-select">
+                            <option value="none">반복 안 함</option>
+                            <option value="weekly">매주 반복</option>
+                            <option value="monthly">매월 반복</option>
+                            <option value="yearly">매년 반복</option>
+                        </select>
+                    </div>
+                    <div class="ncal-row">
+                        <div class="ncal-row-left"><i class="fa-regular fa-bell"></i><span>알림</span></div>
+                        <select id="postReminder" class="ncal-select">
+                            <option value="none">알림 없음</option>
+                            <option value="0m">정각 알림</option>
+                            <option value="10m" selected>10분 전 알림</option>
+                            <option value="30m">30분 전 알림</option>
+                            <option value="1h">1시간 전 알림</option>
+                            <option value="1d">하루 전 알림</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- v6.3 모든 글(캘린더·스토리·다이어리·갤러리) 공통 장소/위치 정보 입력 & 스마트 검색 -->
+                <div class="form-group ncal-place-group" id="writePlaceGroup">
+                    <div class="ncal-place-input-row">
+                        <i class="fa-solid fa-location-dot" style="color: var(--primary); flex-shrink:0;"></i>
+                        <input type="text" id="postPlaceName" class="form-input" placeholder="장소 · 위치 추가 (예: 울산 남구 문수로 309, 성수동 카페)" autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchWritePlaceInline(); }">
+                        <button type="button" class="ncal-place-btn" onclick="searchWritePlaceInline()" title="장소 검색">🔍</button>
+                        <button type="button" class="ncal-place-btn" onclick="fillWritePlaceWithMyGps()" title="현재 내 위치">📍</button>
+                    </div>
+                    <div id="writePlaceResults" class="ncal-place-results" style="display:none;"></div>
+                    <div id="writePlaceSelectedBadge" class="ncal-place-badge" style="display:none;"></div>
+                    <input type="hidden" id="postPlaceLat" value="">
+                    <input type="hidden" id="postPlaceLng" value="">
+                    <input type="hidden" id="postPlaceAddr" value="">
+                </div>
+
+                <div class="form-group" id="colorSelectGroup" style="display: none; align-items: center; justify-content: space-between; background: #F8FAFD; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-light); flex-wrap: wrap; gap: 8px;">
+                    <label class="form-label" style="margin: 0;"><i class="fa-solid fa-palette" style="color: var(--primary);"></i> 색상</label>
+                    <div style="display:flex; align-items:center; gap:7px;">
+                        <button type="button" class="ncal-color-dot" style="background:#FF7582;" onclick="pickWriteColor('#FF7582')"></button>
+                        <button type="button" class="ncal-color-dot" style="background:#3B82F6;" onclick="pickWriteColor('#3B82F6')"></button>
+                        <button type="button" class="ncal-color-dot" style="background:#10B981;" onclick="pickWriteColor('#10B981')"></button>
+                        <button type="button" class="ncal-color-dot" style="background:#F59E0B;" onclick="pickWriteColor('#F59E0B')"></button>
+                        <button type="button" class="ncal-color-dot" style="background:#8B5CF6;" onclick="pickWriteColor('#8B5CF6')"></button>
+                        <input type="color" id="postColor" value="#FF7582" style="height: 28px; width: 34px; border: none; background: transparent; cursor: pointer;">
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -1054,6 +1133,7 @@
                     <span class="detail-author" id="modalAuthor"><i class="fa-solid fa-user-pen"></i> 작성자</span>
                     <span class="detail-date" id="modalDateMeta"><i class="fa-regular fa-clock"></i> 2026. 10. 03</span>
                 </div>
+                <div id="modalExtraMetaBox" class="detail-extra-meta-box" style="display:none;"></div>
                 <div id="modalImageWrap"></div>
                 <div class="detail-content" id="modalContent">내용</div>
                 
@@ -2209,24 +2289,58 @@
     </div>
 
 
-    <!-- v5.6 목적지 검색 및 지정 모달 -->
+    <!-- v6.0 스마트 목적지 검색 · 지도 직접 핀 찍기 · 현재 위치 지정 모달 -->
     <div class="modal-overlay" id="destPickerModal" style="z-index: 2400;" onclick="if(event.target===this) hideModal('destPickerModal')">
-        <div class="modal-content" style="max-width: 460px;">
+        <div class="modal-content" style="max-width: 500px;">
             <div class="modal-header">
                 <h3 class="modal-title"><i class="fa-solid fa-location-crosshairs" style="color: var(--primary);"></i> 만날 목적지 설정</h3>
                 <button class="btn-close" onclick="hideModal('destPickerModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
-                <p style="font-size:0.82rem; color:var(--text-muted); margin:0; line-height:1.45;">
-                    장소명이나 동·도로명 주소를 검색해서 목적지를 정하면, 상대방이 목적지까지 <b>몇 m / 몇 분 남았는지</b>와 도착 알림을 바로 볼 수 있어요.
-                </p>
-                <div style="display:flex; gap:6px;">
-                    <input type="text" id="destSearchInput" class="form-input" placeholder="예: 울산 삼산동, 부산 해운대, 성수동..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchDestinationPlaces(); }">
-                    <button type="button" class="btn-submit" style="width:auto; padding:0 16px; white-space:nowrap;" onclick="searchDestinationPlaces()">검색</button>
+                <div class="dest-travel-picker-bar">
+                    <span style="font-size:0.79rem; font-weight:800; color:var(--text-main);">이동 기준</span>
+                    <div class="dest-travel-toggle">
+                        <button type="button" id="destModalModeWalk" class="travel-mode-pill active" onclick="setModalDestTravelMode('walk')">🚶 도보 기준</button>
+                        <button type="button" id="destModalModeCar" class="travel-mode-pill" onclick="setModalDestTravelMode('car')">🚗 차량 기준</button>
+                    </div>
                 </div>
-                <div id="destSearchResults" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;"></div>
-                <div style="border-top:1px solid var(--border-light); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
-                    <div style="font-size:0.8rem; font-weight:800; color:var(--text-main);">또는 현재 내 GPS 위치로 바로 지정</div>
+                <div class="dest-mode-tabs">
+                    <button type="button" class="dest-mode-tab active" id="destTabBtnSearch" onclick="switchDestPickerTab('search')">🔍 주소·장소 검색</button>
+                    <button type="button" class="dest-mode-tab" id="destTabBtnMap" onclick="switchDestPickerTab('map')">🗺️ 지도에서 직접 찍기</button>
+                    <button type="button" class="dest-mode-tab" id="destTabBtnGps" onclick="switchDestPickerTab('gps')">📍 현재 내 위치</button>
+                </div>
+
+                <!-- 탭 1: 스마트 검색 (도로명+상호 자동 분리 / 좌표·지도링크 붙여넣기 / 카카오 API 자동 지원) -->
+                <div id="destPaneSearch" style="display:flex; flex-direction:column; gap:10px;">
+                    <p style="font-size:0.79rem; color:var(--text-muted); margin:0; line-height:1.45;">
+                        도로명 주소+상호명(예: <b>울산 남구 문수로 309 청담어학원</b>)이나 카카오·네이버 지도 링크, 좌표를 붙여넣어도 바로 찾아줘요.
+                    </p>
+                    <div style="display:flex; gap:6px;">
+                        <input type="text" id="destSearchInput" class="form-input" placeholder="주소, 장소명, 또는 지도 링크 붙여넣기..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchDestinationPlaces(); }">
+                        <button type="button" class="btn-submit" style="width:auto; padding:0 16px; white-space:nowrap;" onclick="searchDestinationPlaces()">검색</button>
+                    </div>
+                    <div id="destSearchResults" style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto;"></div>
+                </div>
+
+                <!-- 탭 2: 인터랙티브 지도에서 직접 터치해 핀 찍기 -->
+                <div id="destPaneMap" style="display:none; flex-direction:column; gap:9px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span style="font-size:0.79rem; color:var(--text-muted);">지도를 움직여 원하는 건물을 <b>터치(클릭)</b>해 핀을 찍어주세요.</span>
+                        <button type="button" class="slot-mini-link-btn" onclick="centerDestMapToMyGps()">📍 내 위치로</button>
+                    </div>
+                    <div id="destLeafletMap" class="dest-leaflet-map"></div>
+                    <div id="destMapPickedAddr" class="dest-map-picked-addr">지도를 터치하면 해당 위치 주소가 여기에 표시됩니다.</div>
+                    <div style="display:flex; gap:6px;">
+                        <input type="text" id="destMapCustomName" class="form-input" placeholder="목적지 이름 (예: 청담어학원 울산브랜치)">
+                        <button type="button" class="btn-submit" style="width:auto; padding:0 15px; white-space:nowrap;" onclick="saveDestFromMapPin()">이 위치 저장</button>
+                    </div>
+                </div>
+
+                <!-- 탭 3: 현재 내 GPS 위치로 바로 지정 -->
+                <div id="destPaneGps" style="display:none; flex-direction:column; gap:10px;">
+                    <p style="font-size:0.81rem; color:var(--text-muted); margin:0; line-height:1.45;">
+                        지금 내가 서 있는 위치를 목적지로 바로 등록해요. 상대방이 이곳까지 얼마나 남았는지 바로 확인할 수 있습니다.
+                    </p>
                     <div style="display:flex; gap:6px;">
                         <input type="text" id="destMyGpsName" class="form-input" placeholder="예: 우리 집, 내 직장, 지금 있는 카페">
                         <button type="button" class="btn-submit" style="width:auto; padding:0 14px; white-space:nowrap; background:var(--secondary);" onclick="setDestinationToMyGps()">현재 위치 지정</button>

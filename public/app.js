@@ -1742,6 +1742,8 @@
                     : '<i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 해당 날짜';
             }
             if (colorGroup) colorGroup.style.display = (cat === '일정' || isTrip) ? 'flex' : 'none';
+            const naverExtras = document.getElementById('writeNaverCalExtras');
+            if (naverExtras) naverExtras.style.display = (cat === '일정' || isTrip) ? 'block' : 'none';
 
             if (isTrip) {
                 const startEl = document.getElementById('postDate');
@@ -1843,6 +1845,7 @@
             if (imgEl) imgEl.value = '';
             writeSelectedFiles = [];
             clearWriteImage();
+            if (typeof resetWriteExtraFields === 'function') resetWriteExtraFields();
         }
 
         function openWriteModal(catDefault, targetDate, opts = null) {
@@ -2040,7 +2043,7 @@
             fd.append('date', dateStr);
             fd.append('exactTime', color);
             fd.append('createdAt', nowIso);
-            fd.append('content', content);
+            fd.append('content', typeof collectWriteContentWithMeta === 'function' ? collectWriteContentWithMeta(content, cat) : content);
             
             showToast(filesToUpload.length > 0 ? "사진 최적화 및 기록 저장 중..." : "기록 저장 중...");
             // [다중 사진 고속 압축 전송]: WebP 리사이징 후 'images'로 append
@@ -2087,7 +2090,7 @@
                     category: prts[3] || '일정',
                     dateStr: prts[4] || '',
                     color: prts[5] || 'var(--secondary)',
-                    content: p.content || '',
+                    content: (typeof extractPostMeta === 'function' ? extractPostMeta(p.content || '').text : (p.content || '')),
                     imageUrl: p.image_url || ''
                 };
             }).filter(item => {
@@ -2272,7 +2275,7 @@
                 const cat = prts[3] || '일상';
                 if (!matchesBoardHierarchy(cat, p.id)) return false;
                 if (boardQ) {
-                    const hay = `${prts[0] || ''} ${prts[2] || ''} ${prts[4] || ''} ${p.content || ''}`.toLowerCase();
+                    const hay = `${prts[0] || ''} ${prts[2] || ''} ${prts[4] || ''} ${(typeof extractPostMeta === 'function' ? extractPostMeta(p.content || '').text : (p.content || ''))}`.toLowerCase();
                     if (!hay.includes(boardQ)) return false;
                 }
                 return true;
@@ -2405,7 +2408,7 @@
                         const tripBadge = formatTripRangeBadge(parts[4]);
                         const adminPrefs = typeof getAdminPrefs === 'function' ? getAdminPrefs() : { gridTextNoPhoto: true };
                         const showTextDirectly = !hasPhoto && adminPrefs.gridTextNoPhoto !== false;
-                        const plainExcerpt = String(p.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                        const plainExcerpt = String((typeof extractPostMeta === 'function' ? extractPostMeta(p.content || '').text : (p.content || ''))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
                         htmlContent += `
                             <div class="board-square-card ${hasPhoto ? '' : (showTextDirectly ? 'text-preview-card ' : 'no-photo ') + catMeta.cls}" onclick="openDetail(${p.id})">
                                 ${hasPhoto ? `<img class="board-square-bg" src="${imgList[0]}" alt="${escapeHtml(parts[2] || '추억')}" loading="lazy" decoding="async">` : ''}
@@ -2526,7 +2529,9 @@
             document.getElementById('modalDateMeta').innerHTML = `<i class="fa-regular fa-clock"></i> ${detailTime}`;
             document.getElementById('modalAuthor').innerHTML = `<i class="fa-solid fa-user-pen"></i> ${parts[0]}`;
             document.getElementById('modalTitle').innerText = parts[2] || '무제';
-            document.getElementById('modalContent').innerText = activePost.content;
+            const parsedDetail = (typeof extractPostMeta === 'function') ? extractPostMeta(activePost.content || '') : { text: activePost.content || '', meta: null };
+            document.getElementById('modalContent').innerText = parsedDetail.text;
+            if (typeof renderDetailExtraMetaBox === 'function') renderDetailExtraMetaBox(parsedDetail.meta);
             // [다중 사진 슬라이더 연동]: 1장이면 단일 이미지, 2장 이상이면 인스타그램 슬라이더
             const imgList = parseImageUrls(activePost.image_url);
             const imgWrap = document.getElementById('modalImageWrap');
@@ -2570,7 +2575,7 @@
             document.getElementById('editColor').value = parts[5] || '#FF7582';
             document.getElementById('editKeepImage').value = activePost.image_url || '';
             document.getElementById('editTitle').value = parts[2] || '';
-            document.getElementById('editContent').value = activePost.content || '';
+            document.getElementById('editContent').value = (typeof extractPostMeta === 'function') ? extractPostMeta(activePost.content || '').text : (activePost.content || '');
             document.getElementById('editImage').value = '';
             showModal('editModal');
         }
@@ -4991,7 +4996,7 @@
                 const title = (prts[2] || '').toLowerCase();
                 const cat = prts[3] || '일상';
                 const dateStr = (prts[4] || '').toLowerCase();
-                const content = (p.content || '').toLowerCase();
+                const content = ((typeof extractPostMeta === 'function' ? extractPostMeta(p.content || '').text : (p.content || ''))).toLowerCase();
 
                 if (catFilter !== '전체' && cat !== catFilter) return false;
                 if (!keyword) return true;
@@ -5013,7 +5018,7 @@
                 const title = escapeHtml(prts[2] || '기록');
                 const cat = escapeHtml(prts[3] || '일상');
                 const dateStr = escapeHtml(prts[4] || '');
-                const snippet = escapeHtml((p.content || '').replace(/\s+/g, ' ').slice(0, 60));
+                const snippet = escapeHtml(((typeof extractPostMeta === 'function' ? extractPostMeta(p.content || '').text : (p.content || ''))).replace(/\s+/g, ' ').slice(0, 60));
                 return `
                     <div class="cal-search-item" onclick="jumpToCalendarDate('${dateStr}', ${Number(p.id)})">
                         <div class="cal-search-item-main">
@@ -6213,7 +6218,7 @@
                     const title = prts[2] || '무제';
                     const cat = prts[3] || '일상';
                     const dateStr = prts[4] || '';
-                    if (`${title} ${p.content || ''} ${cat} ${dateStr}`.toLowerCase().includes(q)) {
+                    if (`${title} ${(typeof extractPostMeta === 'function' ? extractPostMeta(p.content || '').text : (p.content || ''))} ${cat} ${dateStr}`.toLowerCase().includes(q)) {
                         results.push({
                             title,
                             sub: `${cat} · ${dateStr || '기록'}`,
@@ -8507,8 +8512,8 @@ ${tagText}` : tagText;
                     }
                     if (myActive) {
                         const myAddr = myLoc.addressKo || `위도 ${myLoc.lat.toFixed(4)}, 경도 ${myLoc.lng.toFixed(4)}`;
-                        const myTag = myLoc.pingLabel ? ` <span style="font-size:0.73rem; color:var(--primary-dark);">${escapeHtml(myLoc.pingLabel)}</span>` : '';
-                        rowsHtml += `<div class="loc-person-row"><div><span style="color:var(--text-sub); font-weight:700;">내 위치(${myName}): ${escapeHtml(myAddr)}</span>${myTag}</div><span class="loc-person-meta">${formatAgoKo(myLoc.ts, serverNow)}</span></div>`;
+                        const myMoveTag = myLoc.pingLabel || (myLoc.moving ? (myLoc.speedKmh >= 15 ? `🚗 이동 중(${myLoc.speedKmh}km/h)` : '🚶 이동 중') : '📍 머무르는 중');
+                        rowsHtml += `<div class="loc-person-row"><div><span style="color:var(--text-sub); font-weight:700;">내 위치(${myName}): ${escapeHtml(myAddr)}</span> <span style="font-size:0.73rem; color:#2563EB; font-weight:700;">${escapeHtml(myMoveTag)}</span></div><span class="loc-person-meta">${formatAgoKo(myLoc.ts, serverNow)}</span></div>`;
                     }
                     if (pActive && myActive) {
                         const betweenM = calcDistMeters(myLoc.lat, myLoc.lng, pLoc.lat, pLoc.lng);
@@ -8519,31 +8524,63 @@ ${tagText}` : tagText;
                     }
                     if (rowsEl) rowsEl.innerHTML = rowsHtml;
 
-                    // 목적지 ETA 표시 (상대방 우선, 없으면 내 위치 기준)
+                    // v6.1 도보/차량 구분 실제 경로 기반 ETA + 네이버 길찾기 연동
                     const refLoc = pActive ? pLoc : (myActive ? myLoc : null);
                     const refLabel = pActive ? partnerName : myName;
+                    const etaRowEl = document.getElementById('partnerDestEtaRow');
+                    const naverDirBtn = document.getElementById('btnPartnerNaverDir');
+                    const activeMode = (dest && dest.travelMode === 'car') ? 'car' : 'walk';
+                    const walkBtn = document.getElementById('btnModeWalk');
+                    const carBtn = document.getElementById('btnModeCar');
+                    if (walkBtn) walkBtn.classList.toggle('active', activeMode === 'walk');
+                    if (carBtn) carBtn.classList.toggle('active', activeMode === 'car');
+
                     if (dest && dest.lat && dest.lng && refLoc) {
-                        const distM = calcDistMeters(refLoc.lat, refLoc.lng, dest.lat, dest.lng);
-                        if (distM <= 80) {
-                            destEtaEl.textContent = `🎉 ${refLabel}님 [${dest.name}] 도착 완료! (반경 ${distM}m)`;
-                        } else {
-                            const spdKmh = refLoc.speedKmh >= 12 ? refLoc.speedKmh : (refLoc.moving ? 25 : 4.5);
-                            const etaMin = Math.max(1, Math.round((distM / 1000) / spdKmh * 60));
-                            destEtaEl.textContent = `🎯 ${refLabel}님 → [${dest.name}] ${formatDistKo(distM)} 남음 (약 ${etaMin}분)`;
+                        if (etaRowEl) etaRowEl.style.display = 'flex';
+                        const straightM = calcDistMeters(refLoc.lat, refLoc.lng, dest.lat, dest.lng);
+                        if (naverDirBtn) {
+                            const navMode = activeMode === 'car' ? 'car' : 'walk';
+                            naverDirBtn.href = `https://map.naver.com/p/directions/${refLoc.lng},${refLoc.lat},${encodeURIComponent(refLabel + ' 위치')}/${dest.lng},${dest.lat},${encodeURIComponent(dest.name)}/-/${navMode}`;
+                            naverDirBtn.textContent = activeMode === 'car' ? '🚗 네이버 차 길찾기' : '🚶 네이버 도보 길찾기';
+                            naverDirBtn.style.display = 'inline-flex';
                         }
-                        destEtaEl.style.display = 'block';
+                        if (straightM <= 80) {
+                            destEtaEl.textContent = `🎉 ${refLabel}님 [${dest.name}] 도착 완료! (반경 ${straightM}m)`;
+                        } else {
+                            // 1차 즉시 보정치 표시 후, 실제 도로/도보 경로 API(/api/location/route) 캐시 조회로 정밀 갱신
+                            const estDistM = Math.round(straightM * (activeMode === 'car' ? 1.32 : 1.28));
+                            const estMin = activeMode === 'car'
+                                ? Math.max(2, Math.round((estDistM / 1000) / 22 * 60 + 2))
+                                : Math.max(1, Math.round(estDistM / 70));
+                            const modeIcon = activeMode === 'car' ? '🚗 차량' : '🚶 도보';
+                            const routeKey = `${activeMode}|${dest.lat.toFixed(4)},${dest.lng.toFixed(4)}`;
+                            const c = window._cachedRouteEta;
+                            if (c && c.key === routeKey && calcDistMeters(c.fromLat, c.fromLng, refLoc.lat, refLoc.lng) < 40) {
+                                destEtaEl.textContent = `${modeIcon} · ${refLabel}님 → [${dest.name}] ${formatDistKo(c.distanceM)} (약 ${c.durationMin}분)`;
+                            } else {
+                                destEtaEl.textContent = `${modeIcon} · ${refLabel}님 → [${dest.name}] 약 ${formatDistKo(estDistM)} (약 ${estMin}분)`;
+                                fetchRealRouteEta(refLoc.lat, refLoc.lng, dest.lat, dest.lng, activeMode, routeKey, refLabel, dest.name);
+                            }
+                        }
                     } else if (dest && dest.name) {
-                        destEtaEl.textContent = `🎯 설정된 목적지: ${dest.name}`;
-                        destEtaEl.style.display = 'block';
+                        if (etaRowEl) etaRowEl.style.display = 'flex';
+                        destEtaEl.textContent = `🎯 설정된 목적지: ${dest.name} (${activeMode === 'car' ? '🚗 차량' : '🚶 도보'} 기준)`;
+                        if (naverDirBtn) naverDirBtn.style.display = 'none';
                     } else {
-                        destEtaEl.style.display = 'none';
+                        if (etaRowEl) etaRowEl.style.display = 'none';
+                        if (naverDirBtn) naverDirBtn.style.display = 'none';
                     }
 
-                    // 지도 기준 좌표 (상대방 위치 > 내 위치 > 목적지)
+                    // 지도 기준 좌표 및 전체 라이브 상태 저장 (내 위치 + 상대방 위치 + 목적지)
                     const mapTarget = pActive ? { lat: pLoc.lat, lng: pLoc.lng, label: partnerName + '님 위치' }
                         : (myActive ? { lat: myLoc.lat, lng: myLoc.lng, label: '내 위치' }
                         : { lat: dest.lat, lng: dest.lng, label: dest.name });
                     window._lastMapTarget = mapTarget;
+                    window._liveMapState = {
+                        me: myActive ? { lat: myLoc.lat, lng: myLoc.lng, label: `내 위치(${myName})` } : null,
+                        partner: pActive ? { lat: pLoc.lat, lng: pLoc.lng, label: `${partnerName}님` } : null,
+                        dest: (dest && dest.lat && dest.lng) ? { lat: dest.lat, lng: dest.lng, label: dest.name } : null,
+                    };
 
                     const naverBtn = document.getElementById('btnPartnerNaverMap');
                     const kakaoBtn = document.getElementById('btnPartnerKakaoMap');
@@ -8587,9 +8624,14 @@ ${tagText}` : tagText;
             });
         }
 
+        let _gpsWatchId = null;
         async function onGpsModeChange(mode) {
             localStorage.setItem('ourstory_gps_mode', mode);
             if (_gpsTimer) { clearInterval(_gpsTimer); _gpsTimer = null; }
+            if (_gpsWatchId !== null && 'geolocation' in navigator) {
+                navigator.geolocation.clearWatch(_gpsWatchId);
+                _gpsWatchId = null;
+            }
             const myRole = getMyRoleKey();
             if (mode === 'off') {
                 if (myRole) {
@@ -8604,11 +8646,25 @@ ${tagText}` : tagText;
                 return;
             }
             const intervalMs = mode === 'precise' ? 15000 : 60000;
-            showToast(mode === 'precise' ? '🚗 정밀 이동 위치 공유를 켰어요 (15초 간격)' : '🔋 저전력 위치 공유를 켰어요 (60초 간격)', 'success');
+            showToast(mode === 'precise' ? '🚗 정밀 이동 위치 공유를 켰어요 (실시간 표시 · 15초 전송)' : '🔋 저전력 위치 공유를 켰어요 (60초 간격)', 'success');
             pushMyCurrentGps(mode);
             _gpsTimer = setInterval(() => {
                 if (document.visibilityState === 'visible') pushMyCurrentGps(mode);
             }, intervalMs);
+            // 정밀 이동 모드에서는 지도 위 내 파란 점이 실시간으로 부드럽게 움직이도록 로컬 watchPosition 병행
+            if (mode === 'precise' && 'geolocation' in navigator) {
+                _gpsWatchId = navigator.geolocation.watchPosition((pos) => {
+                    if (document.visibilityState !== 'visible') return;
+                    const { latitude, longitude } = pos.coords;
+                    _myLastCoords = { lat: latitude, lng: longitude };
+                    if (window._liveMapState) {
+                        const myName = getMyRoleKey() === 'hyoni' ? '효니' : '히니';
+                        window._liveMapState.me = { lat: latitude, lng: longitude, label: `내 위치(${myName})` };
+                        const wrap = document.getElementById('partnerMiniMapWrap');
+                        if (wrap && wrap.style.display !== 'none') updateMiniMapIframe();
+                    }
+                }, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 });
+            }
         }
 
         function openDestPrompt() {
@@ -8710,16 +8766,118 @@ ${tagText}` : tagText;
         });
 
         // ==================== [v5.6 내장 미니 지도 & 목적지 검색 모달] ====================
+        let _liveMap = null;
+        let _liveMeMarker = null;
+        let _livePartnerMarker = null;
+        let _liveDestMarker = null;
+        let _liveMeTrail = null;
+        let _livePartnerTrail = null;
+        let _liveDestLine = null;
+        let _liveMePoints = [];
+        let _livePartnerPoints = [];
+        let _liveMapHasInitialFit = false;
+
+        function _appendTrailPoint(arr, lat, lng) {
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+            const last = arr[arr.length - 1];
+            if (!last || calcDistMeters(last[0], last[1], lat, lng) >= 8) {
+                arr.push([lat, lng]);
+                if (arr.length > 80) arr.shift();
+            }
+        }
+
         function updateMiniMapIframe() {
-            const t = window._lastMapTarget;
-            const iframe = document.getElementById('partnerMiniMapFrame');
-            if (!t || !iframe) return;
-            const d = 0.0045;
-            const bbox = `${(t.lng - d).toFixed(6)},${(t.lat - d).toFixed(6)},${(t.lng + d).toFixed(6)},${(t.lat + d).toFixed(6)}`;
-            const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${t.lat.toFixed(6)},${t.lng.toFixed(6)}`;
-            if (iframe.dataset.lastSrc !== src) {
-                iframe.dataset.lastSrc = src;
-                iframe.src = src;
+            const el = document.getElementById('liveTrackMap');
+            const st = window._liveMapState;
+            if (!el || !st || typeof L === 'undefined') return;
+
+            const initTarget = st.me || st.partner || st.dest || window._lastMapTarget;
+            if (!initTarget) return;
+
+            if (!_liveMap) {
+                _liveMap = L.map(el, { zoomControl: true }).setView([initTarget.lat, initTarget.lng], 16);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap'
+                }).addTo(_liveMap);
+                _liveMeTrail = L.polyline([], { color: '#3B82F6', weight: 4, opacity: 0.8 }).addTo(_liveMap);
+                _livePartnerTrail = L.polyline([], { color: '#FF5C77', weight: 4, opacity: 0.8 }).addTo(_liveMap);
+                _liveDestLine = L.polyline([], { color: '#10B981', weight: 2.5, dashArray: '6, 6', opacity: 0.85 }).addTo(_liveMap);
+                _liveMapHasInitialFit = false;
+            }
+
+            // 1) 내 위치 마커 + 실시간 이동 궤적 (줌 유지!)
+            if (st.me) {
+                _appendTrailPoint(_liveMePoints, st.me.lat, st.me.lng);
+                _liveMeTrail.setLatLngs(_liveMePoints);
+                const meIcon = L.divIcon({ className: '', html: '<div class="live-pulse-marker me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
+                if (!_liveMeMarker) {
+                    _liveMeMarker = L.marker([st.me.lat, st.me.lng], { icon: meIcon }).addTo(_liveMap).bindTooltip(st.me.label, { direction: 'top', offset: [0, -10] });
+                } else {
+                    _liveMeMarker.setLatLng([st.me.lat, st.me.lng]);
+                }
+            } else if (_liveMeMarker) {
+                _liveMap.removeLayer(_liveMeMarker);
+                _liveMeMarker = null;
+            }
+
+            // 2) 상대방 위치 마커 + 실시간 이동 궤적
+            if (st.partner) {
+                _appendTrailPoint(_livePartnerPoints, st.partner.lat, st.partner.lng);
+                _livePartnerTrail.setLatLngs(_livePartnerPoints);
+                const pIcon = L.divIcon({ className: '', html: '<div class="live-pulse-marker partner"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
+                if (!_livePartnerMarker) {
+                    _livePartnerMarker = L.marker([st.partner.lat, st.partner.lng], { icon: pIcon }).addTo(_liveMap).bindTooltip(st.partner.label, { direction: 'top', offset: [0, -10] });
+                } else {
+                    _livePartnerMarker.setLatLng([st.partner.lat, st.partner.lng]);
+                }
+            } else if (_livePartnerMarker) {
+                _liveMap.removeLayer(_livePartnerMarker);
+                _livePartnerMarker = null;
+            }
+
+            // 3) 목적지 마커 + 점선 연결선
+            if (st.dest) {
+                const dIcon = L.divIcon({ className: '', html: '<div class="live-dest-pin">🎯</div>', iconSize: [24, 24], iconAnchor: [12, 12] });
+                if (!_liveDestMarker) {
+                    _liveDestMarker = L.marker([st.dest.lat, st.dest.lng], { icon: dIcon }).addTo(_liveMap).bindTooltip(st.dest.label, { direction: 'top', offset: [0, -12] });
+                } else {
+                    _liveDestMarker.setLatLng([st.dest.lat, st.dest.lng]);
+                    _liveDestMarker.setTooltipContent(st.dest.label);
+                }
+                const from = st.partner || st.me;
+                _liveDestLine.setLatLngs(from ? [[from.lat, from.lng], [st.dest.lat, st.dest.lng]] : []);
+            } else {
+                if (_liveDestMarker) { _liveMap.removeLayer(_liveDestMarker); _liveDestMarker = null; }
+                _liveDestLine.setLatLngs([]);
+            }
+
+            // 최초 1회만 자동 범위 맞춤 (이후 새로고침 시에는 사용자가 설정한 줌/위치를 절대 초기화하지 않음!)
+            if (!_liveMapHasInitialFit) {
+                _liveMapHasInitialFit = true;
+                focusLiveMapOn('all');
+            }
+        }
+
+        function focusLiveMapOn(target) {
+            if (!_liveMap || !window._liveMapState) return;
+            const st = window._liveMapState;
+            if (target === 'me' && st.me) {
+                _liveMap.setView([st.me.lat, st.me.lng], Math.max(_liveMap.getZoom(), 16), { animate: true });
+                return;
+            }
+            if (target === 'partner' && st.partner) {
+                _liveMap.setView([st.partner.lat, st.partner.lng], Math.max(_liveMap.getZoom(), 16), { animate: true });
+                return;
+            }
+            const pts = [];
+            if (st.me) pts.push([st.me.lat, st.me.lng]);
+            if (st.partner) pts.push([st.partner.lat, st.partner.lng]);
+            if (st.dest) pts.push([st.dest.lat, st.dest.lng]);
+            if (pts.length === 1) {
+                _liveMap.setView(pts[0], 16, { animate: true });
+            } else if (pts.length >= 2) {
+                _liveMap.fitBounds(pts, { padding: [36, 36], maxZoom: 16 });
             }
         }
 
@@ -8730,16 +8888,129 @@ ${tagText}` : tagText;
             const willShow = wrap.style.display === 'none';
             wrap.style.display = willShow ? 'block' : 'none';
             if (btn) btn.textContent = willShow ? '🗺️ 지도 닫기' : '🗺️ 지도 보기';
-            if (willShow) updateMiniMapIframe();
+            if (willShow) {
+                setTimeout(() => {
+                    updateMiniMapIframe();
+                    if (_liveMap) _liveMap.invalidateSize();
+                }, 80);
+            }
         }
 
-        function openDestPickerModal() {
+        let _destLeafletMap = null;
+        let _destLeafletMarker = null;
+        let _destPickedCoords = null;
+        let _destPickedAddr = '';
+
+        function openDestPickerModal(initialTab = 'search') {
             const resBox = document.getElementById('destSearchResults');
             const inp = document.getElementById('destSearchInput');
             if (inp) inp.value = '';
-            if (resBox) resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px 2px;">예: 울산 삼산동, 언양읍, 서울역, 부산 해운대 등 검색해 보세요.</div>';
+            if (resBox) resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px 2px;">예: 울산 남구 문수로 309 청담어학원, 울산 삼산동, 또는 지도 링크 붙여넣기</div>';
             showModal('destPickerModal');
-            setTimeout(() => inp && inp.focus(), 120);
+            switchDestPickerTab(initialTab);
+            if (initialTab === 'search') setTimeout(() => inp && inp.focus(), 120);
+        }
+
+        function switchDestPickerTab(tab) {
+            const panes = {
+                search: document.getElementById('destPaneSearch'),
+                map: document.getElementById('destPaneMap'),
+                gps: document.getElementById('destPaneGps'),
+            };
+            const btns = {
+                search: document.getElementById('destTabBtnSearch'),
+                map: document.getElementById('destTabBtnMap'),
+                gps: document.getElementById('destTabBtnGps'),
+            };
+            Object.keys(panes).forEach((k) => {
+                if (panes[k]) panes[k].style.display = (k === tab) ? 'flex' : 'none';
+                if (btns[k]) btns[k].classList.toggle('active', k === tab);
+            });
+            if (tab === 'map') {
+                setTimeout(() => initDestLeafletMap(), 80);
+            }
+        }
+
+        function initDestLeafletMap(focusLat = null, focusLng = null, focusLabel = '') {
+            const el = document.getElementById('destLeafletMap');
+            if (!el) return;
+            if (typeof L === 'undefined') {
+                const addrEl = document.getElementById('destMapPickedAddr');
+                if (addrEl) addrEl.textContent = '지도 라이브러리를 불러오는 중입니다. 잠시 후 다시 눌러주세요.';
+                return;
+            }
+            const fallbackLat = focusLat || (_myLastCoords && _myLastCoords.lat) || (window._lastMapTarget && window._lastMapTarget.lat) || 35.5384;
+            const fallbackLng = focusLng || (_myLastCoords && _myLastCoords.lng) || (window._lastMapTarget && window._lastMapTarget.lng) || 129.3114;
+
+            if (!_destLeafletMap) {
+                _destLeafletMap = L.map(el, { zoomControl: true }).setView([fallbackLat, fallbackLng], 16);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap'
+                }).addTo(_destLeafletMap);
+
+                _destLeafletMap.on('click', (e) => {
+                    placeDestMapPin(e.latlng.lat, e.latlng.lng);
+                });
+            } else {
+                _destLeafletMap.invalidateSize();
+                if (focusLat && focusLng) _destLeafletMap.setView([focusLat, focusLng], 16);
+            }
+            setTimeout(() => _destLeafletMap && _destLeafletMap.invalidateSize(), 180);
+
+            if (focusLat && focusLng) {
+                placeDestMapPin(focusLat, focusLng, focusLabel);
+            }
+        }
+
+        async function placeDestMapPin(lat, lng, presetName = '') {
+            _destPickedCoords = { lat, lng };
+            if (_destLeafletMap && typeof L !== 'undefined') {
+                if (!_destLeafletMarker) {
+                    _destLeafletMarker = L.marker([lat, lng], { draggable: true }).addTo(_destLeafletMap);
+                    _destLeafletMarker.on('dragend', () => {
+                        const p = _destLeafletMarker.getLatLng();
+                        placeDestMapPin(p.lat, p.lng);
+                    });
+                } else {
+                    _destLeafletMarker.setLatLng([lat, lng]);
+                }
+            }
+            const addrEl = document.getElementById('destMapPickedAddr');
+            const nameInp = document.getElementById('destMapCustomName');
+            if (presetName && nameInp) nameInp.value = presetName;
+            if (addrEl) addrEl.textContent = `📍 핀 위치 확인 중... (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+            try {
+                const res = await fetch(`/api/location/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`, { credentials: 'same-origin' });
+                const d = await res.json().catch(() => ({}));
+                _destPickedAddr = d.addressKo || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+                if (addrEl) addrEl.textContent = `📍 선택된 위치: ${_destPickedAddr}`;
+            } catch (_) {
+                _destPickedAddr = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+                if (addrEl) addrEl.textContent = `📍 선택된 좌표: ${_destPickedAddr}`;
+            }
+        }
+
+        function centerDestMapToMyGps() {
+            if (!('geolocation' in navigator)) return showToast('위치 권한을 지원하지 않는 기기입니다.', 'warn');
+            navigator.geolocation.getCurrentPosition((pos) => {
+                const { latitude, longitude } = pos.coords;
+                _myLastCoords = { lat: latitude, lng: longitude };
+                if (_destLeafletMap) _destLeafletMap.setView([latitude, longitude], 17);
+                placeDestMapPin(latitude, longitude);
+            }, () => showToast('현재 위치를 가져오지 못했습니다.', 'warn'), { enableHighAccuracy: true, timeout: 8000 });
+        }
+
+        async function saveDestFromMapPin() {
+            if (!_destPickedCoords) return showToast('먼저 지도를 터치해서 핀을 찍어주세요.', 'warn');
+            const nameInp = document.getElementById('destMapCustomName');
+            const customName = (nameInp?.value || '').trim() || _destPickedAddr || '지도에서 지정한 위치';
+            await selectSearchedDestination(customName, _destPickedCoords.lat, _destPickedCoords.lng);
+        }
+
+        function previewResultOnDestMap(name, lat, lng) {
+            switchDestPickerTab('map');
+            setTimeout(() => initDestLeafletMap(lat, lng, name), 120);
         }
 
         async function searchDestinationPlaces() {
@@ -8747,22 +9018,35 @@ ${tagText}` : tagText;
             const resBox = document.getElementById('destSearchResults');
             const q = (inp?.value || '').trim();
             if (!q) return showToast('검색할 장소나 주소를 입력해 주세요.', 'warn');
-            resBox.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted); padding:8px;">검색 중...</div>';
+            resBox.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted); padding:8px;">주소를 분석하고 검색 중...</div>';
             try {
                 const res = await fetch(`/api/location/search?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
                 const data = await res.json().catch(() => ({}));
                 const list = Array.isArray(data.results) ? data.results : [];
                 if (list.length === 0) {
-                    resBox.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted); padding:8px;">검색 결과가 없습니다. 동 이름이나 시/군/구 이름으로 다시 검색해 보세요.</div>';
+                    resBox.innerHTML = `
+                        <div style="font-size:0.8rem; color:var(--text-muted); padding:8px; line-height:1.5;">
+                            검색 결과가 없어요. <b>지도에서 직접 찍기</b> 탭에서 건물을 바로 터치해 지정하거나, 도로명(예: <b>울산 남구 문수로 309</b>)만 입력해 보세요.
+                        </div>
+                        <button type="button" class="btn-submit" style="padding:9px 14px; font-size:0.82rem; background:var(--secondary);" onclick="switchDestPickerTab('map')">🗺️ 지도에서 직접 핀 찍기</button>`;
                     return;
                 }
-                resBox.innerHTML = list.map((it) => `
-                    <button type="button" class="dest-result-item" onclick="selectSearchedDestination('${escapeHtml(it.name).replace(/'/g, "\\'")}', ${it.lat}, ${it.lng})">
-                        <div style="font-weight:800; font-size:0.85rem; color:var(--text-main);">📍 ${escapeHtml(it.name)}</div>
-                        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(it.address)}</div>
-                    </button>`).join('');
+                resBox.innerHTML = list.map((it) => {
+                    const safeName = escapeHtml(it.name).replace(/'/g, "\\'");
+                    return `
+                    <div class="dest-result-row">
+                        <div style="min-width:0; flex:1; cursor:pointer;" onclick="selectSearchedDestination('${safeName}', ${it.lat}, ${it.lng})">
+                            <div style="font-weight:800; font-size:0.84rem; color:var(--text-main);">📍 ${escapeHtml(it.name)}</div>
+                            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(it.address)}</div>
+                        </div>
+                        <div style="display:flex; gap:5px; flex-shrink:0;">
+                            <button type="button" class="slot-mini-link-btn" onclick="previewResultOnDestMap('${safeName}', ${it.lat}, ${it.lng})">🗺️ 지도</button>
+                            <button type="button" class="loc-map-btn primary" onclick="selectSearchedDestination('${safeName}', ${it.lat}, ${it.lng})">지정</button>
+                        </div>
+                    </div>`;
+                }).join('');
             } catch (_) {
-                resBox.innerHTML = '<div style="font-size:0.8rem; color:#E53E3E; padding:8px;">장소 검색에 실패했습니다. (_worker.js v5.6 배포 확인)</div>';
+                resBox.innerHTML = '<div style="font-size:0.8rem; color:#E53E3E; padding:8px;">장소 검색에 실패했습니다. (_worker.js v6.0 배포 확인)</div>';
             }
         }
 
@@ -8771,7 +9055,7 @@ ${tagText}` : tagText;
                 const res = await fetch('/api/location/destination', {
                     method: 'POST', credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name, lat, lng, userName: (user && user.fullName) || '우리' })
+                    body: JSON.stringify({ name, lat, lng, travelMode: window._modalDestTravelMode || 'walk', userName: (user && user.fullName) || '우리' })
                 });
                 if (res.ok) {
                     hideModal('destPickerModal');
@@ -8897,4 +9181,192 @@ ${tagText}` : tagText;
             } catch (_) {
                 showToast('목적지 설정 중 오류가 발생했어요.', 'warn');
             }
+        }
+
+        // ================= [v6.3 네이버 캘린더 스타일 추가 항목 & 공통 장소 메타데이터] =================
+        function extractPostMeta(raw) {
+            const str = String(raw || '');
+            const m = str.match(/\n*<!--ourstory_meta:(\{[\s\S]*?\})-->\s*$/);
+            if (!m) return { text: str, meta: null };
+            let meta = null;
+            try { meta = JSON.parse(m[1]); } catch (_) { meta = null; }
+            return { text: str.slice(0, m.index).trimEnd(), meta };
+        }
+
+        function toggleWriteAllDay(isAllDay) {
+            const row = document.getElementById('writeTimeRangeRow');
+            if (row) row.style.display = isAllDay ? 'none' : 'flex';
+        }
+
+        function pickWriteColor(hex) {
+            const el = document.getElementById('postColor');
+            if (el) el.value = hex;
+        }
+
+        function resetWriteExtraFields() {
+            const allDay = document.getElementById('postAllDay');
+            if (allDay) { allDay.checked = true; toggleWriteAllDay(true); }
+            const st = document.getElementById('postStartTime'); if (st) st.value = '19:00';
+            const et = document.getElementById('postEndTime'); if (et) et.value = '21:00';
+            const ann = document.getElementById('postAnniversary'); if (ann) ann.checked = false;
+            const rep = document.getElementById('postRepeat'); if (rep) rep.value = 'none';
+            const rem = document.getElementById('postReminder'); if (rem) rem.value = '10m';
+            clearWritePlaceSelection();
+        }
+
+        function clearWritePlaceSelection() {
+            ['postPlaceName', 'postPlaceLat', 'postPlaceLng', 'postPlaceAddr'].forEach(id => {
+                const el = document.getElementById(id); if (el) el.value = '';
+            });
+            const res = document.getElementById('writePlaceResults'); if (res) { res.innerHTML = ''; res.style.display = 'none'; }
+            const badge = document.getElementById('writePlaceSelectedBadge'); if (badge) { badge.innerHTML = ''; badge.style.display = 'none'; }
+        }
+
+        async function searchWritePlaceInline() {
+            const inp = document.getElementById('postPlaceName');
+            const resBox = document.getElementById('writePlaceResults');
+            const q = (inp?.value || '').trim();
+            if (!q) return showToast('검색할 장소나 주소를 먼저 입력해 주세요.', 'warn');
+            resBox.style.display = 'flex';
+            resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px;">장소 검색 중...</div>';
+            try {
+                const r = await fetch('/api/location/search?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
+                const d = await r.json().catch(() => ({}));
+                const list = Array.isArray(d.results) ? d.results : [];
+                if (!list.length) {
+                    resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px;">검색 결과가 없어요. 입력한 텍스트 그대로 장소명으로 저장됩니다.</div>';
+                    return;
+                }
+                resBox.innerHTML = list.map(it => {
+                    const sn = escapeHtml(it.name).replace(/'/g, "\\'");
+                    const sa = escapeHtml(it.address).replace(/'/g, "\\'");
+                    return `<button type="button" class="dest-result-item" onclick="selectWritePlaceItem('${sn}', '${sa}', ${it.lat}, ${it.lng})">
+                        <div style="font-weight:800; font-size:0.81rem;">📍 ${escapeHtml(it.name)}</div>
+                        <div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(it.address)}</div>
+                    </button>`;
+                }).join('');
+            } catch (_) {
+                resBox.innerHTML = '<div style="font-size:0.78rem; color:#E53E3E; padding:6px;">장소 검색에 실패했습니다.</div>';
+            }
+        }
+
+        function selectWritePlaceItem(name, addr, lat, lng) {
+            const nameEl = document.getElementById('postPlaceName');
+            const latEl = document.getElementById('postPlaceLat');
+            const lngEl = document.getElementById('postPlaceLng');
+            const addrEl = document.getElementById('postPlaceAddr');
+            if (nameEl) nameEl.value = name;
+            if (latEl) latEl.value = String(lat);
+            if (lngEl) lngEl.value = String(lng);
+            if (addrEl) addrEl.value = addr;
+            const resBox = document.getElementById('writePlaceResults');
+            if (resBox) resBox.style.display = 'none';
+            const badge = document.getElementById('writePlaceSelectedBadge');
+            if (badge) {
+                badge.style.display = 'flex';
+                badge.innerHTML = `<span>📍 ${escapeHtml(name)} (${escapeHtml(addr)})</span><button type="button" style="border:none; background:none; cursor:pointer; color:var(--text-muted); font-weight:800;" onclick="clearWritePlaceSelection()">✕</button>`;
+            }
+        }
+
+        function fillWritePlaceWithMyGps() {
+            if (!('geolocation' in navigator)) return showToast('위치 권한을 지원하지 않는 기기입니다.', 'warn');
+            showToast('현재 위치를 불러오는 중...');
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                const { latitude, longitude } = pos.coords;
+                try {
+                    const r = await fetch(`/api/location/reverse?lat=${encodeURIComponent(latitude)}&lng=${encodeURIComponent(longitude)}`, { credentials: 'same-origin' });
+                    const d = await r.json().catch(() => ({}));
+                    const addr = d.addressKo || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+                    selectWritePlaceItem(addr, addr, latitude, longitude);
+                    showToast('현재 위치가 입력됐어요 📍', 'success');
+                } catch (_) {
+                    selectWritePlaceItem('현재 내 위치', `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`, latitude, longitude);
+                }
+            }, () => showToast('현재 위치를 가져오지 못했습니다.', 'warn'), { enableHighAccuracy: true, timeout: 8000 });
+        }
+
+        function collectWriteContentWithMeta(cleanContent, cat) {
+            const meta = {};
+            const isCal = (cat === '일정' || cat === '긴 여행일정');
+            if (isCal) {
+                const allDay = document.getElementById('postAllDay')?.checked !== false;
+                meta.allDay = allDay;
+                if (!allDay) {
+                    meta.startTime = document.getElementById('postStartTime')?.value || '19:00';
+                    meta.endTime = document.getElementById('postEndTime')?.value || '21:00';
+                }
+                if (document.getElementById('postAnniversary')?.checked) meta.anniversary = true;
+                const rep = document.getElementById('postRepeat')?.value || 'none';
+                if (rep !== 'none') meta.repeat = rep;
+                const rem = document.getElementById('postReminder')?.value || 'none';
+                if (rem !== 'none') meta.reminder = rem;
+                const endD = document.getElementById('postEndDate')?.value || '';
+                if (endD && cat === '긴 여행일정') meta.endDate = endD;
+            }
+            const placeName = (document.getElementById('postPlaceName')?.value || '').trim();
+            if (placeName) {
+                meta.place = placeName;
+                const lat = Number(document.getElementById('postPlaceLat')?.value);
+                const lng = Number(document.getElementById('postPlaceLng')?.value);
+                const addr = (document.getElementById('postPlaceAddr')?.value || '').trim();
+                if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+                    meta.lat = lat;
+                    meta.lng = lng;
+                }
+                if (addr) meta.address = addr;
+            }
+            if (Object.keys(meta).length === 0) return cleanContent;
+            return `${cleanContent || ''}\n\n<!--ourstory_meta:${JSON.stringify(meta)}-->`.trim();
+        }
+
+        function renderDetailExtraMetaBox(meta) {
+            const box = document.getElementById('modalExtraMetaBox');
+            if (!box) return;
+            if (!meta || typeof meta !== 'object') {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            const chips = [];
+            if (meta.allDay === true) chips.push('🕒 종일 일정');
+            else if (meta.startTime) chips.push(`🕒 ${meta.startTime}${meta.endTime ? ' ~ ' + meta.endTime : ''}`);
+            if (meta.anniversary) chips.push('🎂 기념일');
+            const repMap = { weekly: '🔁 매주 반복', monthly: '🔁 매월 반복', yearly: '🔁 매년 반복' };
+            if (meta.repeat && repMap[meta.repeat]) chips.push(repMap[meta.repeat]);
+            const remMap = { '0m': '🔔 정각 알림', '10m': '🔔 10분 전', '30m': '🔔 30분 전', '1h': '🔔 1시간 전', '1d': '🔔 하루 전' };
+            if (meta.reminder && remMap[meta.reminder]) chips.push(remMap[meta.reminder]);
+
+            let html = '';
+            if (chips.length) {
+                html += `<div class="detail-meta-chips">${chips.map(c => `<span class="detail-meta-chip">${escapeHtml(c)}</span>`).join('')}</div>`;
+            }
+            if (meta.place) {
+                const hasCoord = Number.isFinite(meta.lat) && Number.isFinite(meta.lng);
+                const naverUrl = hasCoord
+                    ? `https://map.naver.com/v5/?c=${meta.lng},${meta.lat},16,0,0,0,dh`
+                    : `https://map.naver.com/p/search/${encodeURIComponent(meta.place)}`;
+                const kakaoUrl = hasCoord
+                    ? `https://map.kakao.com/link/map/${encodeURIComponent(meta.place)},${meta.lat},${meta.lng}`
+                    : `https://map.kakao.com/link/search/${encodeURIComponent(meta.place)}`;
+                const safePlace = escapeHtml(meta.place).replace(/'/g, "\\'");
+                const destAction = hasCoord
+                    ? `selectSearchedDestination('${safePlace}', ${meta.lat}, ${meta.lng})`
+                    : `setDestinationByPlaceName('${safePlace}')`;
+                html += `<div class="detail-place-card">
+                    <div style="font-size:0.85rem; font-weight:800; color:var(--text-main);">📍 ${escapeHtml(meta.place)}</div>
+                    ${meta.address && meta.address !== meta.place ? `<div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(meta.address)}</div>` : ''}
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:2px;">
+                        <a href="${naverUrl}" target="_blank" rel="noopener" class="loc-map-btn">네이버 지도</a>
+                        <a href="${kakaoUrl}" target="_blank" rel="noopener" class="loc-map-btn">카카오맵</a>
+                        <button type="button" class="loc-map-btn primary" onclick="${destAction}">🎯 GPS 목적지 지정</button>
+                    </div>
+                </div>`;
+            }
+            if (!html) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            box.innerHTML = html;
+            box.style.display = 'flex';
         }
