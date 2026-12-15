@@ -12,16 +12,14 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=4.1">
     <title>Our Secret Space · 영원한 우리들의 이야기 💖</title>
 
-    <!-- 최적화 폰트: Pretendard Dynamic Subset & Playfair Display -->
+    <!-- 최적화 폰트: Pretendard Dynamic Subset & 'Pretendard' -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,600&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="/app.css?v=4.3">
+<link rel="stylesheet" href="/app.css?v=4.6">
 </head>
 <body>
 
@@ -146,7 +144,7 @@
             <!-- 데스크톱 사이드바 하단 프로필 요약 카드 (상대방 애칭 & 사진 동적 연동) -->
             <div class="sidebar-profile-card" id="sidebarProfileCard" title="클릭하여 상대방 사진 변경">
                 <div style="position: relative; flex-shrink: 0;">
-                    <img src="/icon-192.png?v=4.3" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타" decoding="async">
+                    <img src="/icon-192.png?v=4.6" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타" decoding="async">
                     <div class="sidebar-avatar-cam-badge"><i class="fa-solid fa-camera"></i></div>
                 </div>
                 <div class="sidebar-profile-info">
@@ -170,7 +168,7 @@
                     <span id="top-clock">2026. 10. 03</span>
                 </div>
                 <button type="button" class="header-user-chip" id="headerUserChip" onclick="showModal('authorSelectModal')" title="현재 로그인 프로필 (클릭하여 전환)">
-                    <img id="headerUserAvatar" class="header-user-avatar" src="/icon-192.png?v=4.3" alt="내 프로필">
+                    <img id="headerUserAvatar" class="header-user-avatar" src="/icon-192.png?v=4.6" alt="내 프로필">
                     <span id="headerUserLabel" class="header-user-name">우리</span>
                 </button>
                 <button class="icon-btn header-chat-btn" id="headerChatBtn" onclick="openChatModal()" title="둘만의 실시간 대화">
@@ -203,7 +201,7 @@
                 <!-- 감성 배너 영역 (네모 비율 및 다중 사진 슬라이더 & 일시정지 지원) -->
                 <div class="banner-wrap" id="bannerWrap">
                     <div id="slideTrack">
-                        <img src="/icon-512.png?v=4.3" class="banner-img active" alt="메인 배경 사진 1">
+                        <img src="/icon-512.png?v=4.6" class="banner-img active" alt="메인 배경 사진 1">
                     </div>
                     <div class="banner-overlay"></div>
 
@@ -229,6 +227,7 @@
                         <div class="dday-badge"><i class="fa-solid fa-heart"></i> 우리 만난 지</div>
                         <div class="dday-num" id="ddayText">D+♥</div>
                         <div class="couple-name" id="coupleNamesText">정희원 & 정효재</div>
+                        <div class="home-milestone-chip" id="homeNextMilestoneChip">✨ 다음 기념일 계산 중...</div>
                         <button class="edit-mode-only" onclick="showModal('settingsModal')" style="margin-top: 15px; background: rgba(255,255,255,0.3); color: white; border: 1px solid rgba(255,255,255,0.5); padding: 7px 18px; border-radius: var(--radius-full); cursor: pointer; font-weight: 700;"><i class="fa-solid fa-pen"></i> 디데이/배너/이름 설정</button>
                     </div>
                 </div>
@@ -236,7 +235,28 @@
                 <!-- 위젯 그리드 (2열 데스크톱 대응) -->
                 <div class="widgets-grid">
                     <!-- [상시 노출] 다가오는 우리들의 기념일 & 약속 위젯 (홈 화면 바로 보기) -->
-                    <div class="widget-card upcoming-card grid-full-width" id="homeUpcomingWidget">
+                    
+                <!-- 우리 둘만의 추억 요약 4칸 미니 대시보드 (v4.6) -->
+                <div class="home-stats-ribbon grid-full-width" id="homeStatsRibbon">
+                    <button type="button" class="home-stat-tile" onclick="switchView('board', document.querySelectorAll('.nav-item')[2])">
+                        <span class="home-stat-val" id="statTotalPosts">0</span>
+                        <span class="home-stat-lbl">추억 글</span>
+                    </button>
+                    <button type="button" class="home-stat-tile" onclick="switchView('board', document.querySelectorAll('.nav-item')[2])">
+                        <span class="home-stat-val" id="statTotalPhotos">0</span>
+                        <span class="home-stat-lbl">사진</span>
+                    </button>
+                    <button type="button" class="home-stat-tile" onclick="document.getElementById('bucketListWrap')?.scrollIntoView({behavior:'smooth'})">
+                        <span class="home-stat-val" id="statBucketDone">0</span>
+                        <span class="home-stat-lbl">완료 버킷</span>
+                    </button>
+                    <button type="button" class="home-stat-tile" onclick="switchView('couple'); switchCoupleTab('capsules');">
+                        <span class="home-stat-val" id="statCapsulesCnt">0</span>
+                        <span class="home-stat-lbl">타임캡슐</span>
+                    </button>
+                </div>
+
+                <div class="widget-card upcoming-card grid-full-width" id="homeUpcomingWidget">
                         <div class="widget-title">
                             <div class="widget-title-left">
                                 <i class="fa-solid fa-calendar-star"></i>
@@ -252,7 +272,7 @@
                         </div>
                     </div>
 
-                <!-- 홈 미니 월간 캘린더 위젯 (v4.3) -->
+                <!-- 홈 미니 월간 캘린더 위젯 (v4.6) -->
                 <div class="widget-card home-mini-cal-card grid-full-width" id="homeMiniCalendarWidget">
                     <div class="home-mini-cal-header">
                         <div class="home-mini-cal-title-wrap">
@@ -285,7 +305,7 @@
                             <div class="profile-item">
                                 <div class="profile-avatar-wrap">
                                     <!-- [요구사항 4] 프로필 사진 클릭 시 라이트박스로 고화질 확대 뷰어 실행 -->
-                                    <img src="/icon-192.png?v=4.3" class="profile-pic" id="profile1" alt="정희원 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
+                                    <img src="/icon-192.png?v=4.6" class="profile-pic" id="profile1" alt="정희원 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
                                     <span class="profile-role-tag">히니</span>
                                     <button class="edit-badge" onclick="event.stopPropagation(); triggerSiteImgUpload('profile_1')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
                                 </div>
@@ -300,7 +320,7 @@
                             <div class="profile-item">
                                 <div class="profile-avatar-wrap">
                                     <!-- [요구사항 4] 프로필 사진 클릭 시 라이트박스로 고화질 확대 뷰어 실행 -->
-                                    <img src="/icon-192.png?v=4.3" class="profile-pic" id="profile2" alt="정효재 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
+                                    <img src="/icon-192.png?v=4.6" class="profile-pic" id="profile2" alt="정효재 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
                                     <span class="profile-role-tag">효니</span>
                                     <button class="edit-badge" onclick="event.stopPropagation(); triggerSiteImgUpload('profile_2')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
                                 </div>
@@ -469,10 +489,15 @@
         <main class="view-section" id="view-board">
             <div class="board-container">
                 <div class="board-header-row">
-                    <div class="board-tabs" style="margin-bottom: 0;">
-                        <button class="board-tab active" onclick="setBoardCategory('전체', this)">전체보기</button>
-                        <button class="board-tab" onclick="setBoardCategory('갤러리', this)"><i class="fa-regular fa-image" style="margin-right:6px;"></i>사진 갤러리</button>
-                        <button class="board-tab" onclick="setBoardCategory('일상', this)"><i class="fa-solid fa-seedling" style="margin-right:6px;"></i>자유 일상</button>
+                    <div class="board-tabs board-scroll-tabs" style="margin-bottom: 0;">
+                        <button class="board-tab active" onclick="setBoardCategory('전체', this)">전체</button>
+                        <button class="board-tab" onclick="setBoardCategory('데이트', this)">💕 데이트</button>
+                        <button class="board-tab" onclick="setBoardCategory('맛집·카페', this)">🍽️ 맛집</button>
+                        <button class="board-tab" onclick="setBoardCategory('여행', this)">✈️ 여행</button>
+                        <button class="board-tab" onclick="setBoardCategory('갤러리', this)">📸 갤러리</button>
+                        <button class="board-tab" onclick="setBoardCategory('일상', this)">🌿 일상</button>
+                        <button class="board-tab" onclick="setBoardCategory('편지', this)">💌 편지</button>
+                        <button class="board-tab" onclick="setBoardCategory('다이어리', this)">📝 다이어리</button>
                     </div>
                     <!-- 갤러리 및 자유일상 각각 2가지 보기 모드 전환기 -->
                     <div class="board-view-mode-bar" id="boardViewModeBar">
@@ -620,7 +645,7 @@
                 <!-- 상단 타이틀 & 등록 버튼 -->
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
                     <div>
-                        <h2 style="font-size: 1.8rem; font-weight: 800; font-family: 'Playfair Display', serif; color: var(--text-main);">Our Favorite Places 🗺️</h2>
+                        <h2 style="font-size: 1.8rem; font-weight: 800; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -0.025em; color: var(--text-main);">Our Favorite Places 🗺️</h2>
                         <p style="font-size: 0.92rem; color: var(--text-muted); margin-top: 4px;">가고 싶은 장소와 하고 싶은 일들을 지도와 함께 정리해보세요.</p>
                     </div>
                     <button class="btn-submit" style="width: auto; padding: 12px 22px; font-size: 0.95rem;" onclick="openAddPlaceModal()">
@@ -667,27 +692,31 @@
                 <!-- 상단 타이틀 -->
                 <div style="text-align: center; margin-bottom: 24px;">
                     <span style="font-size: 0.88rem; font-weight: 800; color: var(--primary); letter-spacing: 2px;">OUR ROMANTIC LOUNGE</span>
-                    <h2 style="font-size: 2rem; font-weight: 800; font-family: 'Playfair Display', serif; color: var(--text-main); margin-top: 4px;">둘만의 특별한 커플 공간 💖</h2>
+                    <h2 style="font-size: 2rem; font-weight: 800; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -0.025em; color: var(--text-main); margin-top: 4px;">둘만의 특별한 커플 공간 💖</h2>
                     <p style="font-size: 0.95rem; color: var(--text-muted); margin-top: 6px;">서로에 대해 더 깊이 알아가고, 소중한 추억을 선물해보세요.</p>
                 </div>
 
                 <!-- 커플존 탭 바 -->
-                <div class="planner-tab-bar" style="margin-bottom: 24px;">
+                <div class="planner-tab-bar couple-scroll-tabs" style="margin-bottom: 20px;">
                     <button class="planner-tab-btn active" id="coupleTabBtnQa" onclick="switchCoupleTab('qa', this)">
                         <i class="fa-regular fa-comments"></i>
-                        <span>💬 커플 백문백답 Q&A</span>
+                        <span>백문백답</span>
                     </button>
                     <button class="planner-tab-btn" id="coupleTabBtnCoupons" onclick="switchCoupleTab('coupons', this)">
                         <i class="fa-solid fa-ticket"></i>
-                        <span>🎟️ 쿠폰북</span>
+                        <span>쿠폰북</span>
                     </button>
                     <button class="planner-tab-btn" id="coupleTabBtnCapsules" onclick="switchCoupleTab('capsules', this)">
                         <i class="fa-solid fa-hourglass-half"></i>
-                        <span>⏳ 타임캡슐</span>
+                        <span>타임캡슐</span>
                     </button>
                     <button class="planner-tab-btn" id="coupleTabBtnRecap" onclick="switchCoupleTab('recap', this)">
                         <i class="fa-solid fa-chart-pie"></i>
-                        <span>📊 가계부·리캡</span>
+                        <span>가계부</span>
+                    </button>
+                    <button class="planner-tab-btn" id="coupleTabBtnRoulette" onclick="switchCoupleTab('roulette', this)">
+                        <i class="fa-solid fa-dice"></i>
+                        <span>룰렛</span>
                     </button>
                 </div>
 
@@ -758,6 +787,35 @@
                 </div>
 
             </div>
+        
+                <!-- [커플존 탭 5] 오늘 뭐 먹지 / 데이트 랜덤 룰렛 (v4.6) -->
+                <div id="coupleSectionRoulette" style="display: none;">
+                    <div class="widget-card roulette-card">
+                        <div class="roulette-header">
+                            <div>
+                                <h3 style="margin:0; font-size:1.1rem; font-weight:800; color:var(--text-main);">🎰 오늘 뭐 먹지? 데이트 룰렛</h3>
+                                <p style="margin:4px 0 0; font-size:0.82rem; color:var(--text-muted);">고민될 때 버튼 한 번으로 딱 정해드려요!</p>
+                            </div>
+                            <div class="roulette-preset-row">
+                                <button type="button" class="roulette-preset-btn active" data-preset="food" onclick="setRoulettePreset('food', this)">🍽️ 메뉴</button>
+                                <button type="button" class="roulette-preset-btn" data-preset="date" onclick="setRoulettePreset('date', this)">💑 데이트</button>
+                                <button type="button" class="roulette-preset-btn" data-preset="mission" onclick="setRoulettePreset('mission', this)">💝 미션</button>
+                            </div>
+                        </div>
+                        <div class="roulette-display-box" id="rouletteDisplayBox">
+                            <span id="rouletteResultText">버튼을 눌러 돌려보세요!</span>
+                        </div>
+                        <button type="button" class="btn-submit roulette-spin-btn" id="rouletteSpinBtn" onclick="spinCoupleRoulette()">
+                            <i class="fa-solid fa-shuffle"></i> 룰렛 돌리기!
+                        </button>
+                        <div class="roulette-add-row">
+                            <input type="text" id="rouletteNewItemInput" class="form-input" placeholder="후보 직접 추가 (예: 마라탕, 야경 드라이브)" onkeydown="if(event.key==='Enter'){event.preventDefault();addRouletteItem();}">
+                            <button type="button" class="btn-auth" onclick="addRouletteItem()" style="white-space:nowrap; padding:10px 16px;">추가</button>
+                        </div>
+                        <div class="roulette-chips-wrap" id="rouletteItemsList"></div>
+                    </div>
+                </div>
+
         </main>
 
         </div><!-- /.app-main-shell -->
@@ -794,23 +852,22 @@
                 <!-- [요구사항 1] 요즘 감성 시각적 카테고리 칩 선택기 -->
                 <div class="form-group">
                     <label class="form-label"><i class="fa-solid fa-shapes" style="color: var(--primary);"></i> 카테고리 선택</label>
-                    <div class="category-chip-group" id="writeCategoryChips">
-                        <div class="cat-chip-item active" data-cat="일상" onclick="selectWriteCategory('일상')">
-                            <span class="chip-icon">🌿</span>
-                            <span class="chip-text">일상 기록</span>
-                        </div>
-                        <div class="cat-chip-item" data-cat="갤러리" onclick="selectWriteCategory('갤러리')">
-                            <span class="chip-icon">📸</span>
-                            <span class="chip-text">사진 갤러리</span>
-                        </div>
-                        <div class="cat-chip-item" data-cat="다이어리" onclick="selectWriteCategory('다이어리')">
-                            <span class="chip-icon">📝</span>
-                            <span class="chip-text">다이어리</span>
-                        </div>
-                        <div class="cat-chip-item" data-cat="일정" onclick="selectWriteCategory('일정')">
-                            <span class="chip-icon">📅</span>
-                            <span class="chip-text">기념일/약속</span>
-                        </div>
+                    <div class="category-chip-group category-chip-grid-8" id="writeCategoryChips">
+                        <div class="cat-chip-item active" data-cat="일상" onclick="selectWriteCategory('일상')"><span class="chip-icon">🌿</span><span class="chip-text">일상</span></div>
+                        <div class="cat-chip-item" data-cat="데이트" onclick="selectWriteCategory('데이트')"><span class="chip-icon">💕</span><span class="chip-text">데이트</span></div>
+                        <div class="cat-chip-item" data-cat="맛집·카페" onclick="selectWriteCategory('맛집·카페')"><span class="chip-icon">🍽️</span><span class="chip-text">맛집·카페</span></div>
+                        <div class="cat-chip-item" data-cat="여행" onclick="selectWriteCategory('여행')"><span class="chip-icon">✈️</span><span class="chip-text">여행</span></div>
+                        <div class="cat-chip-item" data-cat="갤러리" onclick="selectWriteCategory('갤러리')"><span class="chip-icon">📸</span><span class="chip-text">갤러리</span></div>
+                        <div class="cat-chip-item" data-cat="다이어리" onclick="selectWriteCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></div>
+                        <div class="cat-chip-item" data-cat="편지" onclick="selectWriteCategory('편지')"><span class="chip-icon">💌</span><span class="chip-text">편지</span></div>
+                        <div class="cat-chip-item" data-cat="일정" onclick="selectWriteCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">기념일·약속</span></div>
+                    </div>
+                    <div class="write-mood-tag-row">
+                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('☀️ 맑은 날 ')">☀️ 맑음</button>
+                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('🌧️ 비 오는 날 ')">🌧️ 비</button>
+                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('🌸 설렘 가득 ')">🌸 설렘</button>
+                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('🥰 너무 행복해 ')">🥰 행복</button>
+                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('✨ 잊지 못할 순간 ')">✨ 특별함</button>
                     </div>
                     <input type="hidden" id="postCategory" value="일상">
                 </div>
@@ -969,9 +1026,28 @@
     <!-- (3.5) 둘만의 실시간 대화(채팅) 모달 -->
     <div class="modal-overlay" id="chatModal">
         <div class="modal-content chat-modal-content">
-            <div class="modal-header">
-                <h3 class="modal-title" style="display:flex; align-items:center; flex-wrap:wrap;"><i class="fa-solid fa-comments" style="color: var(--primary); margin-right:6px;"></i> 둘만의 실시간 대화 <span id="chatHeaderMePill" class="chat-header-me-pill"></span></h3>
-                <button class="btn-close" onclick="closeChatModal()"><i class="fa-solid fa-xmark"></i></button>
+            <div class="modal-header chat-modal-header">
+                <h3 class="modal-title" style="display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0;">
+                    <i class="fa-solid fa-comments" style="color: var(--primary); margin-right:2px;"></i>
+                    <span id="chatRoomTitleText">둘만의 실시간 대화</span>
+                    <span id="chatHeaderMePill" class="chat-header-me-pill"></span>
+                </h3>
+                <div class="chat-header-actions">
+                    <button type="button" class="chat-hdr-icon-btn" id="chatSearchToggleBtn" onclick="toggleChatSearchBar()" title="대화 내용 검색"><i class="fa-solid fa-magnifying-glass"></i></button>
+                    <button type="button" class="chat-hdr-icon-btn" onclick="openChatRoomSettings()" title="대화방 꾸미기 (배경·이름·글자)"><i class="fa-solid fa-palette"></i></button>
+                    <button type="button" class="btn-close" onclick="closeChatModal()" title="닫기"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+            <div id="chatSearchBar" class="chat-search-bar">
+                <i class="fa-solid fa-magnifying-glass" style="color: var(--text-muted); font-size:0.85rem;"></i>
+                <input type="text" id="chatSearchInput" placeholder="대화 내용 검색..." oninput="handleChatSearchInput()">
+                <span id="chatSearchCount" class="chat-search-count"></span>
+                <button type="button" class="icon-btn" onclick="clearChatSearch()" title="검색 닫기" style="width:26px; height:26px; font-size:0.78rem;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="chatPinnedNoticeBar" class="chat-pinned-notice">
+                <i class="fa-solid fa-thumbtack" style="color: var(--primary); flex-shrink:0;"></i>
+                <div class="chat-pinned-notice-text" id="chatPinnedNoticeText" onclick="toggleChatNoticeExpand()"></div>
+                <button type="button" class="chat-pinned-unpin-btn" onclick="unpinChatNotice()" title="공지 내리기"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div id="chatMessagesList" class="chat-messages-box">
                 <div class="cal-search-empty">대화 내용을 불러오는 중...</div>
@@ -993,10 +1069,23 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
+            <div id="chatStickerTray" class="chat-sticker-tray">
+                <button type="button" class="chat-sticker-chip" onclick="sendQuickChatSticker('💖 보고싶어!')">💖 보고싶어!</button>
+                <button type="button" class="chat-sticker-chip" onclick="sendQuickChatSticker('🥰 사랑해')">🥰 사랑해</button>
+                <button type="button" class="chat-sticker-chip" onclick="sendQuickChatSticker('🍚 밥 먹었어?')">🍚 밥 먹었어?</button>
+                <button type="button" class="chat-sticker-chip" onclick="sendQuickChatSticker('🚗 지금 출발했어!')">🚗 출발했어!</button>
+                <button type="button" class="chat-sticker-chip" onclick="sendQuickChatSticker('☕ 커피 한 잔 할래?')">☕ 커피 한 잔?</button>
+                <button type="button" class="chat-sticker-chip" onclick="sendQuickChatSticker('🥺 안아줘')">🥺 안아줘</button>
+                <button type="button" class="chat-sticker-chip" onclick="sendQuickChatSticker('😴 잘 자요 내 꿈 꿔')">😴 잘 자요</button>
+                <button type="button" class="chat-sticker-chip" onclick="sendQuickChatSticker('🎉 최고야!')">🎉 최고야!</button>
+            </div>
             <div class="chat-composer">
                 <input type="file" id="chatImageInput" accept="image/*" style="display: none;" onchange="handleChatImageSelect(event)">
-                <button type="button" class="icon-btn" onclick="document.getElementById('chatImageInput').click()" title="사진 보내기" style="width: 40px; height: 40px; flex-shrink: 0;">
+                <button type="button" class="icon-btn" onclick="document.getElementById('chatImageInput').click()" title="사진 보내기" style="width: 38px; height: 38px; flex-shrink: 0;">
                     <i class="fa-regular fa-image"></i>
+                </button>
+                <button type="button" class="icon-btn" id="chatStickerToggleBtn" onclick="toggleChatStickerTray()" title="빠른 사랑 스티커" style="width: 38px; height: 38px; flex-shrink: 0;">
+                    <i class="fa-regular fa-face-smile"></i>
                 </button>
                 <textarea id="chatMessageInput" class="chat-textarea" rows="1" placeholder="메시지를 입력하세요..." oninput="autoResizeChatInput(this); emitChatTyping()" onkeydown="handleChatInputKeydown(event)"></textarea>
                 <button type="button" id="chatSendBtn" class="chat-send-btn" onclick="sendChatMessage()" title="전송">
@@ -1010,7 +1099,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v4.3</span></h3>
+                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v4.6</span></h3>
                 <button class="btn-close" onclick="hideModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
@@ -1651,6 +1740,44 @@
     <!-- ==========================================================================
        [12. 자바스크립트 비즈니스 로직 & Z-Stack Layer Dismiss Engine]
        ========================================================================== -->
-    <script src="/app.js?v=4.3" defer></script>
+    <script src="/app.js?v=4.6" defer></script>
+
+    <!-- 대화방 꾸미기 모달 (v4.6: 배경화면·대화방 이름·글자 크기) -->
+    <div class="modal-overlay" id="chatRoomSettingsModal">
+        <div class="modal-content" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-palette" style="color: var(--primary); margin-right:6px;"></i> 대화방 꾸미기</h3>
+                <button type="button" class="btn-close" onclick="hideModal('chatRoomSettingsModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:18px;">
+                <div>
+                    <label style="display:block; font-size:0.84rem; font-weight:700; color:var(--text-sub); margin-bottom:6px;">대화방 이름 (서로 동기화)</label>
+                    <input type="text" id="chatRoomTitleInput" class="form-input" placeholder="예: 효니♥히니 비밀톡" maxlength="24">
+                </div>
+                <div>
+                    <label style="display:block; font-size:0.84rem; font-weight:700; color:var(--text-sub); margin-bottom:8px;">대화방 배경화면 선택</label>
+                    <div class="chat-wp-grid" id="chatWallpaperGrid">
+                        <button type="button" class="chat-wp-chip" data-wp="default" onclick="selectChatWallpaper('default')"><span class="wp-swatch wp-default"></span>기본 화이트</button>
+                        <button type="button" class="chat-wp-chip" data-wp="kakao" onclick="selectChatWallpaper('kakao')"><span class="wp-swatch wp-kakao"></span>스카이블루</button>
+                        <button type="button" class="chat-wp-chip" data-wp="rose" onclick="selectChatWallpaper('rose')"><span class="wp-swatch wp-rose"></span>로즈 블러쉬</button>
+                        <button type="button" class="chat-wp-chip" data-wp="lavender" onclick="selectChatWallpaper('lavender')"><span class="wp-swatch wp-lavender"></span>라벤더</button>
+                        <button type="button" class="chat-wp-chip" data-wp="mint" onclick="selectChatWallpaper('mint')"><span class="wp-swatch wp-mint"></span>민트 브리즈</button>
+                        <button type="button" class="chat-wp-chip" data-wp="dark" onclick="selectChatWallpaper('dark')"><span class="wp-swatch wp-dark"></span>미드나잇</button>
+                        <button type="button" class="chat-wp-chip" data-wp="photo" onclick="selectChatWallpaper('photo')"><span class="wp-swatch wp-photo"></span>우리 커플 사진</button>
+                    </div>
+                </div>
+                <div>
+                    <label style="display:block; font-size:0.84rem; font-weight:700; color:var(--text-sub); margin-bottom:8px;">말풍선 글자 크기</label>
+                    <div class="chat-font-size-row">
+                        <button type="button" class="chat-fs-btn" data-fs="sm" onclick="selectChatFontSize('sm')">작게</button>
+                        <button type="button" class="chat-fs-btn" data-fs="md" onclick="selectChatFontSize('md')">보통</button>
+                        <button type="button" class="chat-fs-btn" data-fs="lg" onclick="selectChatFontSize('lg')">크게</button>
+                    </div>
+                </div>
+                <button type="button" class="btn-submit" onclick="saveChatRoomSettings()"><i class="fa-solid fa-check"></i> 적용 및 저장</button>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>

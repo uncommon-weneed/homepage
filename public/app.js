@@ -333,8 +333,8 @@
             let partnerDesc = '함께 만나는 중';
             let targetPhotoKey = 'profile_1';
 
-            const defaultHiniImg = '/icon-192.png?v=4.3';
-            const defaultHyoniImg = '/icon-192.png?v=4.3';
+            const defaultHiniImg = '/icon-192.png?v=4.6';
+            const defaultHyoniImg = '/icon-192.png?v=4.6';
 
             if (isBoyfriend) {
                 // 남자친구로 접속 시 -> 여자친구의 애칭(히니)과 사진이 표시됨!
@@ -522,7 +522,7 @@
 
             if (viewId === 'home') {
                 renderHomeUpcomingSchedule();
-                try { renderHomeMiniCalendar(); } catch (_) {}
+                try { renderHomeMiniCalendar(); renderHomeStatsRibbon(); } catch (_) {}
                 renderHomePlannerSummary();
                 renderHomePlacesSummary();
                 renderHomeQaSummary();
@@ -586,8 +586,8 @@
 
             if (!Array.isArray(bannerImagesList) || bannerImagesList.length === 0) {
                 bannerImagesList = [
-                    siteSettings.banner_1 || '/icon-512.png?v=4.3',
-                    siteSettings.banner_2 || '/icon-512.png?v=4.3'
+                    siteSettings.banner_1 || '/icon-512.png?v=4.6',
+                    siteSettings.banner_2 || '/icon-512.png?v=4.6'
                 ].filter(Boolean);
             }
 
@@ -911,6 +911,7 @@
         // ================= [설정 로드 & D-Day 기념일 계산] =================
         function applySettingsToUI() {
             initBannerSlider();
+            try { applyChatRoomPreferences(); renderNextMilestone(); } catch (_) {}
             if (siteSettings.profile_1) document.getElementById('profile1').src = siteSettings.profile_1;
             if (siteSettings.profile_2) document.getElementById('profile2').src = siteSettings.profile_2;
             try {
@@ -983,7 +984,7 @@
                 if (document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
                 if (document.getElementById('view-board').classList.contains('active')) renderBoardList();
                 renderHomeUpcomingSchedule();
-                try { renderHomeMiniCalendar(); } catch (_) {}
+                try { renderHomeMiniCalendar(); renderHomeStatsRibbon(); } catch (_) {}
                 if (postsData.length > 0) localStorage.setItem('last_post_id', postsData[0].id);
                 checkUpcomingSchedule();
 
@@ -1941,7 +1942,7 @@
                 if (document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
                 if (document.getElementById('view-board').classList.contains('active')) renderBoardList();
                 renderHomeUpcomingSchedule();
-                try { renderHomeMiniCalendar(); } catch (_) {} // [요구사항 5] 홈 화면 임박 일정 상시 렌더링
+                try { renderHomeMiniCalendar(); renderHomeStatsRibbon(); } catch (_) {} // [요구사항 5] 홈 화면 임박 일정 상시 렌더링
                 if (postsData.length > 0) localStorage.setItem('last_post_id', postsData[0].id);
                 
                 checkUpcomingSchedule();
@@ -2086,7 +2087,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.3';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.6';
                         const isMulti = imgList.length > 1;
                         
                         htmlContent += `
@@ -2139,7 +2140,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.3';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.6';
                         const isMulti = imgList.length > 1;
 
                         htmlContent += `
@@ -2182,11 +2183,11 @@
                         const ccount = Array.isArray(commentsData) ? commentsData.filter(c => Number(c.post_id || c.postId) === Number(p.id)).length : 0;
                         const timeDisplay = formatPostDateTime(parts[4], parts[6]);
                         htmlContent += `
-                            <div class="post-card" onclick="openDetail(${p.id})">
+                            <div class="post-card ${getCategoryVisualMeta(parts[3]).cls}" onclick="openDetail(${p.id})">
                                 <div class="post-content-flex">
                                     <div>
                                         <div class="post-top-meta">
-                                            <span class="post-cat-badge">${parts[3] || '일상'}</span>
+                                            <span class="post-cat-badge">${getCategoryVisualMeta(parts[3]).emoji} ${escapeHtml(parts[3] || '일상')}</span>
                                             <span class="post-date"><i class="fa-regular fa-clock"></i> ${timeDisplay}</span>
                                         </div>
                                         <div class="post-title">${escapeHtml(parts[2] || '무제')}</div>
@@ -2610,87 +2611,86 @@
             const badge = document.getElementById('floatingHeartBadge');
             if (!badge) return;
 
-            // 로컬에 저장된 드래그 위치 복원
+            const clampToViewport = (x, y) => {
+                const maxW = Math.max(8, window.innerWidth - badge.offsetWidth - 8);
+                const maxH = Math.max(8, window.innerHeight - badge.offsetHeight - 8);
+                return {
+                    x: Math.max(8, Math.min(x, maxW)),
+                    y: Math.max(8, Math.min(y, maxH))
+                };
+            };
+
             const savedPos = localStorage.getItem('couple_heart_pos');
             if (savedPos) {
                 try {
                     const pos = JSON.parse(savedPos);
-                    badge.style.left = `${pos.x}px`;
-                    badge.style.top = `${pos.y}px`;
+                    const safe = clampToViewport(Number(pos.x) || 16, Number(pos.y) || 200);
+                    badge.style.left = `${safe.x}px`;
+                    badge.style.top = `${safe.y}px`;
                     badge.style.right = 'auto';
                     badge.style.transform = 'none';
-                } catch(e) {}
+                } catch (_) {}
             }
 
             const isMinimized = localStorage.getItem('couple_heart_minimized') === 'true';
             if (isMinimized) badge.classList.add('minimized');
 
-            const startDrag = (clientX, clientY) => {
+            let activePointerId = null;
+            badge.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('.floating-heart-edit-trigger')) return;
+                if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+                activePointerId = e.pointerId;
                 heartIsDragging = true;
                 heartHasMoved = false;
-                heartStartX = clientX;
-                heartStartY = clientY;
+                heartStartX = e.clientX;
+                heartStartY = e.clientY;
                 const rect = badge.getBoundingClientRect();
                 heartInitialLeft = rect.left;
                 heartInitialTop = rect.top;
                 badge.classList.add('dragging');
-            };
+                try { badge.setPointerCapture(e.pointerId); } catch (_) {}
+            });
 
-            const doDrag = (clientX, clientY) => {
-                if (!heartIsDragging) return;
-                const dx = clientX - heartStartX;
-                const dy = clientY - heartStartY;
-                if (Math.hypot(dx, dy) > 5) {
+            badge.addEventListener('pointermove', (e) => {
+                if (!heartIsDragging || activePointerId !== e.pointerId) return;
+                const dx = e.clientX - heartStartX;
+                const dy = e.clientY - heartStartY;
+                if (Math.hypot(dx, dy) > 6) {
                     heartHasMoved = true;
                 }
-                let newX = heartInitialLeft + dx;
-                let newY = heartInitialTop + dy;
-
-                // 화면 밖으로 나가지 않도록 경계 제한
-                const maxW = window.innerWidth - badge.offsetWidth - 4;
-                const maxH = window.innerHeight - badge.offsetHeight - 4;
-                newX = Math.max(4, Math.min(newX, maxW));
-                newY = Math.max(4, Math.min(newY, maxH));
-
-                badge.style.left = `${newX}px`;
-                badge.style.top = `${newY}px`;
+                if (!heartHasMoved) return;
+                const safe = clampToViewport(heartInitialLeft + dx, heartInitialTop + dy);
+                badge.style.left = `${safe.x}px`;
+                badge.style.top = `${safe.y}px`;
                 badge.style.right = 'auto';
                 badge.style.transform = 'none';
-            };
+            });
 
-            const endDrag = () => {
-                if (!heartIsDragging) return;
+            const finishPointerDrag = (e) => {
+                if (!heartIsDragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
                 heartIsDragging = false;
+                activePointerId = null;
                 badge.classList.remove('dragging');
+                try { badge.releasePointerCapture(e.pointerId); } catch (_) {}
                 if (heartHasMoved) {
                     const rect = badge.getBoundingClientRect();
-                    localStorage.setItem('couple_heart_pos', JSON.stringify({ x: rect.left, y: rect.top }));
+                    const safe = clampToViewport(rect.left, rect.top);
+                    badge.style.left = `${safe.x}px`;
+                    badge.style.top = `${safe.y}px`;
+                    localStorage.setItem('couple_heart_pos', JSON.stringify(safe));
+                    setTimeout(() => { heartHasMoved = false; }, 120);
                 }
             };
+            badge.addEventListener('pointerup', finishPointerDrag);
+            badge.addEventListener('pointercancel', finishPointerDrag);
 
-            // 마우스 이벤트 (PC)
-            badge.addEventListener('mousedown', (e) => {
-                if (e.target.closest('.floating-heart-edit-trigger')) return;
-                startDrag(e.clientX, e.clientY);
-            });
-            window.addEventListener('mousemove', (e) => {
-                if (heartIsDragging) doDrag(e.clientX, e.clientY);
-            });
-            window.addEventListener('mouseup', endDrag);
-
-            // 모바일 터치 이벤트 (스마트폰)
-            badge.addEventListener('touchstart', (e) => {
-                if (e.target.closest('.floating-heart-edit-trigger')) return;
-                const t = e.touches[0];
-                startDrag(t.clientX, t.clientY);
-            }, { passive: true });
-            window.addEventListener('touchmove', (e) => {
-                if (heartIsDragging && e.touches.length > 0) {
-                    const t = e.touches[0];
-                    doDrag(t.clientX, t.clientY);
+            window.addEventListener('resize', () => {
+                if (badge.style.left && badge.style.top) {
+                    const safe = clampToViewport(parseFloat(badge.style.left) || 16, parseFloat(badge.style.top) || 200);
+                    badge.style.left = `${safe.x}px`;
+                    badge.style.top = `${safe.y}px`;
                 }
-            }, { passive: true });
-            window.addEventListener('touchend', endDrag);
+            });
 
             // 더블 클릭(더블 탭) 시 미니멀 접기/펼치기 토글
             badge.addEventListener('dblclick', toggleHeartMinimize);
@@ -3132,7 +3132,7 @@
                             postsData = latestPosts;
                             commentsData = latestComms;
                             if (currentView === 'home') renderHomeUpcomingSchedule();
-                try { renderHomeMiniCalendar(); } catch (_) {}
+                try { renderHomeMiniCalendar(); renderHomeStatsRibbon(); } catch (_) {}
                             if (currentView === 'calendar') renderCalendar();
                             if (currentView === 'board') renderBoardList();
                             const detailModal = document.getElementById('detailModal');
@@ -4128,7 +4128,7 @@
             if (btnEl) {
                 btnEl.classList.add('active');
             } else {
-                const mapId = { qa: 'coupleTabBtnQa', coupons: 'coupleTabBtnCoupons', capsules: 'coupleTabBtnCapsules', recap: 'coupleTabBtnRecap' };
+                const mapId = { qa: 'coupleTabBtnQa', coupons: 'coupleTabBtnCoupons', capsules: 'coupleTabBtnCapsules', recap: 'coupleTabBtnRecap', roulette: 'coupleTabBtnRoulette' };
                 const targetBtn = document.getElementById(mapId[tabName]);
                 if (targetBtn) targetBtn.classList.add('active');
             }
@@ -4138,6 +4138,7 @@
                 coupons: document.getElementById('coupleSectionCoupons'),
                 capsules: document.getElementById('coupleSectionCapsules'),
                 recap: document.getElementById('coupleSectionRecap'),
+                roulette: document.getElementById('coupleSectionRoulette'),
             };
             Object.entries(sections).forEach(([k, el]) => {
                 if (el) el.style.display = (k === tabName) ? 'block' : 'none';
@@ -4826,6 +4827,8 @@
 
         function closeChatModal() {
             if (document.body.classList.contains('pc-layout-split') && window.innerWidth >= 1024 && !document.body.classList.contains('force-mobile')) {
+                isChatModalOpen = false;
+                cancelChatContext();
                 setPcLayout('default');
                 return;
             }
@@ -5028,7 +5031,13 @@
             const loadOlderBtnHtml = (chatMessages.length >= 40 && !chatNoMoreOlder)
                 ? `<button type="button" class="chat-load-older-btn" onclick="loadOlderChats()"><i class="fa-solid fa-clock-rotate-left"></i> 이전 대화 더 보기</button>`
                 : '';
-            box.innerHTML = loadOlderBtnHtml + chatMessages.map(m => {
+            const _q = (chatSearchQuery || '').trim().toLowerCase();
+            const _displayMsgs = _q
+                ? chatMessages.filter(m => !Number(m.is_deleted || 0) && String(m.message || '').toLowerCase().includes(_q))
+                : chatMessages;
+            const _cntEl = document.getElementById('chatSearchCount');
+            if (_cntEl) _cntEl.innerText = _q ? `${_displayMsgs.length}건` : '';
+            box.innerHTML = (_q ? '' : loadOlderBtnHtml) + _displayMsgs.map(m => {
                 const dateLabel = formatChatDateLabel(m.created_at);
                 const dividerHtml = (dateLabel && dateLabel !== lastDateKey)
                     ? `<div class="chat-date-divider">${dateLabel}</div>`
@@ -5085,8 +5094,8 @@
                 const senderStr = String(m.sender || '');
                 const senderIsBoy = senderStr === '효니' || senderStr === '남자친구' || senderStr.includes('효');
                 const avatarSrc = senderIsBoy
-                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.3')
-                    : (siteSettings.profile_1 || '/icon-192.png?v=4.3');
+                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.6')
+                    : (siteSettings.profile_1 || '/icon-192.png?v=4.6');
                 const senderLabel = senderIsBoy ? '효니' : (senderStr || '히니');
 
                 return `
@@ -5430,27 +5439,63 @@
             showToast(next ? '야간 다크 모드가 켜졌습니다 🌙' : '라이트 모드로 전환되었습니다 ☀️');
         }
 
+        let _splitExitTimer = null;
         function applyPcLayout(layout, save = true) {
             const valid = ['default', 'wide', 'split'].includes(layout) ? layout : 'default';
-            document.body.classList.remove('pc-layout-wide', 'pc-layout-split');
-            if (valid === 'wide') document.body.classList.add('pc-layout-wide');
-            if (valid === 'split') document.body.classList.add('pc-layout-split');
+            const chatModalEl = document.getElementById('chatModal');
+            const wasSplit = document.body.classList.contains('pc-layout-split');
+            const isPcDesktop = window.innerWidth >= 1024 && !document.body.classList.contains('force-mobile');
+
+            if (_splitExitTimer) { clearTimeout(_splitExitTimer); _splitExitTimer = null; }
             if (save) localStorage.setItem('couple_pc_layout', valid);
 
             document.querySelectorAll('#pcLayoutSwitcher .pc-layout-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.getAttribute('data-layout') === valid);
             });
 
-            if (valid === 'split' && window.innerWidth >= 1024 && !document.body.classList.contains('force-mobile')) {
+            if (valid === 'split' && isPcDesktop) {
+                isChatModalOpen = false;
+                document.body.classList.remove('pc-layout-wide');
+                if (chatModalEl) {
+                    chatModalEl.classList.remove('is-leaving', 'pc-split-leaving', 'active');
+                    chatModalEl.style.display = 'flex';
+                    if (!wasSplit) chatModalEl.classList.add('pc-split-entering');
+                }
+                document.body.classList.add('pc-layout-split');
+                if (chatModalEl && !wasSplit) {
+                    requestAnimationFrame(() => {
+                        void chatModalEl.offsetWidth;
+                        chatModalEl.classList.remove('pc-split-entering');
+                    });
+                }
+                applyChatRoomPreferences();
+                renderChatMessages(true);
                 if (user && user.fullName) {
                     loadChatMessages(0).then(() => markChatsAsRead());
                     startNotificationPolling();
                 }
-            } else if (valid !== 'split') {
-                const chatModalEl = document.getElementById('chatModal');
-                if (chatModalEl && !isChatModalOpen) {
+                return;
+            }
+
+            // Exiting split mode smoothly (1->0) without popping up as overlay modal!
+            isChatModalOpen = false;
+            document.body.classList.remove('pc-layout-wide');
+            if (valid === 'wide') document.body.classList.add('pc-layout-wide');
+
+            if (wasSplit && isPcDesktop && chatModalEl) {
+                chatModalEl.classList.remove('pc-split-entering', 'active');
+                chatModalEl.classList.add('pc-split-leaving');
+                _splitExitTimer = setTimeout(() => {
+                    _splitExitTimer = null;
+                    document.body.classList.remove('pc-layout-split');
+                    chatModalEl.classList.remove('pc-split-leaving', 'is-leaving', 'active');
                     chatModalEl.style.display = 'none';
-                    chatModalEl.classList.remove('active');
+                }, 240);
+            } else {
+                document.body.classList.remove('pc-layout-split');
+                if (chatModalEl) {
+                    chatModalEl.classList.remove('pc-split-entering', 'pc-split-leaving', 'is-leaving', 'active');
+                    chatModalEl.style.display = 'none';
                 }
             }
         }
@@ -5711,7 +5756,7 @@
     
 
         // ==========================================================================
-        // [28. v4.3: 모바일 바텀시트 스와이프 닫기 · 기분 위젯 · 타임캡슐 · 가계부/리캡 · 타이핑 인디케이터]
+        // [28. v4.6: 모바일 바텀시트 스와이프 닫기 · 기분 위젯 · 타임캡슐 · 가계부/리캡 · 타이핑 인디케이터]
         // ==========================================================================
         function initMobileSheetSwipeDismiss() {
             let activeSheet = null;
@@ -6144,7 +6189,7 @@
             }
         }
 
-        // === v4.3 즉시 로컬 미디어 복원 + 백그라운드 대표 사진 사전 예열 ===
+        // === v4.6 즉시 로컬 미디어 복원 + 백그라운드 대표 사진 사전 예열 ===
         (function hydrateCachedMediaInstantly() {
             try {
                 const raw = localStorage.getItem('our_story_media_cache_v1');
@@ -6193,7 +6238,7 @@
             else setTimeout(run, 600);
         }
 
-        // === v4.3 홈 미니 월간 캘린더 로직 ===
+        // === v4.6 홈 미니 월간 캘린더 로직 ===
         let homeMiniCalDate = new Date();
         function changeHomeMiniCalMonth(delta) {
             homeMiniCalDate = new Date(homeMiniCalDate.getFullYear(), homeMiniCalDate.getMonth() + delta, 1);
@@ -6269,4 +6314,372 @@
                 html += `<button type="button" class="${cls}" onclick="openHomeMiniCalDate('${dateStr}')"><span class="mini-cal-num">${d}</span>${dots}</button>`;
             }
             grid.innerHTML = html;
+        }
+
+        // === v4.6 메신저 대화방 꾸미기 · 검색 · 공지 고정 ===
+        let chatSearchQuery = '';
+        let _selectedChatWp = localStorage.getItem('couple_chat_wallpaper') || 'default';
+        let _selectedChatFs = localStorage.getItem('couple_chat_fontsize') || 'md';
+
+        function applyChatRoomPreferences() {
+            const titleEl = document.getElementById('chatRoomTitleText');
+            const roomTitle = (siteSettings && siteSettings.chat_room_title) || localStorage.getItem('couple_chat_room_title') || '둘만의 실시간 대화';
+            if (titleEl) titleEl.innerText = roomTitle;
+
+            const wp = (siteSettings && siteSettings.chat_wallpaper) || localStorage.getItem('couple_chat_wallpaper') || 'default';
+            _selectedChatWp = wp;
+            const fs = localStorage.getItem('couple_chat_fontsize') || 'md';
+            _selectedChatFs = fs;
+
+            const box = document.getElementById('chatMessagesList');
+            if (box) {
+                box.classList.remove('chat-wp-default', 'chat-wp-kakao', 'chat-wp-rose', 'chat-wp-lavender', 'chat-wp-mint', 'chat-wp-dark', 'chat-wp-photo');
+                box.classList.add(`chat-wp-${wp}`);
+                box.classList.remove('chat-fs-sm', 'chat-fs-md', 'chat-fs-lg');
+                box.classList.add(`chat-fs-${fs}`);
+            }
+
+            renderChatPinnedNotice();
+        }
+
+        function openChatRoomSettings() {
+            const inp = document.getElementById('chatRoomTitleInput');
+            if (inp) inp.value = (siteSettings && siteSettings.chat_room_title) || localStorage.getItem('couple_chat_room_title') || '둘만의 실시간 대화';
+            selectChatWallpaper(_selectedChatWp, false);
+            selectChatFontSize(_selectedChatFs, false);
+            showModal('chatRoomSettingsModal');
+        }
+
+        function selectChatWallpaper(wp, preview = true) {
+            _selectedChatWp = wp;
+            document.querySelectorAll('#chatWallpaperGrid .chat-wp-chip').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-wp') === wp);
+            });
+            if (preview) {
+                const box = document.getElementById('chatMessagesList');
+                if (box) {
+                    box.classList.remove('chat-wp-default', 'chat-wp-kakao', 'chat-wp-rose', 'chat-wp-lavender', 'chat-wp-mint', 'chat-wp-dark', 'chat-wp-photo');
+                    box.classList.add(`chat-wp-${wp}`);
+                }
+            }
+        }
+
+        function selectChatFontSize(fs, preview = true) {
+            _selectedChatFs = fs;
+            document.querySelectorAll('.chat-fs-btn').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-fs') === fs);
+            });
+            if (preview) {
+                const box = document.getElementById('chatMessagesList');
+                if (box) {
+                    box.classList.remove('chat-fs-sm', 'chat-fs-md', 'chat-fs-lg');
+                    box.classList.add(`chat-fs-${fs}`);
+                }
+            }
+        }
+
+        async function saveChatRoomSettings() {
+            const inp = document.getElementById('chatRoomTitleInput');
+            const newTitle = (inp ? inp.value.trim() : '') || '둘만의 실시간 대화';
+            localStorage.setItem('couple_chat_room_title', newTitle);
+            localStorage.setItem('couple_chat_wallpaper', _selectedChatWp);
+            localStorage.setItem('couple_chat_fontsize', _selectedChatFs);
+            if (siteSettings) {
+                siteSettings.chat_room_title = newTitle;
+                siteSettings.chat_wallpaper = _selectedChatWp;
+            }
+            applyChatRoomPreferences();
+            hideModal('chatRoomSettingsModal');
+            try {
+                await Promise.all([
+                    fetch('/api/settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'chat_room_title', value: newTitle }) }),
+                    fetch('/api/settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'chat_wallpaper', value: _selectedChatWp }) })
+                ]);
+            } catch (_) {}
+            showToast('대화방 꾸미기가 저장되었습니다 🎨');
+        }
+
+        function toggleChatSearchBar() {
+            const bar = document.getElementById('chatSearchBar');
+            const btn = document.getElementById('chatSearchToggleBtn');
+            const inp = document.getElementById('chatSearchInput');
+            if (!bar) return;
+            const opening = !bar.classList.contains('open');
+            bar.classList.toggle('open', opening);
+            if (btn) btn.classList.toggle('active', opening);
+            if (opening && inp) {
+                setTimeout(() => inp.focus(), 120);
+            } else {
+                chatSearchQuery = '';
+                if (inp) inp.value = '';
+                renderChatMessages(false);
+            }
+        }
+
+        function handleChatSearchInput() {
+            const inp = document.getElementById('chatSearchInput');
+            chatSearchQuery = inp ? inp.value : '';
+            renderChatMessages(false);
+        }
+
+        function clearChatSearch() {
+            const bar = document.getElementById('chatSearchBar');
+            const btn = document.getElementById('chatSearchToggleBtn');
+            const inp = document.getElementById('chatSearchInput');
+            chatSearchQuery = '';
+            if (inp) inp.value = '';
+            if (bar) bar.classList.remove('open');
+            if (btn) btn.classList.remove('active');
+            renderChatMessages(false);
+        }
+
+        function renderChatPinnedNotice() {
+            const bar = document.getElementById('chatPinnedNoticeBar');
+            const txt = document.getElementById('chatPinnedNoticeText');
+            if (!bar || !txt) return;
+            const raw = (siteSettings && siteSettings.chat_pinned_notice) || '';
+            if (!raw.trim()) {
+                bar.classList.remove('visible', 'expanded');
+                txt.innerText = '';
+                return;
+            }
+            txt.innerText = raw;
+            bar.classList.add('visible');
+        }
+
+        function toggleChatNoticeExpand() {
+            const bar = document.getElementById('chatPinnedNoticeBar');
+            if (bar) bar.classList.toggle('expanded');
+        }
+
+        async function pinChatMessage(id) {
+            const target = (chatMessages || []).find(m => Number(m.id) === Number(id));
+            if (!target || Number(target.is_deleted || 0) === 1) return;
+            const text = `${target.sender || '우리'}: ${target.message || '사진 📸'}`.slice(0, 140);
+            if (siteSettings) siteSettings.chat_pinned_notice = text;
+            renderChatPinnedNotice();
+            try {
+                await fetch('/api/settings', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: 'chat_pinned_notice', value: text })
+                });
+            } catch (_) {}
+            showToast('채팅방 상단 공지로 고정했습니다 📌');
+        }
+
+        async function unpinChatNotice() {
+            if (siteSettings) siteSettings.chat_pinned_notice = '';
+            renderChatPinnedNotice();
+            try {
+                await fetch('/api/settings', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: 'chat_pinned_notice', value: '' })
+                });
+            } catch (_) {}
+            showToast('상단 공지를 내렸습니다.');
+        }
+
+        // === v4.6 다음 기념일 자동 D-Day 마일스톤 계산 ===
+        function renderNextMilestone() {
+            const chip = document.getElementById('homeNextMilestoneChip');
+            if (!chip) return;
+            const startStr = (siteSettings && siteSettings.start_date) || '2025-01-01';
+            const parts = String(startStr).split('-').map(Number);
+            if (parts.length !== 3 || !parts[0]) { chip.style.display = 'none'; return; }
+            const start = new Date(parts[0], parts[1] - 1, parts[2]);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const elapsed = Math.floor((today - start) / 86400000) + 1;
+
+            const candidates = [];
+            // Next 100-day milestone
+            const next100 = Math.max(100, Math.ceil(elapsed / 100) * 100);
+            const next100DaysLeft = next100 - elapsed;
+            candidates.push({ label: `${next100}일`, daysLeft: next100DaysLeft });
+
+            // Next yearly anniversary
+            for (let y = 1; y <= 20; y++) {
+                const anniv = new Date(parts[0] + y, parts[1] - 1, parts[2]);
+                const diff = Math.round((anniv - today) / 86400000);
+                if (diff >= 0) {
+                    candidates.push({ label: `${y}주년`, daysLeft: diff });
+                    break;
+                }
+            }
+            candidates.sort((a, b) => a.daysLeft - b.daysLeft);
+            const best = candidates[0];
+            if (!best) { chip.style.display = 'none'; return; }
+            chip.style.display = 'inline-flex';
+            chip.innerText = best.daysLeft === 0
+                ? `🎉 오늘은 ${best.label} 기념일이에요!`
+                : `✨ ${best.label}까지 D-${best.daysLeft}`;
+        }
+
+        // === v4.6 커플 데이트 & 메뉴 랜덤 룰렛 ===
+        const DEFAULT_ROULETTE_PRESETS = {
+            food: ['삼겹살 🥓', '초밥·스시 🍣', '마라탕 🍲', '파스타·피자 🍝', '치킨 🍗', '떡볶이 🌶️', '샤브샤브 🥘', '국밥·수육 🥣'],
+            date: ['영화관 데이트 🎬', '한강·바다 드라이브 🚗', '예쁜 카페 투어 ☕', '전시회·팝업스토어 🖼️', '만화카페·보드게임 🎲', '야시장·산책 🌙'],
+            mission: ['10분 동안 어깨 안마 💆', '서로 칭찬 3가지 말하기 💖', '오늘 커피 사주기 ☕', '인생네컷 찍기 📸', '손잡고 산책하기 🤝']
+        };
+        let currentRoulettePreset = 'food';
+        let _isRouletteSpinning = false;
+
+        function getRouletteStore() {
+            try {
+                const raw = localStorage.getItem('couple_roulette_store_v1');
+                if (raw) return JSON.parse(raw);
+            } catch (_) {}
+            return JSON.parse(JSON.stringify(DEFAULT_ROULETTE_PRESETS));
+        }
+
+        function saveRouletteStore(store) {
+            try { localStorage.setItem('couple_roulette_store_v1', JSON.stringify(store)); } catch (_) {}
+        }
+
+        function setRoulettePreset(preset, btnEl) {
+            currentRoulettePreset = preset;
+            document.querySelectorAll('.roulette-preset-btn').forEach(b => {
+                b.classList.toggle('active', b.getAttribute('data-preset') === preset);
+            });
+            renderRouletteItems();
+        }
+
+        function renderRouletteItems() {
+            const wrap = document.getElementById('rouletteItemsList');
+            if (!wrap) return;
+            const store = getRouletteStore();
+            const items = store[currentRoulettePreset] || DEFAULT_ROULETTE_PRESETS[currentRoulettePreset] || [];
+            wrap.innerHTML = items.map((item, idx) => `
+                <span class="roulette-item-chip">
+                    ${escapeHtml(item)}
+                    <button type="button" onclick="removeRouletteItem(${idx})" title="삭제"><i class="fa-solid fa-xmark"></i></button>
+                </span>
+            `).join('');
+        }
+
+        function addRouletteItem() {
+            const inp = document.getElementById('rouletteNewItemInput');
+            const val = inp ? inp.value.trim() : '';
+            if (!val) return;
+            const store = getRouletteStore();
+            if (!Array.isArray(store[currentRoulettePreset])) store[currentRoulettePreset] = [];
+            store[currentRoulettePreset].push(val);
+            saveRouletteStore(store);
+            if (inp) inp.value = '';
+            renderRouletteItems();
+        }
+
+        function removeRouletteItem(idx) {
+            const store = getRouletteStore();
+            const list = store[currentRoulettePreset] || [];
+            if (list.length <= 2) { showToast('최소 2개 이상의 후보가 필요해요!'); return; }
+            list.splice(idx, 1);
+            saveRouletteStore(store);
+            renderRouletteItems();
+        }
+
+        function spinCoupleRoulette() {
+            if (_isRouletteSpinning) return;
+            const store = getRouletteStore();
+            const items = store[currentRoulettePreset] || [];
+            if (items.length === 0) { showToast('후보를 먼저 추가해 주세요!'); return; }
+            _isRouletteSpinning = true;
+            const box = document.getElementById('rouletteDisplayBox');
+            const resEl = document.getElementById('rouletteResultText');
+            const btn = document.getElementById('rouletteSpinBtn');
+            if (box) box.classList.add('spinning');
+            if (btn) btn.disabled = true;
+
+            let step = 0;
+            const totalSteps = 18;
+            const winner = items[Math.floor(Math.random() * items.length)];
+            const tick = () => {
+                step++;
+                if (resEl) {
+                    resEl.innerText = step >= totalSteps ? `🎉 ${winner}` : items[Math.floor(Math.random() * items.length)];
+                }
+                if (step < totalSteps) {
+                    const delay = 45 + Math.pow(step, 1.55) * 4;
+                    setTimeout(tick, delay);
+                } else {
+                    _isRouletteSpinning = false;
+                    if (box) box.classList.remove('spinning');
+                    if (btn) btn.disabled = false;
+                    showToast(`오늘의 선택: ${winner}`);
+                }
+            };
+            tick();
+        }
+
+        // === v4.6 카테고리별 비주얼 테마 · 빠른 태그 · 홈 통계 리본 · 퀵 스티커 ===
+        function getCategoryVisualMeta(rawCat) {
+            const c = String(rawCat || '일상').trim();
+            if (c.includes('데이트')) return { cls: 'cat-theme-date', emoji: '💕' };
+            if (c.includes('맛집') || c.includes('카페')) return { cls: 'cat-theme-food', emoji: '🍽️' };
+            if (c.includes('여행')) return { cls: 'cat-theme-travel', emoji: '✈️' };
+            if (c.includes('갤러리')) return { cls: 'cat-theme-gallery', emoji: '📸' };
+            if (c.includes('다이어리')) return { cls: 'cat-theme-diary', emoji: '📝' };
+            if (c.includes('편지')) return { cls: 'cat-theme-letter', emoji: '💌' };
+            if (c.includes('일정') || c.includes('기념일')) return { cls: 'cat-theme-schedule', emoji: '📅' };
+            return { cls: 'cat-theme-daily', emoji: '🌿' };
+        }
+
+        function appendWriteTag(tagText) {
+            const ta = document.getElementById('postContent');
+            if (!ta) return;
+            const cur = ta.value || '';
+            ta.value = cur ? `${cur.trimEnd()}
+${tagText}` : tagText;
+            ta.focus();
+        }
+
+        function renderHomeStatsRibbon() {
+            const postsEl = document.getElementById('statTotalPosts');
+            const photosEl = document.getElementById('statTotalPhotos');
+            const bucketEl = document.getElementById('statBucketDone');
+            const capEl = document.getElementById('statCapsulesCnt');
+            if (!postsEl) return;
+
+            const totalPosts = Array.isArray(postsData) ? postsData.length : 0;
+            let totalPhotos = 0;
+            (postsData || []).forEach(p => {
+                const list = typeof parseImageUrls === 'function' ? parseImageUrls(p.image_url) : [];
+                totalPhotos += list.length;
+            });
+            let bucketDone = 0;
+            try {
+                const bRaw = siteSettings && siteSettings.bucket_list;
+                const bArr = typeof bRaw === 'string' ? JSON.parse(bRaw) : (Array.isArray(bRaw) ? bRaw : []);
+                bucketDone = bArr.filter(x => x && x.done).length;
+            } catch (_) {}
+            const capCnt = Array.isArray(capsulesData) ? capsulesData.length : 0;
+
+            postsEl.innerText = `${totalPosts}`;
+            if (photosEl) photosEl.innerText = `${totalPhotos}`;
+            if (bucketEl) bucketEl.innerText = `${bucketDone}`;
+            if (capEl) capEl.innerText = `${capCnt}`;
+        }
+
+        function toggleChatStickerTray() {
+            const tray = document.getElementById('chatStickerTray');
+            const btn = document.getElementById('chatStickerToggleBtn');
+            if (!tray) return;
+            const open = !tray.classList.contains('open');
+            tray.classList.toggle('open', open);
+            if (btn) btn.classList.toggle('active', open);
+        }
+
+        function sendQuickChatSticker(text) {
+            const inp = document.getElementById('chatMessageInput');
+            if (!inp) return;
+            inp.value = text;
+            const tray = document.getElementById('chatStickerTray');
+            const btn = document.getElementById('chatStickerToggleBtn');
+            if (tray) tray.classList.remove('open');
+            if (btn) btn.classList.remove('active');
+            sendChatMessage();
         }

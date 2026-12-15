@@ -198,7 +198,7 @@
             box-shadow: var(--shadow-xs);
         }
         .header-title-text {
-            font-family: 'Playfair Display', serif;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; letter-spacing: -0.025em;
             font-size: 1.35rem;
             font-weight: 800;
             letter-spacing: -0.5px;
@@ -498,7 +498,7 @@
             animation: pulseHeart 2s infinite ease-in-out;
         }
         .auth-card h1 {
-            font-family: 'Playfair Display', serif;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; letter-spacing: -0.025em;
             font-size: 1.8rem;
             font-weight: 800;
             color: var(--text-main);
@@ -635,7 +635,7 @@
         .dday-num {
             font-size: 4.2rem;
             font-weight: 800;
-            font-family: 'Playfair Display', serif;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; letter-spacing: -0.025em;
             line-height: 1.05;
             margin-bottom: 8px;
             letter-spacing: -1px;
@@ -934,7 +934,7 @@
         .cal-month-title {
             font-size: 2rem;
             font-weight: 800;
-            font-family: 'Playfair Display', serif;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; letter-spacing: -0.025em;
             letter-spacing: -0.5px;
             color: var(--text-main);
         }
@@ -6174,4 +6174,664 @@ body.dark-mode .capsule-letter-paper {
 }
 .mini-cal-cell.is-today .mini-cal-dot {
     background: #fff;
+}
+
+/* === v4.4 Silky Motion Physics & Smooth 2-Column Split Chat (0->1->0) === */
+:root {
+    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+.app-main-shell {
+    transition: padding-right 0.36s var(--ease-spring), max-width 0.32s var(--ease-spring);
+}
+.fab {
+    transition: right 0.36s var(--ease-spring), transform 0.22s var(--ease-spring), box-shadow 0.22s ease;
+}
+@media (min-width: 1024px) {
+    body.pc-layout-split:not(.force-mobile) #chatModal {
+        transition: transform 0.34s var(--ease-spring), opacity 0.26s ease !important;
+        transform: translateX(0) !important;
+        will-change: transform, opacity;
+    }
+    body.pc-layout-split:not(.force-mobile) #chatModal.pc-split-entering {
+        transform: translateX(100%) !important;
+        opacity: 0 !important;
+    }
+    body.pc-layout-split:not(.force-mobile) #chatModal.pc-split-leaving {
+        transform: translateX(100%) !important;
+        opacity: 0 !important;
+        transition: transform 0.24s var(--ease-exit), opacity 0.2s ease !important;
+    }
+}
+
+/* Floating Heart Draggable Polish (Mouse + Touch) */
+.floating-heart-badge {
+    touch-action: none !important;
+    -webkit-user-select: none;
+    user-select: none;
+    will-change: left, top, transform;
+}
+.floating-heart-badge.dragging {
+    cursor: grabbing !important;
+    transform: scale(1.1) !important;
+    box-shadow: 0 18px 38px rgba(255, 117, 130, 0.34) !important;
+    transition: box-shadow 0.18s ease, transform 0.16s var(--ease-spring) !important;
+}
+
+/* Chat Header Tools, Search Bar & Pinned Notice (0->1->0) */
+.chat-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.chat-hdr-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-sub);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.86rem;
+    transition: background 0.18s ease, color 0.18s ease, transform 0.14s var(--ease-spring);
+}
+.chat-hdr-icon-btn:hover, .chat-hdr-icon-btn.active {
+    background: var(--primary-light, rgba(255, 107, 139, 0.16));
+    color: var(--primary);
+}
+.chat-hdr-icon-btn:active { transform: scale(0.92); }
+
+.chat-search-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    background: var(--bg-soft, #f8fafc);
+    border-bottom: 1px solid transparent;
+    transition: max-height 0.28s var(--ease-spring), opacity 0.22s ease, padding 0.26s var(--ease-spring), border-color 0.22s ease;
+}
+.chat-search-bar.open {
+    max-height: 56px;
+    opacity: 1;
+    padding: 8px 14px;
+    border-bottom-color: var(--border-light);
+}
+.chat-search-bar input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-size: 0.88rem;
+    outline: none;
+}
+.chat-search-count {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--primary);
+    white-space: nowrap;
+}
+
+.chat-pinned-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 0 14px;
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    background: rgba(255, 107, 139, 0.08);
+    border-bottom: 1px solid transparent;
+    transition: max-height 0.28s var(--ease-spring), opacity 0.22s ease, padding 0.26s var(--ease-spring);
+}
+.chat-pinned-notice.visible {
+    max-height: 120px;
+    opacity: 1;
+    padding: 9px 14px;
+    border-bottom-color: rgba(255, 107, 139, 0.2);
+}
+.chat-pinned-notice-text {
+    flex: 1;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    line-height: 1.4;
+}
+.chat-pinned-notice.expanded .chat-pinned-notice-text {
+    white-space: normal;
+}
+.chat-pinned-unpin-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 2px 4px;
+    font-size: 0.78rem;
+}
+
+/* Chat Wallpapers (7 themes) */
+#chatMessagesList {
+    transition: background 0.3s ease;
+}
+#chatMessagesList.chat-wp-kakao { background: #bacee0 !important; }
+#chatMessagesList.chat-wp-rose { background: linear-gradient(160deg, #fff1f2 0%, #ffe4e6 100%) !important; }
+#chatMessagesList.chat-wp-lavender { background: linear-gradient(160deg, #f5f3ff 0%, #ede9fe 100%) !important; }
+#chatMessagesList.chat-wp-mint { background: linear-gradient(160deg, #ecfdf5 0%, #d1fae5 100%) !important; }
+#chatMessagesList.chat-wp-dark { background: #0f172a !important; color: #e2e8f0; }
+#chatMessagesList.chat-wp-photo {
+    background-image: linear-gradient(rgba(255,255,255,0.68), rgba(255,255,255,0.74)), url('/icon-512.png?v=4.4') !important;
+    background-size: cover !important;
+    background-position: center !important;
+}
+body.dark-mode #chatMessagesList.chat-wp-photo {
+    background-image: linear-gradient(rgba(15,23,42,0.72), rgba(15,23,42,0.78)), url('/icon-512.png?v=4.4') !important;
+}
+
+/* Chat Font Sizes */
+#chatMessagesList.chat-fs-sm .chat-bubble { font-size: 0.82rem; }
+#chatMessagesList.chat-fs-md .chat-bubble { font-size: 0.92rem; }
+#chatMessagesList.chat-fs-lg .chat-bubble { font-size: 1.05rem; }
+
+/* Chat Room Settings Picker UI */
+.chat-wp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+.chat-wp-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border-light);
+    background: var(--bg-card, #fff);
+    color: var(--text-main);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.18s ease, transform 0.14s var(--ease-spring), background 0.18s ease;
+}
+.chat-wp-chip.active {
+    border-color: var(--primary);
+    background: var(--primary-light, rgba(255, 107, 139, 0.12));
+}
+.chat-wp-chip:active { transform: scale(0.96); }
+.wp-swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid rgba(15,23,42,0.12);
+    flex-shrink: 0;
+}
+.wp-default { background: #ffffff; }
+.wp-kakao { background: #bacee0; }
+.wp-rose { background: linear-gradient(135deg, #fff1f2, #fda4af); }
+.wp-lavender { background: linear-gradient(135deg, #f5f3ff, #c4b5fd); }
+.wp-mint { background: linear-gradient(135deg, #ecfdf5, #6ee7b7); }
+.wp-dark { background: #0f172a; }
+.wp-photo { background: url('/icon-192.png?v=4.4') center/cover; }
+
+.chat-font-size-row {
+    display: flex;
+    gap: 8px;
+}
+.chat-fs-btn {
+    flex: 1;
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border-light);
+    background: var(--bg-card, #fff);
+    color: var(--text-main);
+    font-weight: 700;
+    font-size: 0.84rem;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.chat-fs-btn.active {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+}
+
+/* Home Next Anniversary Milestone Chip */
+.home-milestone-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+}
+
+/* Couple Roulette Styles */
+.roulette-card {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.roulette-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.roulette-preset-row {
+    display: flex;
+    gap: 6px;
+}
+.roulette-preset-btn {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-soft, #f8fafc);
+    color: var(--text-sub);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s var(--ease-spring);
+}
+.roulette-preset-btn.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+}
+.roulette-display-box {
+    min-height: 86px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(255, 107, 139, 0.12), rgba(56, 189, 248, 0.12));
+    border: 1.5px dashed rgba(255, 107, 139, 0.38);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    text-align: center;
+    font-size: 1.35rem;
+    font-weight: 900;
+    color: var(--text-main);
+    transition: transform 0.18s var(--ease-spring);
+}
+.roulette-display-box.spinning {
+    transform: scale(1.03);
+}
+.roulette-add-row {
+    display: flex;
+    gap: 8px;
+}
+.roulette-chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.roulette-item-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: var(--bg-soft, rgba(148,163,184,0.12));
+    color: var(--text-main);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.roulette-item-chip button {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0 2px;
+    font-size: 0.75rem;
+}
+
+/* === v4.4 Flip6 120Hz GPU-Composited Motion & Zero-Shift Mobile Calendar === */
+html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+}
+button, a, .nav-item, .cal-cell, .mini-cal-cell, .post-card, .gallery-card-insta, .widget-card, .cat-chip-item, .planner-tab-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Lock calendar cells rock-solid (ZERO jitter/movement on mobile tap!) */
+.cal-grid, .home-mini-cal-grid {
+    contain: layout style;
+}
+.cal-cell {
+    transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
+    transform: none !important;
+    will-change: auto;
+    contain: layout style paint;
+}
+.cal-cell:hover, .cal-cell:active, .cal-cell.selected {
+    transform: none !important;
+}
+.cal-cell.selected {
+    background: rgba(255, 107, 139, 0.12) !important;
+    border-color: var(--primary, #ff6b8b) !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 107, 139, 0.25) !important;
+}
+.mini-cal-cell {
+    transition: background-color 0.15s ease, color 0.15s ease !important;
+    transform: none !important;
+}
+.mini-cal-cell:active {
+    transform: none !important;
+    background: rgba(255, 107, 139, 0.18) !important;
+}
+
+/* Smooth GPU-only 120Hz press feedback (no layout shift, no stuck mobile hover) */
+@media (hover: none) and (pointer: coarse) {
+    .post-card:hover, .gallery-card-insta:hover, .widget-card:hover, .upcoming-item-card:hover {
+        transform: none !important;
+    }
+}
+.btn-submit, .btn-auth, .nav-item, .planner-tab-btn, .icon-btn, .btn-close, .chat-hdr-icon-btn, .pc-layout-btn, .mood-status-pill, .fab {
+    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.16s ease, background-color 0.18s ease !important;
+    will-change: transform;
+}
+.btn-submit:active, .btn-auth:active, .planner-tab-btn:active, .icon-btn:active, .btn-close:active, .chat-hdr-icon-btn:active, .pc-layout-btn:active, .mood-status-pill:active, .fab:active {
+    transform: scale3d(0.96, 0.96, 1) !important;
+}
+.nav-item:active {
+    transform: scale3d(0.92, 0.92, 1) !important;
+}
+
+/* GPU-accelerated 120Hz modal, sheet, toast & view transitions */
+.modal-overlay {
+    will-change: opacity;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+}
+.modal-overlay .modal-content {
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.view-section {
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+}
+.cal-slide-panel {
+    will-change: max-height, opacity, transform;
+    transition: max-height 0.34s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.24s ease,
+                transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+                margin-top 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.zara-toast {
+    will-change: transform, opacity;
+    transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s ease !important;
+}
+
+/* === v4.6 Modern Pretendard Typography, Korean Word-Break & Anti-Wrap Polish === */
+body, h1, h2, h3, h4, p, span, button, input, textarea, select {
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+h1, h2, h3, h4, p, .post-title, .post-preview, .modal-title, .home-mini-cal-sub, .upcoming-title {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+}
+h1, h2, h3, .modal-title, .post-title {
+    letter-spacing: -0.028em;
+}
+button, .planner-tab-btn, .board-tab, .nav-item span, .post-cat-badge, .dday-badge, .home-milestone-chip, .mood-status-pill, .mini-cal-today-btn, .mini-cal-full-btn, .roulette-preset-btn {
+    white-space: nowrap;
+}
+
+/* Single-line Smooth Horizontal Scroll Tabs on Mobile (Couple Zone & Story Board) */
+.couple-scroll-tabs, .board-scroll-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px !important;
+}
+.couple-scroll-tabs::-webkit-scrollbar, .board-scroll-tabs::-webkit-scrollbar {
+    display: none;
+}
+.couple-scroll-tabs .planner-tab-btn {
+    flex: 1 0 auto;
+    white-space: nowrap !important;
+    padding: 10px 13px !important;
+    font-size: 0.86rem !important;
+    gap: 6px !important;
+}
+.board-scroll-tabs .board-tab {
+    flex: 0 0 auto;
+    white-space: nowrap !important;
+    padding: 8px 14px !important;
+    font-size: 0.84rem !important;
+}
+@media (max-width: 640px) {
+    .couple-scroll-tabs .planner-tab-btn {
+        flex: 0 0 auto !important;
+        padding: 9px 13px !important;
+        font-size: 0.82rem !important;
+    }
+    .couple-container h2 {
+        font-size: 1.48rem !important;
+    }
+    .home-mini-cal-header {
+        align-items: flex-start;
+    }
+    .home-mini-cal-title {
+        font-size: 0.96rem !important;
+    }
+    .nav-item span {
+        font-size: 0.7rem !important;
+    }
+}
+
+/* === v4.6 Tactile Native-App Volume & Depth (Elevated Surface System) === */
+.widget-card, .post-card, .gallery-card-insta, .cal-grid, .cal-slide-panel {
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 12px 28px -10px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+    border: 1px solid rgba(148, 163, 184, 0.2) !important;
+}
+body.dark-mode .widget-card, body.dark-mode .post-card, body.dark-mode .gallery-card-insta, body.dark-mode .cal-grid {
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(148, 163, 184, 0.16) !important;
+}
+.btn-submit {
+    box-shadow: 0 6px 18px -4px rgba(255, 107, 139, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+}
+.bottom-nav {
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+/* === v4.6 Home 4-KPI Memory Summary Ribbon === */
+.home-stats-ribbon {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+.home-stat-tile {
+    background: var(--bg-card, #ffffff);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 16px;
+    padding: 12px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 8px 20px -8px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition: transform 0.16s var(--ease-spring), border-color 0.18s ease;
+}
+.home-stat-tile:active { transform: scale3d(0.95, 0.95, 1); }
+.home-stat-val {
+    font-size: 1.15rem;
+    font-weight: 900;
+    color: var(--primary, #ff6b8b);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+}
+.home-stat-lbl {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* === v4.6 8-Category Write Grid & Quick Mood Tags === */
+.category-chip-grid-8 {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 7px !important;
+}
+.category-chip-grid-8 .cat-chip-item {
+    padding: 9px 4px !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+    border-radius: 13px !important;
+}
+.category-chip-grid-8 .chip-icon {
+    font-size: 1.15rem !important;
+}
+.category-chip-grid-8 .chip-text {
+    font-size: 0.74rem !important;
+    white-space: nowrap !important;
+}
+.write-mood-tag-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    margin-top: 9px;
+    padding-bottom: 2px;
+}
+.write-mood-tag-row::-webkit-scrollbar { display: none; }
+.write-mood-tag-btn {
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: var(--bg-soft, #f8fafc);
+    color: var(--text-sub);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.16s ease, transform 0.14s var(--ease-spring);
+}
+.write-mood-tag-btn:active { transform: scale3d(0.94, 0.94, 1); background: var(--primary-light); color: var(--primary); }
+
+/* === v4.6 Distinct Category Visual Themes on Story Feed Cards === */
+.post-card {
+    position: relative;
+    overflow: hidden;
+    border-left: 4px solid var(--primary, #ff6b8b) !important;
+}
+.post-card.cat-theme-daily {
+    border-left-color: #10b981 !important;
+    background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%) !important;
+}
+.post-card.cat-theme-daily .post-cat-badge { background: rgba(16, 185, 129, 0.14) !important; color: #047857 !important; }
+
+.post-card.cat-theme-date {
+    border-left-color: #ff6b8b !important;
+    background: linear-gradient(135deg, #ffffff 0%, #fff1f2 100%) !important;
+}
+.post-card.cat-theme-date .post-cat-badge { background: rgba(255, 107, 139, 0.15) !important; color: #e11d48 !important; }
+
+.post-card.cat-theme-food {
+    border-left-color: #f59e0b !important;
+    background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%) !important;
+}
+.post-card.cat-theme-food .post-cat-badge { background: rgba(245, 158, 11, 0.16) !important; color: #b45309 !important; }
+
+.post-card.cat-theme-travel {
+    border-left-color: #0ea5e9 !important;
+    background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%) !important;
+}
+.post-card.cat-theme-travel .post-cat-badge { background: rgba(14, 165, 233, 0.15) !important; color: #0369a1 !important; }
+
+.post-card.cat-theme-gallery {
+    border-left-color: #fb7185 !important;
+    background: linear-gradient(135deg, #ffffff 0%, #fff5f5 100%) !important;
+}
+.post-card.cat-theme-gallery .post-cat-badge { background: rgba(251, 113, 133, 0.15) !important; color: #be123c !important; }
+
+.post-card.cat-theme-diary {
+    border-left-color: #8b5cf6 !important;
+    background: linear-gradient(135deg, #ffffff 0%, #f5f3ff 100%) !important;
+}
+.post-card.cat-theme-diary .post-cat-badge { background: rgba(139, 92, 246, 0.15) !important; color: #6d28d9 !important; }
+
+.post-card.cat-theme-letter {
+    border-left-color: #ec4899 !important;
+    background: linear-gradient(135deg, #fffafd 0%, #fce7f3 100%) !important;
+}
+.post-card.cat-theme-letter .post-cat-badge { background: rgba(236, 72, 153, 0.16) !important; color: #be185d !important; }
+
+.post-card.cat-theme-schedule {
+    border-left-color: #6366f1 !important;
+    background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%) !important;
+}
+.post-card.cat-theme-schedule .post-cat-badge { background: rgba(99, 102, 241, 0.15) !important; color: #4338ca !important; }
+
+body.dark-mode .post-card[class*="cat-theme-"] {
+    background: var(--bg-card, #1e293b) !important;
+}
+
+/* === v4.6 Chat Quick Love Sticker Tray (0->1->0) === */
+.chat-sticker-tray {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    padding: 0 12px;
+    max-height: 0;
+    opacity: 0;
+    overflow-y: hidden;
+    background: var(--bg-soft, #f8fafc);
+    border-top: 1px solid transparent;
+    transition: max-height 0.26s var(--ease-spring), opacity 0.2s ease, padding 0.24s var(--ease-spring), border-color 0.2s ease;
+}
+.chat-sticker-tray::-webkit-scrollbar { display: none; }
+.chat-sticker-tray.open {
+    max-height: 54px;
+    opacity: 1;
+    padding: 8px 12px;
+    border-top-color: var(--border-light);
+}
+.chat-sticker-chip {
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 107, 139, 0.25);
+    background: var(--bg-card, #ffffff);
+    color: var(--text-main);
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: transform 0.14s var(--ease-spring), background 0.16s ease;
+}
+.chat-sticker-chip:active {
+    transform: scale3d(0.93, 0.93, 1);
+    background: var(--primary-light);
 }
