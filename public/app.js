@@ -112,9 +112,17 @@
 
         function applyViewMode(mode) {
             currentViewMode = mode;
+            document.body.classList.add('mode-switching');
             document.body.classList.remove('force-pc', 'force-mobile');
             if (mode === 'pc') document.body.classList.add('force-pc');
             if (mode === 'mobile') document.body.classList.add('force-mobile');
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    document.body.classList.remove('mode-switching');
+                    if (typeof _liveMap !== 'undefined' && _liveMap) _liveMap.invalidateSize();
+                    if (typeof _destLeafletMap !== 'undefined' && _destLeafletMap) _destLeafletMap.invalidateSize();
+                });
+            });
 
             const quickBtn = document.getElementById('quickViewModeBtn');
             if (quickBtn) {
@@ -4187,13 +4195,16 @@
             } catch(e) {}
         }
 
+        function setPlaceUnifiedStatus(status, btnEl) {
+            currentPlaceStatusFilter = status || 'all';
+            document.querySelectorAll('.places-unified-tabs .place-status-tab').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            renderPlacesList();
+        }
+
         function setPlaceCategoryFilter(cat, btnEl) {
             currentPlaceCatFilter = cat;
-            document.querySelectorAll('.places-filter-bar .place-cat-chip').forEach(b => {
-                if (!b.innerText.includes('가고') && !b.innerText.includes('다녀')) {
-                    b.classList.remove('active');
-                }
-            });
+            document.querySelectorAll('#placesSubcatStrip .place-sub-chip').forEach(b => b.classList.remove('active'));
             if (btnEl) btnEl.classList.add('active');
             renderPlacesList();
         }
@@ -4258,9 +4269,30 @@
             }
 
             grid.innerHTML = filtered.map(p => {
-                const searchQ = encodeURIComponent(p.name || '');
-                const mapSearchUrl = p.naver_map_url || `https://map.naver.com/p/search/${searchQ}`;
-                const mapDirUrl = `https://map.naver.com/p/directions/-,,-,/${encodeURIComponent(p.address || p.name)}`;
+                const parsedNote = (typeof extractPlaceCoordsMeta === 'function') ? extractPlaceCoordsMeta(p.notes || '') : { text: p.notes || '', lat: null, lng: null };
+                const pLat = Number.isFinite(Number(p.lat)) ? Number(p.lat) : parsedNote.lat;
+                const pLng = Number.isFinite(Number(p.lng)) ? Number(p.lng) : parsedNote.lng;
+                const hasCoords = Number.isFinite(pLat) && Number.isFinite(pLng);
+                const searchQ = encodeURIComponent(p.address || p.name || '');
+                const mapSearchUrl = p.naver_map_url || (hasCoords ? `https://map.naver.com/v5/?c=${pLng},${pLat},16,0,0,0,dh` : `https://map.naver.com/p/search/${searchQ}`);
+                const myC = _myLastCoords;
+                const mapDirUrl = (hasCoords && myC && Number.isFinite(myC.lat))
+                    ? `https://map.naver.com/p/directions/${myC.lng},${myC.lat},${encodeURIComponent('내 위치')}/${pLng},${pLat},${encodeURIComponent(p.name)}/-/car`
+                    : (hasCoords ? `https://map.naver.com/p/directions/-,,-,/${pLng},${pLat},${encodeURIComponent(p.name)}/-/car` : `https://map.naver.com/p/directions/-,,-,/${encodeURIComponent(p.address || p.name)}`);
+
+                let distBadgeHtml = '';
+                if (hasCoords && myC && Number.isFinite(myC.lat)) {
+                    const dm = calcDistMeters(myC.lat, myC.lng, pLat, pLng);
+                    const walkMin = Math.max(1, Math.round(dm * 1.28 / 70));
+                    const carMin = Math.max(2, Math.round((dm * 1.32 / 1000) / 22 * 60 + 2));
+                    distBadgeHtml = `<div class="place-dist-badge">📍 내 위치에서 ${formatDistKo(dm)} · 🚶${walkMin}분 · 🚗${carMin}분</div>`;
+                }
+
+                const safeName = escapeHtml(p.name).replace(/'/g, "\\'");
+                const safeQuery = escapeHtml(p.address || p.name).replace(/'/g, "\\'");
+                const destClick = hasCoords
+                    ? `selectSearchedDestination('${safeName}', ${pLat}, ${pLng})`
+                    : `setDestinationByPlaceName('${safeQuery}', '${safeName}')`;
 
                 return `
                     <div class="place-card">
@@ -4273,22 +4305,23 @@
                             </div>
                             <h3 class="place-name">${escapeHtml(p.name)}</h3>
                             ${p.address ? `<div class="place-address"><i class="fa-solid fa-location-dot" style="color: var(--secondary);"></i> ${escapeHtml(p.address)}</div>` : ''}
-                            ${p.notes ? `<div class="place-notes-box">${escapeHtml(p.notes)}</div>` : ''}
+                            ${distBadgeHtml}
+                            ${parsedNote.text ? `<div class="place-notes-box">${escapeHtml(parsedNote.text)}</div>` : ''}
                         </div>
                         <div>
                             <div class="place-naver-actions">
                                 <a href="${mapSearchUrl}" target="_blank" rel="noopener noreferrer" class="btn-naver-link" style="background: var(--secondary);">
-                                    <i class="fa-solid fa-map-location-dot"></i> 지도 보기
+                                    <i class="fa-solid fa-map-location-dot"></i> 네이버 지도
                                 </a>
                                 <a href="${mapDirUrl}" target="_blank" rel="noopener noreferrer" class="btn-naver-dir-link" style="color: var(--secondary); border-color: var(--secondary);">
-                                    <i class="fa-solid fa-route"></i> 길찾기
+                                    <i class="fa-solid fa-route"></i> 네이버 길찾기
                                 </a>
                             </div>
                             <div style="display: flex; gap: 6px;">
                                 <button type="button" class="btn-add-to-plan" style="flex:1;" onclick="addPlaceToItinerary(${p.id})">
                                     <i class="fa-solid fa-calendar-plus"></i> 플래너 추가
                                 </button>
-                                <button type="button" class="slot-mini-link-btn" style="padding:0 11px; white-space:nowrap;" onclick="setDestinationByPlaceName('${escapeHtml(p.address || p.name).replace(/'/g, "\\'")}', '${escapeHtml(p.name).replace(/'/g, "\\'")}')" title="실시간 GPS 목적지로 지정">
+                                <button type="button" class="slot-mini-link-btn" style="padding:0 11px; white-space:nowrap;" onclick="${destClick}" title="실시간 GPS 목적지로 지정">
                                     🎯 목적지
                                 </button>
                                 <button type="button" class="icon-btn edit-mode-only-inline" onclick="deletePlace(${p.id})" title="삭제" style="width: 38px; height: 38px; color: #FC8181; flex-shrink: 0;">
@@ -4306,6 +4339,9 @@
             document.getElementById('placeAddressInput').value = '';
             document.getElementById('placeNaverUrlInput').value = '';
             document.getElementById('placeNotesInput').value = '';
+            clearAddPlaceCoords();
+            const firstChip = document.querySelector('#placeModalSubchips .place-sub-chip');
+            selectNewPlaceSubcat('맛집', firstChip);
             showModal('addPlaceModal');
         }
 
@@ -4320,7 +4356,12 @@
             const category = document.getElementById('placeCategorySelect').value || '맛집';
             const address = document.getElementById('placeAddressInput').value.trim();
             let naverUrl = document.getElementById('placeNaverUrlInput').value.trim();
-            const notes = document.getElementById('placeNotesInput').value.trim();
+            let notes = document.getElementById('placeNotesInput').value.trim();
+            const pLat = Number(document.getElementById('placeLatInput')?.value);
+            const pLng = Number(document.getElementById('placeLngInput')?.value);
+            if (Number.isFinite(pLat) && Number.isFinite(pLng) && (pLat !== 0 || pLng !== 0)) {
+                notes = `${notes}\n<!--place_coords:${pLat.toFixed(6)},${pLng.toFixed(6)}-->`.trim();
+            }
 
             if (!name) return showToast("장소 또는 하고 싶은 일의 이름을 입력해주세요.");
 
@@ -9040,12 +9081,14 @@ ${tagText}` : tagText;
                         <button type="button" class="btn-submit" style="padding:9px 14px; font-size:0.82rem; background:var(--secondary);" onclick="switchDestPickerTab('map')">🗺️ 지도에서 직접 핀 찍기</button>`;
                     return;
                 }
+                const customAlias = (document.getElementById('destAliasInput')?.value || '').trim();
                 resBox.innerHTML = list.map((it) => {
-                    const safeName = escapeHtml(it.name).replace(/'/g, "\\'");
+                    const finalLabel = customAlias || it.name;
+                    const safeName = escapeHtml(finalLabel).replace(/'/g, "\\'");
                     return `
                     <div class="dest-result-row">
                         <div style="min-width:0; flex:1; cursor:pointer;" onclick="selectSearchedDestination('${safeName}', ${it.lat}, ${it.lng})">
-                            <div style="font-weight:800; font-size:0.84rem; color:var(--text-main);">📍 ${escapeHtml(it.name)}</div>
+                            <div style="font-weight:800; font-size:0.84rem; color:var(--text-main);">📍 ${escapeHtml(finalLabel)}</div>
                             <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(it.address)}</div>
                         </div>
                         <div style="display:flex; gap:5px; flex-shrink:0;">
@@ -9512,4 +9555,163 @@ ${tagText}` : tagText;
             }
             if (Object.keys(meta).length === 0) return cleanContent;
             return `${cleanContent || ''}\n\n<!--ourstory_meta:${JSON.stringify(meta)}-->`.trim();
+        }
+
+        // ================= [v6.6 도보/차량 전환 & 경로 ETA 핵심 함수 (버그 수정 완료)] =================
+        window._modalDestTravelMode = window._modalDestTravelMode || 'walk';
+        window._cachedRouteEta = window._cachedRouteEta || null;
+        let _routeFetchInFlight = '';
+
+        function setModalDestTravelMode(mode) {
+            window._modalDestTravelMode = (mode === 'car') ? 'car' : 'walk';
+            const wBtn = document.getElementById('destModalModeWalk');
+            const cBtn = document.getElementById('destModalModeCar');
+            if (wBtn) wBtn.classList.toggle('active', window._modalDestTravelMode === 'walk');
+            if (cBtn) cBtn.classList.toggle('active', window._modalDestTravelMode === 'car');
+        }
+
+        async function switchActiveDestTravelMode(mode) {
+            const nextMode = (mode === 'car') ? 'car' : 'walk';
+            window._modalDestTravelMode = nextMode;
+            window._cachedRouteEta = null;
+            const walkBtn = document.getElementById('btnModeWalk');
+            const carBtn = document.getElementById('btnModeCar');
+            if (walkBtn) walkBtn.classList.toggle('active', nextMode === 'walk');
+            if (carBtn) carBtn.classList.toggle('active', nextMode === 'car');
+            try {
+                const res = await fetch('/api/location/destination', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ updateModeOnly: true, travelMode: nextMode })
+                });
+                if (res.ok) {
+                    showToast(nextMode === 'car' ? '🚗 차량 이동 기준으로 전환했어요' : '🚶 도보 이동 기준으로 전환했어요');
+                    refreshPartnerPresenceAndLocation();
+                }
+            } catch (_) {
+                showToast('이동 수단 전환 중 오류가 발생했습니다.', 'warn');
+            }
+        }
+
+        async function fetchRealRouteEta(fromLat, fromLng, toLat, toLng, mode, routeKey, refLabel, destName) {
+            const reqTag = `${routeKey}|${fromLat.toFixed(4)},${fromLng.toFixed(4)}`;
+            if (_routeFetchInFlight === reqTag) return;
+            _routeFetchInFlight = reqTag;
+            try {
+                const res = await fetch(
+                    `/api/location/route?fromLat=${encodeURIComponent(fromLat)}&fromLng=${encodeURIComponent(fromLng)}&toLat=${encodeURIComponent(toLat)}&toLng=${encodeURIComponent(toLng)}&mode=${mode}`,
+                    { credentials: 'same-origin' }
+                );
+                if (!res.ok) return;
+                const d = await res.json().catch(() => null);
+                if (!d || !Number.isFinite(d.distanceM) || !Number.isFinite(d.durationMin)) return;
+                window._cachedRouteEta = {
+                    key: routeKey,
+                    fromLat,
+                    fromLng,
+                    distanceM: d.distanceM,
+                    durationMin: d.durationMin,
+                };
+                const destEtaEl = document.getElementById('partnerDestEta');
+                if (destEtaEl) {
+                    const modeIcon = mode === 'car' ? '🚗 차량' : '🚶 도보';
+                    destEtaEl.textContent = `${modeIcon} · ${refLabel}님 → [${destName}] ${formatDistKo(d.distanceM)} (약 ${d.durationMin}분)`;
+                }
+            } catch (_) {
+            } finally {
+                if (_routeFetchInFlight === reqTag) _routeFetchInFlight = '';
+            }
+        }
+
+        // ================= [v6.6 목적지 별칭·네이버 지도 확인 & 새 장소 좌표 저장 헬퍼] =================
+        function openNaverMapFromDestModal() {
+            const q = (document.getElementById('destSearchInput')?.value || document.getElementById('destAliasInput')?.value || '').trim();
+            if (!q) return openNaverSearch('울산');
+            openNaverSearch(q);
+        }
+
+        function openDestMapWithAlias() {
+            const alias = (document.getElementById('destAliasInput')?.value || document.getElementById('destSearchInput')?.value || '').trim();
+            switchDestPickerTab('map');
+            const nameInp = document.getElementById('destMapCustomName');
+            if (alias && nameInp) nameInp.value = alias;
+        }
+
+        function extractPlaceCoordsMeta(rawNotes) {
+            const s = String(rawNotes || '');
+            const m = s.match(/\n*<!--place_coords:(-?\d+\.\d+),(-?\d+\.\d+)-->\s*$/);
+            if (!m) return { text: s, lat: null, lng: null };
+            return { text: s.slice(0, m.index).trimEnd(), lat: Number(m[1]), lng: Number(m[2]) };
+        }
+
+        function selectNewPlaceSubcat(cat, btnEl) {
+            const hidden = document.getElementById('placeCategorySelect');
+            if (hidden) hidden.value = cat;
+            document.querySelectorAll('#placeModalSubchips .place-sub-chip').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+        }
+
+        function clearAddPlaceCoords() {
+            ['placeLatInput', 'placeLngInput'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            const res = document.getElementById('addPlaceSearchResults'); if (res) { res.innerHTML = ''; res.style.display = 'none'; }
+            const badge = document.getElementById('addPlaceCoordBadge'); if (badge) { badge.innerHTML = ''; badge.style.display = 'none'; }
+        }
+
+        function selectAddPlaceCoord(addr, lat, lng) {
+            const addrEl = document.getElementById('placeAddressInput');
+            const latEl = document.getElementById('placeLatInput');
+            const lngEl = document.getElementById('placeLngInput');
+            if (addrEl && addr) addrEl.value = addr;
+            if (latEl) latEl.value = String(lat);
+            if (lngEl) lngEl.value = String(lng);
+            const res = document.getElementById('addPlaceSearchResults'); if (res) res.style.display = 'none';
+            const badge = document.getElementById('addPlaceCoordBadge');
+            if (badge) {
+                badge.style.display = 'flex';
+                badge.innerHTML = `<span>📍 위치 좌표 연결됨 (${escapeHtml(addr || '')})</span><button type="button" style="border:none; background:none; cursor:pointer; color:var(--text-muted); font-weight:800;" onclick="clearAddPlaceCoords()">✕</button>`;
+            }
+        }
+
+        async function searchAddPlaceAddress() {
+            const q = (document.getElementById('placeAddressInput')?.value || document.getElementById('placeNameInput')?.value || '').trim();
+            const resBox = document.getElementById('addPlaceSearchResults');
+            if (!q) return showToast('검색할 주소나 장소명을 입력해 주세요.', 'warn');
+            resBox.style.display = 'flex';
+            resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px;">주소 검색 중...</div>';
+            try {
+                const r = await fetch('/api/location/search?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
+                const d = await r.json().catch(() => ({}));
+                const list = Array.isArray(d.results) ? d.results : [];
+                if (!list.length) {
+                    resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px;">주소를 찾지 못했어요. 네이버 지도(🧭)로 주소를 확인하거나 입력한 주소 그대로 저장할 수 있어요.</div>';
+                    return;
+                }
+                resBox.innerHTML = list.map(it => {
+                    const sa = escapeHtml(it.address || it.name).replace(/'/g, "\\'");
+                    return `<button type="button" class="dest-result-item" onclick="selectAddPlaceCoord('${sa}', ${it.lat}, ${it.lng})">
+                        <div style="font-weight:800; font-size:0.81rem;">📍 ${escapeHtml(it.name)}</div>
+                        <div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(it.address)}</div>
+                    </button>`;
+                }).join('');
+            } catch (_) {
+                resBox.innerHTML = '<div style="font-size:0.78rem; color:#E53E3E; padding:6px;">주소 검색에 실패했습니다.</div>';
+            }
+        }
+
+        function fillAddPlaceWithMyGps() {
+            if (!('geolocation' in navigator)) return showToast('위치 권한을 지원하지 않는 기기입니다.', 'warn');
+            showToast('현재 위치를 가져오는 중...');
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                const { latitude, longitude } = pos.coords;
+                _myLastCoords = { lat: latitude, lng: longitude };
+                try {
+                    const r = await fetch(`/api/location/reverse?lat=${encodeURIComponent(latitude)}&lng=${encodeURIComponent(longitude)}`, { credentials: 'same-origin' });
+                    const d = await r.json().catch(() => ({}));
+                    const addr = d.addressKo || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+                    selectAddPlaceCoord(addr, latitude, longitude);
+                    showToast('현재 위치가 연결됐어요 📍', 'success');
+                } catch (_) {
+                    selectAddPlaceCoord(`${latitude.toFixed(5)}, ${longitude.toFixed(5)}`, latitude, longitude);
+                }
+            }, () => showToast('현재 위치를 가져오지 못했습니다.', 'warn'), { enableHighAccuracy: true, timeout: 8000 });
         }

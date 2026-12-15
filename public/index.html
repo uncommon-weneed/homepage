@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="/app.css?v=6.5">
+<link rel="stylesheet" href="/app.css?v=6.6">
 </head>
 <body>
     <!-- v5.2 카카오톡/네이버 인앱 브라우저 & 아이폰 호환 안내 바 -->
@@ -792,18 +792,21 @@
                     </button>
                 </div>
 
-                <!-- 카테고리 필터 & 방문 상태 필터 -->
-                <div class="places-filter-bar">
-                    <button class="place-cat-chip active" onclick="setPlaceCategoryFilter('전체', this)">전체보기</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('맛집', this)">🍽️ 맛집</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('카페', this)">☕ 감성카페</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('여행', this)">🏕️ 여행/숙소</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('전시', this)">🎨 문화/전시</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('액티비티', this)">🚴 레저/액티비티</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('쇼핑', this)">🛍️ 쇼핑/힐링</button>
-                    <span style="border-left: 1px solid var(--border-light); margin: 0 4px;"></span>
-                    <button class="place-cat-chip" onclick="setPlaceStatusFilter('wish', this)">🤍 가고 싶어요</button>
-                    <button class="place-cat-chip" onclick="setPlaceStatusFilter('visited', this)">💖 다녀왔어요</button>
+                <!-- v6.6 통합 상태 탭 + 컴팩트 소분류 필터 -->
+                <div class="places-unified-tabs">
+                    <button type="button" class="place-status-tab active" data-pstatus="all" onclick="setPlaceUnifiedStatus('all', this)">🗺️ 전체 장소</button>
+                    <button type="button" class="place-status-tab" data-pstatus="wish" onclick="setPlaceUnifiedStatus('wish', this)">🤍 가고 싶어요</button>
+                    <button type="button" class="place-status-tab" data-pstatus="visited" onclick="setPlaceUnifiedStatus('visited', this)">💖 다녀왔어요</button>
+                </div>
+                <div class="places-subcat-strip" id="placesSubcatStrip">
+                    <button type="button" class="place-sub-chip active" onclick="setPlaceCategoryFilter('전체', this)">전체 소분류</button>
+                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('맛집', this)">🍽️ 맛집</button>
+                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('카페', this)">☕ 카페</button>
+                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('여행', this)">🏕️ 여행·숙소</button>
+                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('전시', this)">🎨 문화·전시</button>
+                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('액티비티', this)">🚴 액티비티</button>
+                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('쇼핑', this)">🛍️ 쇼핑·힐링</button>
+                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('기타', this)">✨ 기타</button>
                 </div>
 
                 <!-- 장소 카드 그리드 -->
@@ -1942,50 +1945,59 @@
     <div class="modal-overlay" id="addPlaceModal">
         <div class="modal-content" style="max-width: 500px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-map-location-dot" style="color: var(--secondary);"></i> 데이트 장소 & 위시 등록</h3>
+                <h3 class="modal-title"><i class="fa-solid fa-map-location-dot" style="color: var(--primary);"></i> 새 장소 · 위시 등록</h3>
                 <button class="btn-close" onclick="hideModal('addPlaceModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">장소 또는 하고 싶은 일 이름 *</label>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="text" id="placeNameInput" class="form-input" placeholder="예: 함께 피크닉">
-                        <button type="button" class="btn-submit" style="width: auto; padding: 10px 14px; font-size: 0.84rem; background: var(--secondary); white-space: nowrap;" onclick="previewNaverSearchFromPlaceModal()" title="지도에서 확인">
-                            <i class="fa-solid fa-magnifying-glass"></i> 지도 확인
-                        </button>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:13px;">
+                <div class="form-group" style="margin:0;">
+                    <label class="form-label">장소 별칭 (우리만의 이름) *</label>
+                    <input type="text" id="placeNameInput" class="form-input" placeholder="예: 울산 청담어학원, 성수동 파스타집, 단골 카페" autocomplete="off">
+                </div>
+
+                <div class="form-group" style="margin:0;">
+                    <label class="form-label">소분류 태그 선택</label>
+                    <div class="place-modal-subchips" id="placeModalSubchips">
+                        <button type="button" class="place-sub-chip active" data-pcat="맛집" onclick="selectNewPlaceSubcat('맛집', this)">🍽️ 맛집</button>
+                        <button type="button" class="place-sub-chip" data-pcat="카페" onclick="selectNewPlaceSubcat('카페', this)">☕ 카페</button>
+                        <button type="button" class="place-sub-chip" data-pcat="여행" onclick="selectNewPlaceSubcat('여행', this)">🏕️ 여행·숙소</button>
+                        <button type="button" class="place-sub-chip" data-pcat="전시" onclick="selectNewPlaceSubcat('전시', this)">🎨 문화·전시</button>
+                        <button type="button" class="place-sub-chip" data-pcat="액티비티" onclick="selectNewPlaceSubcat('액티비티', this)">🚴 액티비티</button>
+                        <button type="button" class="place-sub-chip" data-pcat="쇼핑" onclick="selectNewPlaceSubcat('쇼핑', this)">🛍️ 쇼핑·힐링</button>
+                        <button type="button" class="place-sub-chip" data-pcat="기타" onclick="selectNewPlaceSubcat('기타', this)">✨ 기타</button>
                     </div>
+                    <input type="hidden" id="placeCategorySelect" value="맛집">
                 </div>
-                <div class="form-group">
-                    <label class="form-label">카테고리</label>
-                    <select id="placeCategorySelect" class="form-select">
-                        <option value="맛집">🍽️ 맛집 (한식, 양식, 일식, 브런치)</option>
-                        <option value="카페">☕ 감성 카페 & 디저트</option>
-                        <option value="여행">🏕️ 여행 & 감성 숙소</option>
-                        <option value="전시">🎨 문화 & 미술관/전시</option>
-                        <option value="액티비티">🚴 레저 & 테마파크/액티비티</option>
-                        <option value="쇼핑">🛍️ 쇼핑 & 산책/힐링</option>
-                    </select>
+
+                <div class="form-group" style="margin:0;">
+                    <label class="form-label">실제 주소 · 위치 연결 (별칭과 따로 지정 가능)</label>
+                    <div class="ncal-place-input-row">
+                        <input type="text" id="placeAddressInput" class="form-input" placeholder="도로명·동 주소 입력 (예: 울산 남구 문수로 309)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchAddPlaceAddress(); }">
+                        <button type="button" class="ncal-place-btn" onclick="searchAddPlaceAddress()" title="주소로 좌표 찾기">🔍</button>
+                        <button type="button" class="ncal-place-btn" onclick="fillAddPlaceWithMyGps()" title="현재 내 위치">📍</button>
+                        <button type="button" class="ncal-place-btn" onclick="previewNaverSearchFromPlaceModal()" title="네이버 지도에서 확인">🧭</button>
+                    </div>
+                    <div id="addPlaceSearchResults" class="ncal-place-results" style="display:none;"></div>
+                    <div id="addPlaceCoordBadge" class="ncal-place-badge" style="display:none;"></div>
+                    <input type="hidden" id="placeLatInput" value="">
+                    <input type="hidden" id="placeLngInput" value="">
                 </div>
-                <div class="form-group">
-                    <label class="form-label">위치 / 주소 (선택)</label>
-                    <input type="text" id="placeAddressInput" class="form-input" placeholder="예: 작천정">
+
+                <div class="form-group" style="margin:0;">
+                    <label class="form-label">네이버 지도 링크 (선택 · 비워두면 자동 연동)</label>
+                    <input type="url" id="placeNaverUrlInput" class="form-input" placeholder="https://map.naver.com/... 또는 https://naver.me/...">
                 </div>
-                <div class="form-group">
-                    <label class="form-label">지도 링크 (선택 - 비워두면 자동 검색 연동)</label>
-                    <input type="url" id="placeNaverUrlInput" class="form-input" placeholder="https://naver.me/... 또는 지도 검색 링크">
-                </div>
-                <div class="form-group">
+
+                <div class="form-group" style="margin:0;">
                     <label class="form-label">우리의 메모 & 하고 싶은 일</label>
-                    <textarea id="placeNotesInput" class="form-textarea" rows="3" placeholder="예: 헤어지기 전에는 항상 안아주기!"></textarea>
+                    <textarea id="placeNotesInput" class="form-textarea" rows="3" placeholder="예: 창가 자리 추천, 주차 가능, 꼭 같이 가보기 💕"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
-                <button class="btn-submit" onclick="submitPlace()"><i class="fa-solid fa-check"></i> 위시리스트에 저장</button>
+                <button class="btn-submit" onclick="submitPlace()"><i class="fa-solid fa-check"></i> 장소 저장하기</button>
             </div>
         </div>
     </div>
-
-    <!-- (11) 커플 추가 질문 넣기 모달 (사용자 요청: 추가 질문도 넣을 수 있게 해줘) -->
+<!-- (11) 커플 추가 질문 넣기 모달 (사용자 요청: 추가 질문도 넣을 수 있게 해줘) -->
     <div class="modal-overlay" id="addQuestionModal">
         <div class="modal-content" style="max-width: 480px;">
             <div class="modal-header">
@@ -2199,7 +2211,7 @@
     <!-- ==========================================================================
        [12. 자바스크립트 비즈니스 로직 & Z-Stack Layer Dismiss Engine]
        ========================================================================== -->
-    <script src="/app.js?v=6.5" defer></script>
+    <script src="/app.js?v=6.6" defer></script>
 
     <!-- 대화방 꾸미기 모달 (v4.8: 배경화면·대화방 이름·글자 크기) -->
     <div class="modal-overlay" id="chatRoomSettingsModal">
@@ -2367,16 +2379,21 @@
                     <button type="button" class="dest-mode-tab" id="destTabBtnGps" onclick="switchDestPickerTab('gps')">📍 현재 내 위치</button>
                 </div>
 
-                <!-- 탭 1: 스마트 검색 (도로명+상호 자동 분리 / 좌표·지도링크 붙여넣기 / 카카오 API 자동 지원) -->
-                <div id="destPaneSearch" style="display:flex; flex-direction:column; gap:10px;">
+                <!-- 탭 1: 별칭 + 주소 분리 지정 (오픈스트리트에 없는 상호도 별칭+도로명주소/지도링크로 지정!) -->
+                <div id="destPaneSearch" style="display:flex; flex-direction:column; gap:9px;">
                     <p style="font-size:0.79rem; color:var(--text-muted); margin:0; line-height:1.45;">
-                        도로명 주소+상호명(예: <b>울산 남구 문수로 309 청담어학원</b>)이나 카카오·네이버 지도 링크, 좌표를 붙여넣어도 바로 찾아줘요.
+                        <b>별칭(내가 부를 이름)</b>과 <b>주소</b>를 따로 적으면, 오픈스트리트에 없는 가게·학원도 정확히 지정할 수 있어요.
                     </p>
+                    <input type="text" id="destAliasInput" class="form-input" placeholder="목적지 별칭 (선택 · 예: 청담어학원 울산브랜치, 단골 카페)">
                     <div style="display:flex; gap:6px;">
-                        <input type="text" id="destSearchInput" class="form-input" placeholder="주소, 장소명, 또는 지도 링크 붙여넣기..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchDestinationPlaces(); }">
-                        <button type="button" class="btn-submit" style="width:auto; padding:0 16px; white-space:nowrap;" onclick="searchDestinationPlaces()">검색</button>
+                        <input type="text" id="destSearchInput" class="form-input" placeholder="도로명/동 주소, 네이버·카카오 지도 링크, 또는 좌표..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchDestinationPlaces(); }">
+                        <button type="button" class="btn-submit" style="width:auto; padding:0 15px; white-space:nowrap;" onclick="searchDestinationPlaces()">검색</button>
                     </div>
-                    <div id="destSearchResults" style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto;"></div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="slot-mini-link-btn" onclick="openNaverMapFromDestModal()">🧭 네이버 지도에서 주소 확인</button>
+                        <button type="button" class="slot-mini-link-btn" onclick="openDestMapWithAlias()">🗺️ 지도에서 직접 핀 찍기</button>
+                    </div>
+                    <div id="destSearchResults" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;"></div>
                 </div>
 
                 <!-- 탭 2: 인터랙티브 지도에서 직접 터치해 핀 찍기 -->

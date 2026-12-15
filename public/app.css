@@ -10202,3 +10202,160 @@ body,
         gap: 4px !important;
     }
 }
+
+/* v6.6 장소 탭 통합 상태바 + 소분류 칩 + 새 장소 모달 */
+#view-places,
+.places-container {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: clip;
+}
+@media (min-width: 960px) { .places-container { max-width: 960px; } }
+@media (min-width: 1200px) { .places-container { max-width: 1240px; } }
+.places-unified-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    background: var(--bg-base, #F1F5F9);
+    padding: 4px;
+    border-radius: 14px;
+    margin-bottom: 10px;
+}
+body.dark-mode .places-unified-tabs { background: #1E293B; }
+.place-status-tab {
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 0.82rem;
+    font-weight: 800;
+    padding: 9px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+}
+.place-status-tab.active {
+    background: #fff;
+    color: var(--primary-dark);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+body.dark-mode .place-status-tab.active { background: #0F172A; color: #F9A8D4; }
+.places-subcat-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    margin-bottom: 14px;
+    scrollbar-width: none;
+    max-width: 100%;
+}
+.places-subcat-strip::-webkit-scrollbar { display: none; }
+.place-modal-subchips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.place-sub-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-card, #fff);
+    color: var(--text-sub);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.place-sub-chip.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+}
+body.dark-mode .place-sub-chip { background: #1E293B; color: #E2E8F0; }
+.place-dist-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #2563EB;
+    background: rgba(59, 130, 246, 0.1);
+    padding: 3px 8px;
+    border-radius: 999px;
+    margin-top: 6px;
+}
+
+/* v6.6 Our Profile 깨짐·글자 넘침 방지 + 모바일↔PC 전환 렉 제거 최적화 */
+.profile-flex {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+    align-items: center !important;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+.profile-item {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.profile-name,
+.profile-bio {
+    max-width: 100% !important;
+    word-break: keep-all !important;
+    overflow-wrap: anywhere !important;
+    text-align: center !important;
+    line-height: 1.35 !important;
+}
+.mood-status-pill {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+}
+.mood-status-pill .mood-text {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    display: block;
+}
+@media (max-width: 480px) {
+    .profile-pic {
+        width: 72px !important;
+        height: 72px !important;
+    }
+    .profile-flex > .fa-heart {
+        font-size: 1.45rem !important;
+    }
+    .profile-bio {
+        font-size: 0.76rem !important;
+    }
+    .mood-status-pill {
+        padding: 4px 8px !important;
+        font-size: 0.72rem !important;
+    }
+}
+
+/* 모바일 ↔ PC 전환 시 수백 개 요소의 transition: all 레이아웃 스래싱 완전 차단 */
+body.mode-switching,
+body.mode-switching *,
+body.mode-switching *::before,
+body.mode-switching *::after {
+    transition: none !important;
+    animation: none !important;
+}
+.widget-card,
+.board-card,
+.place-card,
+.gallery-card-insta {
+    contain: layout style;
+}
