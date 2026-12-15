@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="/app.css?v=6.0">
+<link rel="stylesheet" href="/app.css?v=6.5">
 </head>
 <body>
     <!-- v5.2 카카오톡/네이버 인앱 브라우저 & 아이폰 호환 안내 바 -->
@@ -1122,7 +1122,7 @@
             <div class="modal-header">
                 <div><span class="post-cat-badge" id="modalCategory">다이어리</span></div>
                 <div style="display: flex; gap: 12px; align-items: center;">
-                    <button class="btn-close edit-mode-only-inline" onclick="openEditFromDetail()" title="수정"><i class="fa-solid fa-pen-to-square"></i></button>
+                    <button class="btn-close" onclick="openEditFromDetail()" title="글 수정" style="color:var(--primary);"><i class="fa-solid fa-pen-to-square"></i></button>
                     <button class="btn-close edit-mode-only-inline" onclick="deleteFromDetail()" style="color: #FC8181;" title="삭제"><i class="fa-solid fa-trash-can"></i></button>
                     <button class="btn-close" onclick="hideModal('detailModal')"><i class="fa-solid fa-xmark"></i></button>
                 </div>
@@ -1165,38 +1165,95 @@
                 <input type="hidden" id="editAuthorMeta">
                 <input type="hidden" id="editKeepImage">
 
-                <!-- [요구사항 2] 게시글 수정 시 카테고리도 자유롭게 수정 가능! -->
+                <!-- v6.4 최신 카테고리 + 네이버 캘린더 항목 + 장소/위치 수정 지원 -->
                 <div class="form-group">
                     <label class="form-label"><i class="fa-solid fa-shapes" style="color: var(--primary);"></i> 카테고리 수정</label>
-                    <div class="category-chip-group" id="editCategoryChips">
-                        <div class="cat-chip-item active" data-cat="일상" onclick="selectEditCategory('일상')">
-                            <span class="chip-icon">🌿</span>
-                            <span class="chip-text">일상 기록</span>
-                        </div>
-                        <div class="cat-chip-item" data-cat="갤러리" onclick="selectEditCategory('갤러리')">
-                            <span class="chip-icon">📸</span>
-                            <span class="chip-text">사진 갤러리</span>
-                        </div>
-                        <div class="cat-chip-item" data-cat="다이어리" onclick="selectEditCategory('다이어리')">
-                            <span class="chip-icon">📝</span>
-                            <span class="chip-text">다이어리</span>
-                        </div>
-                        <div class="cat-chip-item" data-cat="일정" onclick="selectEditCategory('일정')">
-                            <span class="chip-icon">📅</span>
-                            <span class="chip-text">기념일/약속</span>
-                        </div>
+                    <div class="category-chip-group category-chip-grid-clean" id="editCategoryChips">
+                        <div class="cat-chip-item active" data-cat="게시판" onclick="selectEditCategory('게시판')"><span class="chip-icon">💬</span><span class="chip-text">게시판</span></div>
+                        <div class="cat-chip-item" data-cat="다이어리" onclick="selectEditCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></div>
+                        <div class="cat-chip-item" data-cat="갤러리" onclick="selectEditCategory('갤러리')"><span class="chip-icon">📸</span><span class="chip-text">갤러리</span></div>
+                        <div class="cat-chip-item" data-cat="편지" onclick="selectEditCategory('편지')"><span class="chip-icon">💌</span><span class="chip-text">편지</span></div>
+                        <div class="cat-chip-item" data-cat="일정" onclick="selectEditCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">일정·약속</span></div>
+                        <div class="cat-chip-item" data-cat="긴 여행일정" onclick="selectEditCategory('긴 여행일정')"><span class="chip-icon">✈️</span><span class="chip-text">긴 여행일정</span></div>
                     </div>
-                    <input type="hidden" id="editCategory" value="일상">
+                    <input type="hidden" id="editCategory" value="게시판">
                 </div>
 
                 <div class="form-group" id="editDateGroup" style="display: none;">
                     <label class="form-label"><i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 해당 날짜</label>
-                    <input type="date" id="editDate" class="form-input">
+                    <div class="write-date-range-row">
+                        <input type="date" id="editDate" class="form-input">
+                        <span id="editEndDateSep" style="display:none; font-weight:800; color:var(--text-muted);">~</span>
+                        <input type="date" id="editEndDate" class="form-input" style="display:none;">
+                    </div>
                 </div>
 
-                <div class="form-group" id="editColorGroup" style="display: none; align-items: center; justify-content: space-between; background: #F8FAFD; padding: 14px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
-                    <label class="form-label" style="margin: 0;"><i class="fa-solid fa-palette" style="color: var(--primary);"></i> 일정 포인트 색상</label>
-                    <input type="color" id="editColor" value="#FF7582" style="height: 38px; width: 65px; border: none; background: transparent; cursor: pointer;">
+                <div id="editNaverCalExtras" class="naver-cal-extras" style="display: none;">
+                    <div class="ncal-row">
+                        <div class="ncal-row-left"><i class="fa-regular fa-clock"></i><span>종일</span></div>
+                        <label class="ncal-switch">
+                            <input type="checkbox" id="editAllDay" checked onchange="toggleEditAllDay(this.checked)">
+                            <span class="ncal-slider"></span>
+                        </label>
+                    </div>
+                    <div class="ncal-time-row" id="editTimeRangeRow" style="display: none;">
+                        <input type="time" id="editStartTime" class="form-input ncal-time-input" value="19:00">
+                        <span style="color:var(--text-muted); font-weight:800;">›</span>
+                        <input type="time" id="editEndTime" class="form-input ncal-time-input" value="21:00">
+                    </div>
+                    <div class="ncal-row">
+                        <div class="ncal-row-left"><i class="fa-solid fa-cake-candles"></i><span>기념일</span></div>
+                        <label class="ncal-switch">
+                            <input type="checkbox" id="editAnniversary">
+                            <span class="ncal-slider"></span>
+                        </label>
+                    </div>
+                    <div class="ncal-row">
+                        <div class="ncal-row-left"><i class="fa-solid fa-repeat"></i><span>반복</span></div>
+                        <select id="editRepeat" class="ncal-select">
+                            <option value="none">반복 안 함</option>
+                            <option value="weekly">매주 반복</option>
+                            <option value="monthly">매월 반복</option>
+                            <option value="yearly">매년 반복</option>
+                        </select>
+                    </div>
+                    <div class="ncal-row">
+                        <div class="ncal-row-left"><i class="fa-regular fa-bell"></i><span>알림</span></div>
+                        <select id="editReminder" class="ncal-select">
+                            <option value="none">알림 없음</option>
+                            <option value="0m">정각 알림</option>
+                            <option value="10m">10분 전 알림</option>
+                            <option value="30m">30분 전 알림</option>
+                            <option value="1h">1시간 전 알림</option>
+                            <option value="1d">하루 전 알림</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group ncal-place-group" id="editPlaceGroup">
+                    <div class="ncal-place-input-row">
+                        <i class="fa-solid fa-location-dot" style="color: var(--primary); flex-shrink:0;"></i>
+                        <input type="text" id="editPlaceName" class="form-input" placeholder="장소 · 위치 수정/추가 (예: 울산 남구 문수로 309)" autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchEditPlaceInline(); }">
+                        <button type="button" class="ncal-place-btn" onclick="searchEditPlaceInline()" title="장소 검색">🔍</button>
+                        <button type="button" class="ncal-place-btn" onclick="fillEditPlaceWithMyGps()" title="현재 내 위치">📍</button>
+                    </div>
+                    <div id="editPlaceResults" class="ncal-place-results" style="display:none;"></div>
+                    <div id="editPlaceSelectedBadge" class="ncal-place-badge" style="display:none;"></div>
+                    <input type="hidden" id="editPlaceLat" value="">
+                    <input type="hidden" id="editPlaceLng" value="">
+                    <input type="hidden" id="editPlaceAddr" value="">
+                </div>
+
+                <div class="form-group" id="editColorGroup" style="display: none; align-items: center; justify-content: space-between; background: #F8FAFD; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-light); flex-wrap: wrap; gap: 8px;">
+                    <label class="form-label" style="margin: 0;"><i class="fa-solid fa-palette" style="color: var(--primary);"></i> 색상</label>
+                    <div style="display:flex; align-items:center; gap:7px;">
+                        <button type="button" class="ncal-color-dot" style="background:#FF7582;" onclick="pickEditColor('#FF7582')"></button>
+                        <button type="button" class="ncal-color-dot" style="background:#3B82F6;" onclick="pickEditColor('#3B82F6')"></button>
+                        <button type="button" class="ncal-color-dot" style="background:#10B981;" onclick="pickEditColor('#10B981')"></button>
+                        <button type="button" class="ncal-color-dot" style="background:#F59E0B;" onclick="pickEditColor('#F59E0B')"></button>
+                        <button type="button" class="ncal-color-dot" style="background:#8B5CF6;" onclick="pickEditColor('#8B5CF6')"></button>
+                        <input type="color" id="editColor" value="#FF7582" style="height: 28px; width: 34px; border: none; background: transparent; cursor: pointer;">
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -2142,7 +2199,7 @@
     <!-- ==========================================================================
        [12. 자바스크립트 비즈니스 로직 & Z-Stack Layer Dismiss Engine]
        ========================================================================== -->
-    <script src="/app.js?v=5.0" defer></script>
+    <script src="/app.js?v=6.5" defer></script>
 
     <!-- 대화방 꾸미기 모달 (v4.8: 배경화면·대화방 이름·글자 크기) -->
     <div class="modal-overlay" id="chatRoomSettingsModal">

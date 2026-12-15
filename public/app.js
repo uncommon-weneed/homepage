@@ -1766,22 +1766,27 @@
 
         // ================= [요구사항 2: 게시글 수정 시 카테고리 선택 핸들러] =================
         function selectEditCategory(cat) {
+            const normalizedCat = (cat === '일상') ? '게시판' : cat;
             const hiddenCat = document.getElementById('editCategory');
-            if (hiddenCat) hiddenCat.value = cat;
+            if (hiddenCat) hiddenCat.value = normalizedCat;
 
             document.querySelectorAll('#editCategoryChips .cat-chip-item').forEach(item => {
-                item.classList.toggle('active', item.getAttribute('data-cat') === cat);
+                item.classList.toggle('active', item.getAttribute('data-cat') === normalizedCat);
             });
 
+            const isTrip = normalizedCat === '긴 여행일정';
+            const isCal = normalizedCat === '일정' || isTrip;
             const dateGroup = document.getElementById('editDateGroup');
+            const endSep = document.getElementById('editEndDateSep');
+            const endInput = document.getElementById('editEndDate');
             const colorGroup = document.getElementById('editColorGroup');
-            if (cat === '다이어리' || cat === '일정') {
-                if (dateGroup) dateGroup.style.display = 'block';
-                if (colorGroup) colorGroup.style.display = cat === '일정' ? 'flex' : 'none';
-            } else {
-                if (dateGroup) dateGroup.style.display = 'none';
-                if (colorGroup) colorGroup.style.display = 'none';
-            }
+            const extras = document.getElementById('editNaverCalExtras');
+
+            if (dateGroup) dateGroup.style.display = (normalizedCat === '다이어리' || isCal) ? 'block' : 'none';
+            if (endSep) endSep.style.display = isTrip ? 'inline' : 'none';
+            if (endInput) endInput.style.display = isTrip ? 'block' : 'none';
+            if (colorGroup) colorGroup.style.display = isCal ? 'flex' : 'none';
+            if (extras) extras.style.display = isCal ? 'block' : 'none';
         }
 
         // [다중 사진 첨부]: 선택된 파일 배열 보관 및 실시간 프리뷰 렌더링
@@ -2569,14 +2574,16 @@
             const parts = (activePost.author || '').split('|');
             document.getElementById('editPostId').value = activePost.id;
             document.getElementById('editAuthorMeta').value = `${parts[0]}|${parts[1]}`;
-            const cat = parts[3] || '일상';
-            selectEditCategory(cat); // [요구사항 2] 수정 모달에서 기존 카테고리 칩 활성화
+            const cat = parts[3] || '게시판';
+            selectEditCategory(cat);
             document.getElementById('editDate').value = parts[4] || '';
             document.getElementById('editColor').value = parts[5] || '#FF7582';
             document.getElementById('editKeepImage').value = activePost.image_url || '';
             document.getElementById('editTitle').value = parts[2] || '';
-            document.getElementById('editContent').value = (typeof extractPostMeta === 'function') ? extractPostMeta(activePost.content || '').text : (activePost.content || '');
+            const parsed = (typeof extractPostMeta === 'function') ? extractPostMeta(activePost.content || '') : { text: activePost.content || '', meta: null };
+            document.getElementById('editContent').value = parsed.text || '';
             document.getElementById('editImage').value = '';
+            if (typeof populateEditExtraFields === 'function') populateEditExtraFields(parsed.meta);
             showModal('editModal');
         }
 
@@ -2590,7 +2597,9 @@
             fd.append('createdAt', new Date().toISOString());
             fd.append('keepImage', document.getElementById('editKeepImage').value);
             fd.append('title', document.getElementById('editTitle').value.trim());
-            fd.append('content', document.getElementById('editContent').value.trim());
+            const editRawContent = document.getElementById('editContent').value.trim();
+            const editCatVal = document.getElementById('editCategory').value;
+            fd.append('content', typeof collectEditContentWithMeta === 'function' ? collectEditContentWithMeta(editRawContent, editCatVal) : editRawContent);
             const editFiles = Array.from(document.getElementById('editImage').files || []);
             showToast(editFiles.length > 0 ? "사진 최적화 및 수정 중..." : "수정 중...");
             if (editFiles.length > 0) {
@@ -9369,4 +9378,138 @@ ${tagText}` : tagText;
             }
             box.innerHTML = html;
             box.style.display = 'flex';
+        }
+
+        // ================= [v6.4 글 수정 모달 추가 항목 & 장소 검색 헬퍼] =================
+        function toggleEditAllDay(isAllDay) {
+            const row = document.getElementById('editTimeRangeRow');
+            if (row) row.style.display = isAllDay ? 'none' : 'flex';
+        }
+
+        function pickEditColor(hex) {
+            const el = document.getElementById('editColor');
+            if (el) el.value = hex;
+        }
+
+        function clearEditPlaceSelection() {
+            ['editPlaceName', 'editPlaceLat', 'editPlaceLng', 'editPlaceAddr'].forEach(id => {
+                const el = document.getElementById(id); if (el) el.value = '';
+            });
+            const res = document.getElementById('editPlaceResults'); if (res) { res.innerHTML = ''; res.style.display = 'none'; }
+            const badge = document.getElementById('editPlaceSelectedBadge'); if (badge) { badge.innerHTML = ''; badge.style.display = 'none'; }
+        }
+
+        function populateEditExtraFields(meta) {
+            const m = meta || {};
+            const allDayEl = document.getElementById('editAllDay');
+            const isAllDay = m.allDay !== false;
+            if (allDayEl) { allDayEl.checked = isAllDay; toggleEditAllDay(isAllDay); }
+            const st = document.getElementById('editStartTime'); if (st) st.value = m.startTime || '19:00';
+            const et = document.getElementById('editEndTime'); if (et) et.value = m.endTime || '21:00';
+            const ed = document.getElementById('editEndDate'); if (ed) ed.value = m.endDate || '';
+            const ann = document.getElementById('editAnniversary'); if (ann) ann.checked = Boolean(m.anniversary);
+            const rep = document.getElementById('editRepeat'); if (rep) rep.value = m.repeat || 'none';
+            const rem = document.getElementById('editReminder'); if (rem) rem.value = m.reminder || 'none';
+            clearEditPlaceSelection();
+            if (m.place) {
+                selectEditPlaceItem(m.place, m.address || m.place, Number.isFinite(m.lat) ? m.lat : '', Number.isFinite(m.lng) ? m.lng : '');
+            }
+        }
+
+        async function searchEditPlaceInline() {
+            const inp = document.getElementById('editPlaceName');
+            const resBox = document.getElementById('editPlaceResults');
+            const q = (inp?.value || '').trim();
+            if (!q) return showToast('검색할 장소나 주소를 먼저 입력해 주세요.', 'warn');
+            resBox.style.display = 'flex';
+            resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px;">장소 검색 중...</div>';
+            try {
+                const r = await fetch('/api/location/search?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
+                const d = await r.json().catch(() => ({}));
+                const list = Array.isArray(d.results) ? d.results : [];
+                if (!list.length) {
+                    resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px;">검색 결과가 없어요. 입력한 텍스트 그대로 저장됩니다.</div>';
+                    return;
+                }
+                resBox.innerHTML = list.map(it => {
+                    const sn = escapeHtml(it.name).replace(/'/g, "\\'");
+                    const sa = escapeHtml(it.address).replace(/'/g, "\\'");
+                    return `<button type="button" class="dest-result-item" onclick="selectEditPlaceItem('${sn}', '${sa}', ${it.lat}, ${it.lng})">
+                        <div style="font-weight:800; font-size:0.81rem;">📍 ${escapeHtml(it.name)}</div>
+                        <div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(it.address)}</div>
+                    </button>`;
+                }).join('');
+            } catch (_) {
+                resBox.innerHTML = '<div style="font-size:0.78rem; color:#E53E3E; padding:6px;">장소 검색에 실패했습니다.</div>';
+            }
+        }
+
+        function selectEditPlaceItem(name, addr, lat, lng) {
+            const nameEl = document.getElementById('editPlaceName');
+            const latEl = document.getElementById('editPlaceLat');
+            const lngEl = document.getElementById('editPlaceLng');
+            const addrEl = document.getElementById('editPlaceAddr');
+            if (nameEl) nameEl.value = name;
+            if (latEl) latEl.value = (lat !== '' && lat !== null && lat !== undefined) ? String(lat) : '';
+            if (lngEl) lngEl.value = (lng !== '' && lng !== null && lng !== undefined) ? String(lng) : '';
+            if (addrEl) addrEl.value = addr || '';
+            const resBox = document.getElementById('editPlaceResults');
+            if (resBox) resBox.style.display = 'none';
+            const badge = document.getElementById('editPlaceSelectedBadge');
+            if (badge) {
+                badge.style.display = 'flex';
+                const addrPart = addr && addr !== name ? ` (${escapeHtml(addr)})` : '';
+                badge.innerHTML = `<span>📍 ${escapeHtml(name)}${addrPart}</span><button type="button" style="border:none; background:none; cursor:pointer; color:var(--text-muted); font-weight:800;" onclick="clearEditPlaceSelection()">✕</button>`;
+            }
+        }
+
+        function fillEditPlaceWithMyGps() {
+            if (!('geolocation' in navigator)) return showToast('위치 권한을 지원하지 않는 기기입니다.', 'warn');
+            showToast('현재 위치를 불러오는 중...');
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                const { latitude, longitude } = pos.coords;
+                try {
+                    const r = await fetch(`/api/location/reverse?lat=${encodeURIComponent(latitude)}&lng=${encodeURIComponent(longitude)}`, { credentials: 'same-origin' });
+                    const d = await r.json().catch(() => ({}));
+                    const addr = d.addressKo || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+                    selectEditPlaceItem(addr, addr, latitude, longitude);
+                    showToast('현재 위치가 입력됐어요 📍', 'success');
+                } catch (_) {
+                    selectEditPlaceItem('현재 내 위치', `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`, latitude, longitude);
+                }
+            }, () => showToast('현재 위치를 가져오지 못했습니다.', 'warn'), { enableHighAccuracy: true, timeout: 8000 });
+        }
+
+        function collectEditContentWithMeta(cleanContent, cat) {
+            const meta = {};
+            const isCal = (cat === '일정' || cat === '긴 여행일정');
+            if (isCal) {
+                const allDay = document.getElementById('editAllDay')?.checked !== false;
+                meta.allDay = allDay;
+                if (!allDay) {
+                    meta.startTime = document.getElementById('editStartTime')?.value || '19:00';
+                    meta.endTime = document.getElementById('editEndTime')?.value || '21:00';
+                }
+                if (document.getElementById('editAnniversary')?.checked) meta.anniversary = true;
+                const rep = document.getElementById('editRepeat')?.value || 'none';
+                if (rep !== 'none') meta.repeat = rep;
+                const rem = document.getElementById('editReminder')?.value || 'none';
+                if (rem !== 'none') meta.reminder = rem;
+                const endD = document.getElementById('editEndDate')?.value || '';
+                if (endD && cat === '긴 여행일정') meta.endDate = endD;
+            }
+            const placeName = (document.getElementById('editPlaceName')?.value || '').trim();
+            if (placeName) {
+                meta.place = placeName;
+                const lat = Number(document.getElementById('editPlaceLat')?.value);
+                const lng = Number(document.getElementById('editPlaceLng')?.value);
+                const addr = (document.getElementById('editPlaceAddr')?.value || '').trim();
+                if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+                    meta.lat = lat;
+                    meta.lng = lng;
+                }
+                if (addr) meta.address = addr;
+            }
+            if (Object.keys(meta).length === 0) return cleanContent;
+            return `${cleanContent || ''}\n\n<!--ourstory_meta:${JSON.stringify(meta)}-->`.trim();
         }

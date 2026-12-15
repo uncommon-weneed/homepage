@@ -10095,3 +10095,110 @@ body.dark-mode .detail-extra-meta-box { background: #1E293B; }
         font-size: 0.86rem;
     }
 }
+
+/* v6.5 모바일 홈 빠른 글쓰기 바 & 스토리 보기모드/글쓰기 툴바 가로 넘침 완전 봉쇄 */
+html,
+body,
+.view-section {
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+    box-sizing: border-box !important;
+}
+.board-right-tools {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+.board-view-mode-bar {
+    display: inline-flex !important;
+    align-items: center !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    box-sizing: border-box !important;
+    flex-shrink: 1 !important;
+}
+.board-view-mode-bar::-webkit-scrollbar { display: none; }
+.btn-view-mode {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+}
+@media (max-width: 640px) {
+    /* 홈 빠른 글쓰기 바: column + 100% 폭 + 2열 균등 버튼 */
+    .home-quick-write-bar {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        flex-wrap: nowrap !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        padding: 11px 12px !important;
+        gap: 8px !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+    }
+    .home-qw-input-btn {
+        flex: 0 0 auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+        padding: 10px 12px !important;
+    }
+    .home-qw-input-btn span {
+        display: block !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+    }
+    .home-qw-actions {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        gap: 6px !important;
+        box-sizing: border-box !important;
+    }
+    .home-qw-pill {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        text-align: center !important;
+        padding: 9px 8px !important;
+    }
+
+    /* 스토리 우측 도구바 (전용 글쓰기 버튼 + 카드/목록/그리드 전환 바) */
+    .board-right-tools {
+        width: 100% !important;
+        max-width: 100% !important;
+        flex-wrap: wrap !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+    }
+    .board-ctx-write-btn {
+        padding: 6px 11px !important;
+        font-size: 0.76rem !important;
+        max-width: 100% !important;
+    }
+    .board-view-mode-bar {
+        padding: 3px !important;
+        gap: 3px !important;
+        max-width: 100% !important;
+    }
+    .btn-view-mode {
+        padding: 6px 9px !important;
+        font-size: 0.74rem !important;
+        gap: 4px !important;
+    }
+}
