@@ -7607,3 +7607,29 @@ body.dark-mode .sidebar-profile-restore {
     color: #94A3B8;
 }
 
+/* ==========================================================================
+   [v4.10 2단 채팅 고정 즉시 표시 버그 수정 (내부 .modal-content opacity:0 해제)]
+   ========================================================================== */
+@media (min-width: 900px) {
+    body:not(.force-mobile) .pc-layout-switcher {
+        display: inline-flex !important;
+    }
+    body.pc-layout-split:not(.force-mobile) #chatModal {
+        display: flex !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        background: transparent !important;
+    }
+    body.pc-layout-split:not(.force-mobile) #chatModal .modal-content,
+    body.pc-layout-split:not(.force-mobile) #chatModal .chat-modal-content {
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+        pointer-events: auto !important;
+    }
+    body.pc-layout-split:not(.force-mobile) #chatModal.pc-split-leaving .chat-modal-content {
+        opacity: 0 !important;
+    }
+}
+

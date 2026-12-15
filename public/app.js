@@ -423,8 +423,8 @@
             let partnerPhoto = '';
             let targetPhotoKey = 'profile_1';
 
-            const defaultHiniImg = '/icon-192.png?v=4.9';
-            const defaultHyoniImg = '/icon-192.png?v=4.9';
+            const defaultHiniImg = '/icon-192.png?v=4.10';
+            const defaultHyoniImg = '/icon-192.png?v=4.10';
 
             if (isBoyfriend) {
                 partnerName = '히니와 함께 💖';
@@ -685,8 +685,8 @@
 
             if (!Array.isArray(bannerImagesList) || bannerImagesList.length === 0) {
                 bannerImagesList = [
-                    siteSettings.banner_1 || '/icon-512.png?v=4.9',
-                    siteSettings.banner_2 || '/icon-512.png?v=4.9'
+                    siteSettings.banner_1 || '/icon-512.png?v=4.10',
+                    siteSettings.banner_2 || '/icon-512.png?v=4.10'
                 ].filter(Boolean);
             }
 
@@ -2187,7 +2187,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.9';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.10';
                         const isMulti = imgList.length > 1;
                         
                         htmlContent += `
@@ -2240,7 +2240,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.9';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.10';
                         const isMulti = imgList.length > 1;
 
                         htmlContent += `
@@ -5234,8 +5234,8 @@
                 const senderStr = String(m.sender || '');
                 const senderIsBoy = senderStr === '효니' || senderStr === '남자친구' || senderStr.includes('효');
                 const avatarSrc = senderIsBoy
-                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.9')
-                    : (siteSettings.profile_1 || '/icon-192.png?v=4.9');
+                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.10')
+                    : (siteSettings.profile_1 || '/icon-192.png?v=4.10');
                 const senderLabel = senderIsBoy ? '효니' : (senderStr || '히니');
 
                 return `
@@ -5611,7 +5611,11 @@
                 applyChatRoomPreferences();
                 renderChatMessages(true);
                 if (user && user.fullName) {
-                    loadChatMessages(0).then(() => markChatsAsRead());
+                    loadChatMessages(0).then(() => {
+                        markChatsAsRead();
+                        const box = document.getElementById('chatMessagesBox');
+                        if (box) box.scrollTop = box.scrollHeight;
+                    });
                     startNotificationPolling();
                 }
                 return;

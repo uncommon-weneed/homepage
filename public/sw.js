@@ -1,9 +1,9 @@
 /**
- * Our Secret Space - Service Worker v4.9 (PWA Installability, Deep-Link Push & Notifications)
+ * Our Secret Space - Service Worker v4.10 (PWA Installability, Deep-Link Push & Notifications)
  * public/sw.js 위치에 배포하세요.
  */
 
-const SW_CACHE_NAME = "our-story-static-v4.9";
+const SW_CACHE_NAME = "our-story-static-v4.10";
 const IMAGE_CACHE_NAME = "our-story-images-v1";
 const MAX_CACHED_IMAGES = 200;
 const STATIC_ASSETS = ["/manifest.json", "/icon-192.png?v=4.8", "/icon-512.png?v=4.8", "/apple-touch-icon.png?v=4.8", "/app.css?v=4.8", "/app.js?v=4.8", "/shortcut-chat.png?v=4.8", "/shortcut-calendar.png?v=4.8", "/shortcut-capsule.png?v=4.8"];
