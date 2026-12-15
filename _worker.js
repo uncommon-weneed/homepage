@@ -105,6 +105,19 @@ async function ensureTablesOnce(env) {
         )
       `),
       env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS access_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_name TEXT NOT NULL DEFAULT '미선택',
+          user_role TEXT NOT NULL DEFAULT 'couple',
+          device_type TEXT DEFAULT 'PC 웹',
+          browser TEXT DEFAULT '',
+          action TEXT DEFAULT '앱 접속',
+          region TEXT DEFAULT '',
+          ip_masked TEXT DEFAULT '',
+          visited_at TEXT NOT NULL
+        )
+      `),
+      env.DB.prepare(`
         CREATE TABLE IF NOT EXISTS couple_chat (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           sender TEXT NOT NULL,
@@ -1082,8 +1095,17 @@ export default {
     if (url.pathname === "/api/push/vapid-public-key" && request.method === "GET") {
       try {
         const vapid = await getOrCreateVapidKeys(env);
-        const cntRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM push_subscriptions").first().catch(() => ({ cnt: 0 }));
-        return jsonResponse({ publicKey: vapid.publicKey, subscribedCount: Number(cntRow?.cnt || 0) });
+        const rowsRes = await env.DB.prepare("SELECT user_role, COUNT(*) AS cnt FROM push_subscriptions GROUP BY user_role").all().catch(() => ({ results: [] }));
+        const roleCounts = { hyoni: 0, hini: 0, couple: 0 };
+        let total = 0;
+        for (const r of (rowsRes.results || [])) {
+          const c = Number(r.cnt || 0);
+          total += c;
+          if (r.user_role === "hyoni" || r.user_role === "hini" || r.user_role === "couple") {
+            roleCounts[r.user_role] = c;
+          }
+        }
+        return jsonResponse({ publicKey: vapid.publicKey, subscribedCount: total, roleCounts });
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
       }
@@ -1112,6 +1134,100 @@ export default {
         return jsonResponse({ success: true, role });
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
+    // 5.5 [접속 기록(Access Logs) 저장 · 조회 · 비우기 API]
+    if (url.pathname === "/api/access-logs") {
+      if (request.method === "POST") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const rawName = String(body.userName || "").trim().slice(0, 30) || "미선택";
+          const role = normalizePushRole(rawName);
+          const action = String(body.action || "앱 접속").trim().slice(0, 30);
+          const isPwa = !!body.isPwa;
+          const ua = String(request.headers.get("User-Agent") || "");
+          const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+          const deviceType = isPwa ? (isMobile ? "모바일 PWA" : "PC PWA") : (isMobile ? "모바일 웹" : "PC 웹");
+
+          let browser = "Browser";
+          if (/SamsungBrowser/i.test(ua)) browser = "삼성 인터넷";
+          else if (/Whale/i.test(ua)) browser = "웨일";
+          else if (/EdgA?|Edge/i.test(ua)) browser = "Edge";
+          else if (/Chrome|CriOS/i.test(ua)) browser = "Chrome";
+          else if (/Safari/i.test(ua)) browser = "Safari";
+          else if (/Firefox/i.test(ua)) browser = "Firefox";
+
+          const cf = request.cf || {};
+          const regionParts = [cf.city, cf.country].filter(Boolean);
+          const region = regionParts.join(", ").slice(0, 50);
+
+          const rawIp = String(request.headers.get("CF-Connecting-IP") || "").trim();
+          let ipMasked = "";
+          if (rawIp.includes(".")) {
+            const p = rawIp.split(".");
+            ipMasked = p.length >= 2 ? `${p[0]}.${p[1]}.*.*` : "";
+          } else if (rawIp.includes(":")) {
+            const p = rawIp.split(":");
+            ipMasked = p.length >= 2 ? `${p[0]}:${p[1]}::*` : "";
+          }
+
+          const kstNow = new Date(Date.now() + 9 * 3600 * 1000);
+          const pad2 = (n) => String(n).padStart(2, "0");
+          const visitedAt = `${kstNow.getUTCFullYear()}-${pad2(kstNow.getUTCMonth() + 1)}-${pad2(kstNow.getUTCDate())} ${pad2(kstNow.getUTCHours())}:${pad2(kstNow.getUTCMinutes())}:${pad2(kstNow.getUTCSeconds())}`;
+
+          // 단순 새로고침 중복 기록 방지 (동일 사용자·기기·'앱 접속' 3분 이내 스킵)
+          let skipped = false;
+          if (action === "앱 접속") {
+            const recent = await env.DB.prepare(
+              "SELECT id, visited_at FROM access_logs WHERE user_name = ? AND device_type = ? AND action = '앱 접속' ORDER BY id DESC LIMIT 1"
+            ).bind(rawName, deviceType).first().catch(() => null);
+            if (recent && recent.visited_at) {
+              const prevMs = Date.parse(String(recent.visited_at).replace(" ", "T") + "+09:00");
+              if (!isNaN(prevMs) && (Date.now() - prevMs) < 3 * 60 * 1000) {
+                skipped = true;
+              }
+            }
+          }
+
+          if (!skipped) {
+            await env.DB.prepare(
+              "INSERT INTO access_logs (user_name, user_role, device_type, browser, action, region, ip_masked, visited_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            ).bind(rawName, role, deviceType, browser, action, region, ipMasked, visitedAt).run();
+
+            // 최근 100건만 유지하여 D1 용량 최적화
+            await env.DB.prepare(
+              "DELETE FROM access_logs WHERE id NOT IN (SELECT id FROM access_logs ORDER BY id DESC LIMIT 100)"
+            ).run().catch(() => {});
+          }
+
+          return jsonResponse({ success: true, skipped, visitedAt });
+        } catch (e) {
+          return jsonResponse({ error: e.message }, 500);
+        }
+      }
+
+      if (request.method === "GET") {
+        try {
+          const r = await env.DB.prepare(
+            "SELECT id, user_name, user_role, device_type, browser, action, region, ip_masked, visited_at FROM access_logs ORDER BY id DESC LIMIT 50"
+          ).all();
+          const logs = r.results || [];
+          const lastHyoni = logs.find((x) => x.user_role === "hyoni") || null;
+          const lastHini = logs.find((x) => x.user_role === "hini") || null;
+          return jsonResponse({ logs, lastByRole: { hyoni: lastHyoni, hini: lastHini } });
+        } catch (e) {
+          return jsonResponse({ error: e.message }, 500);
+        }
+      }
+
+      if (request.method === "DELETE") {
+        try {
+          await env.DB.prepare("DELETE FROM access_logs").run();
+          return jsonResponse({ success: true });
+        } catch (e) {
+          return jsonResponse({ error: e.message }, 500);
+        }
       }
     }
 

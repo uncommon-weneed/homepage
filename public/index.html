@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link rel="stylesheet" href="/app.css?v=4.10">
+<link rel="stylesheet" href="/app.css?v=4.13">
 </head>
 <body>
 
@@ -145,7 +145,7 @@
             <div class="sidebar-profile-card" id="sidebarProfileCard">
                 <div class="sidebar-profile-top">
                     <div class="sidebar-avatar-wrap" id="sidebarAvatarWrap" title="클릭하여 상대방 사진 변경">
-                        <img src="/icon-192.png?v=4.10" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타" decoding="async">
+                        <img src="/icon-192.png?v=4.13" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타" decoding="async">
                         <div class="sidebar-avatar-cam-badge"><i class="fa-solid fa-camera"></i></div>
                     </div>
                     <div class="sidebar-profile-info">
@@ -193,7 +193,7 @@
                     <span id="top-clock">2026. 10. 03</span>
                 </div>
                 <button type="button" class="header-user-chip" id="headerUserChip" onclick="showModal('authorSelectModal')" title="현재 로그인 프로필 (클릭하여 전환)">
-                    <img id="headerUserAvatar" class="header-user-avatar" src="/icon-192.png?v=4.10" alt="내 프로필">
+                    <img id="headerUserAvatar" class="header-user-avatar" src="/icon-192.png?v=4.13" alt="내 프로필">
                     <span id="headerUserLabel" class="header-user-name">우리</span>
                 </button>
                 <button class="icon-btn header-chat-btn" id="headerChatBtn" onclick="openChatModal()" title="둘만의 실시간 대화">
@@ -220,13 +220,25 @@
             </div>
         </header>
 
+        <!-- PC·모바일 백그라운드 웹 푸시 원클릭 활성화 배너 (미구독 시에만 표시) -->
+        <div id="pushQuickPromptBar" class="push-quick-bar" style="display:none;">
+            <div class="push-quick-text">
+                <i class="fa-solid fa-bell"></i>
+                <span id="pushQuickPromptMsg">브라우저·앱을 내려놔도 실시간 알림을 받으려면 알림을 켜주세요</span>
+            </div>
+            <div class="push-quick-actions">
+                <button type="button" class="push-quick-enable-btn" onclick="enableWebPushSubscription()">알림 켜기</button>
+                <button type="button" class="push-quick-close-btn" onclick="dismissPushQuickBar()" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+
         <!-- [VIEW 1] 홈 화면 -->
         <main class="view-section active" id="view-home">
             <div class="home-container">
                 <!-- 감성 배너 영역 (네모 비율 및 다중 사진 슬라이더 & 일시정지 지원) -->
                 <div class="banner-wrap" id="bannerWrap">
                     <div id="slideTrack">
-                        <img src="/icon-512.png?v=4.10" class="banner-img active" alt="메인 배경 사진 1">
+                        <img src="/icon-512.png?v=4.13" class="banner-img active" alt="메인 배경 사진 1">
                     </div>
                     <div class="banner-overlay"></div>
 
@@ -329,7 +341,7 @@
                             <div class="profile-item">
                                 <div class="profile-avatar-wrap">
                                     <!-- [요구사항 4] 프로필 사진 클릭 시 라이트박스로 고화질 확대 뷰어 실행 -->
-                                    <img src="/icon-192.png?v=4.10" class="profile-pic" id="profile1" alt="정희원 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
+                                    <img src="/icon-192.png?v=4.13" class="profile-pic" id="profile1" alt="정희원 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
                                     <span class="profile-role-tag">히니</span>
                                     <button class="edit-badge" onclick="event.stopPropagation(); triggerSiteImgUpload('profile_1')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
                                 </div>
@@ -344,7 +356,7 @@
                             <div class="profile-item">
                                 <div class="profile-avatar-wrap">
                                     <!-- [요구사항 4] 프로필 사진 클릭 시 라이트박스로 고화질 확대 뷰어 실행 -->
-                                    <img src="/icon-192.png?v=4.10" class="profile-pic" id="profile2" alt="정효재 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
+                                    <img src="/icon-192.png?v=4.13" class="profile-pic" id="profile2" alt="정효재 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
                                     <span class="profile-role-tag">효니</span>
                                     <button class="edit-badge" onclick="event.stopPropagation(); triggerSiteImgUpload('profile_2')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
                                 </div>
@@ -1061,6 +1073,7 @@
                     <span id="chatHeaderMePill" class="chat-header-me-pill"></span>
                 </h3>
                 <div class="chat-header-actions">
+                    <button type="button" class="chat-hdr-icon-btn" id="chatGalleryToggleBtn" onclick="toggleChatGalleryDrawer()" title="채팅 사진 모아보기"><i class="fa-regular fa-images"></i></button>
                     <button type="button" class="chat-hdr-icon-btn" id="chatSearchToggleBtn" onclick="toggleChatSearchBar()" title="대화 내용 검색"><i class="fa-solid fa-magnifying-glass"></i></button>
                     <button type="button" class="chat-hdr-icon-btn" onclick="openChatRoomSettings()" title="대화방 꾸미기 (배경·이름·글자)"><i class="fa-solid fa-palette"></i></button>
                     <button type="button" class="btn-close" onclick="closeChatModal()" title="닫기"><i class="fa-solid fa-xmark"></i></button>
@@ -1071,6 +1084,13 @@
                 <input type="text" id="chatSearchInput" placeholder="대화 내용 검색..." oninput="handleChatSearchInput()">
                 <span id="chatSearchCount" class="chat-search-count"></span>
                 <button type="button" class="icon-btn" onclick="clearChatSearch()" title="검색 닫기" style="width:26px; height:26px; font-size:0.78rem;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="chatGalleryDrawer" class="chat-gallery-drawer" style="display:none;">
+                <div class="chat-gallery-drawer-hdr">
+                    <span><i class="fa-regular fa-images" style="color:var(--primary);"></i> 채팅 사진 모아보기 <strong id="chatGalleryCount">0장</strong></span>
+                    <button type="button" class="icon-btn" onclick="toggleChatGalleryDrawer(false)" title="닫기" style="width:24px; height:24px; font-size:0.75rem;"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div id="chatGalleryGrid" class="chat-gallery-grid"></div>
             </div>
             <div id="chatPinnedNoticeBar" class="chat-pinned-notice">
                 <i class="fa-solid fa-thumbtack" style="color: var(--primary); flex-shrink:0;"></i>
@@ -1128,7 +1148,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v4.8</span></h3>
+                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v4.13</span></h3>
                 <button class="btn-close" onclick="hideModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
@@ -1361,6 +1381,37 @@
                             <i class="fa-solid fa-wand-magic-sparkles"></i> 대용량 사진 자동 최적화 실행
                         </button>
                         <div id="optimizeImgStatus" style="margin-top: 8px; font-size: 0.82rem; color: var(--text-sub); min-height: 18px;"></div>
+                    </div>
+
+                    <!-- 6.7 최근 접속 기록 (누가 언제 어떤 기기로 접속했는지 확인) -->
+                    <div id="accessLogsCard" class="access-logs-card">
+                        <div class="access-logs-header">
+                            <div>
+                                <h4><i class="fa-solid fa-clock-rotate-left" style="color: var(--primary);"></i> 최근 접속 기록</h4>
+                                <p>최근 50건의 접속 시간 · 기기 · 지역을 확인할 수 있어요.</p>
+                            </div>
+                            <div class="access-logs-btns">
+                                <button type="button" class="access-mini-btn" onclick="loadAccessLogs(true)" title="새로고침">
+                                    <i class="fa-solid fa-rotate-right"></i> 새로고침
+                                </button>
+                                <button type="button" class="access-mini-btn danger" onclick="clearAccessLogs()" title="접속 기록 전체 비우기">
+                                    비우기
+                                </button>
+                            </div>
+                        </div>
+                        <div class="access-summary-grid" id="accessSummaryGrid">
+                            <div class="access-summary-pill hini">
+                                <span class="access-sum-label">👧 히니 최근 접속</span>
+                                <strong id="accessLastHini">기록 없음</strong>
+                            </div>
+                            <div class="access-summary-pill hyoni">
+                                <span class="access-sum-label">👦 효니 최근 접속</span>
+                                <strong id="accessLastHyoni">기록 없음</strong>
+                            </div>
+                        </div>
+                        <div class="access-logs-list" id="accessLogsList">
+                            <div class="access-logs-empty">접속 기록을 불러오는 중...</div>
+                        </div>
                     </div>
 
                     <!-- 5. 시크릿 락 잠그기(로그아웃) -->
@@ -1769,7 +1820,7 @@
     <!-- ==========================================================================
        [12. 자바스크립트 비즈니스 로직 & Z-Stack Layer Dismiss Engine]
        ========================================================================== -->
-    <script src="/app.js?v=4.10" defer></script>
+    <script src="/app.js?v=4.13" defer></script>
 
     <!-- 대화방 꾸미기 모달 (v4.8: 배경화면·대화방 이름·글자 크기) -->
     <div class="modal-overlay" id="chatRoomSettingsModal">

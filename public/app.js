@@ -310,9 +310,11 @@
             localStorage.setItem('couple_user', JSON.stringify(user));
             hideModal('authorSelectModal');
             syncOrSubscribeWebPush();
+            recordAccessLog('프로필 선택');
             showAppShell();
             initApp();
             updateSidebarProfile();
+            recordAccessLog('앱 접속');
             initFloatingHeartDrag();
             showToast(`${name}님 환영합니다! 💖`);
         }
@@ -423,8 +425,8 @@
             let partnerPhoto = '';
             let targetPhotoKey = 'profile_1';
 
-            const defaultHiniImg = '/icon-192.png?v=4.10';
-            const defaultHyoniImg = '/icon-192.png?v=4.10';
+            const defaultHiniImg = '/icon-192.png?v=4.13';
+            const defaultHyoniImg = '/icon-192.png?v=4.13';
 
             if (isBoyfriend) {
                 partnerName = '히니와 함께 💖';
@@ -685,8 +687,8 @@
 
             if (!Array.isArray(bannerImagesList) || bannerImagesList.length === 0) {
                 bannerImagesList = [
-                    siteSettings.banner_1 || '/icon-512.png?v=4.10',
-                    siteSettings.banner_2 || '/icon-512.png?v=4.10'
+                    siteSettings.banner_1 || '/icon-512.png?v=4.13',
+                    siteSettings.banner_2 || '/icon-512.png?v=4.13'
                 ].filter(Boolean);
             }
 
@@ -849,6 +851,7 @@
             el.classList.remove('is-leaving');
             const sheet = el.querySelector('.modal-content');
             if (sheet) { sheet.style.transform = ''; sheet.style.transition = ''; }
+            if (id === 'settingsModal') loadAccessLogs(false);
             el.style.display = 'flex';
             requestAnimationFrame(() => {
                 void el.offsetWidth;
@@ -2187,7 +2190,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.10';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.13';
                         const isMulti = imgList.length > 1;
                         
                         htmlContent += `
@@ -2240,7 +2243,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.10';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.13';
                         const isMulti = imgList.length > 1;
 
                         htmlContent += `
@@ -3054,32 +3057,89 @@
             return outputArray;
         }
 
+        function uint8ArraysEqual(a, b) {
+            if (!a || !b || a.length !== b.length) return false;
+            for (let i = 0; i < a.length; i++) {
+                if (a[i] !== b[i]) return false;
+            }
+            return true;
+        }
+
+        function dismissPushQuickBar() {
+            sessionStorage.setItem('our_story_push_bar_dismissed', '1');
+            const bar = document.getElementById('pushQuickPromptBar');
+            if (bar) bar.style.display = 'none';
+        }
+
+        async function refreshPushQuickBar(hasSub) {
+            const bar = document.getElementById('pushQuickPromptBar');
+            const msg = document.getElementById('pushQuickPromptMsg');
+            if (!bar) return;
+            if (sessionStorage.getItem('our_story_push_bar_dismissed') === '1') {
+                bar.style.display = 'none';
+                return;
+            }
+            if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+                bar.style.display = 'none';
+                return;
+            }
+            if (Notification.permission === 'denied') {
+                bar.style.display = 'none';
+                return;
+            }
+            if (Notification.permission === 'granted' && hasSub) {
+                bar.style.display = 'none';
+                return;
+            }
+            const who = (user && user.fullName) ? user.fullName : '현재';
+            if (msg) {
+                msg.innerText = `${who} 기기 알림이 꺼져 있어요 · 브라우저·앱을 내려놔도 알림 받기`;
+            }
+            bar.style.display = 'flex';
+        }
+
+        async function ensureValidPushSubscription(reg, publicKey) {
+            const expectedKey = urlBase64ToUint8Array(publicKey);
+            let sub = await reg.pushManager.getSubscription();
+            if (sub && sub.options && sub.options.applicationServerKey) {
+                const currentKey = new Uint8Array(sub.options.applicationServerKey);
+                if (!uint8ArraysEqual(currentKey, expectedKey)) {
+                    try { await sub.unsubscribe(); } catch (_) {}
+                    sub = null;
+                }
+            }
+            if (!sub) {
+                sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: expectedKey
+                });
+            }
+            return sub;
+        }
+
         async function syncOrSubscribeWebPush() {
             if (!('serviceWorker' in navigator) || !('Notification' in window) || !('PushManager' in window)) return;
-            if (Notification.permission !== 'granted') return;
+            if (Notification.permission !== 'granted') {
+                await updateNotifPermStatusUI();
+                return;
+            }
             if (!user || !user.fullName) return;
             try {
                 const reg = await navigator.serviceWorker.ready;
-                let sub = await reg.pushManager.getSubscription();
-                if (!sub) {
-                    const keyRes = await fetch('/api/push/vapid-public-key', { credentials: 'same-origin' });
-                    if (keyRes.ok) {
-                        const keyData = await keyRes.json();
-                        if (keyData && keyData.publicKey) {
-                            sub = await reg.pushManager.subscribe({
-                                userVisibleOnly: true,
-                                applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+                const keyRes = await fetch('/api/push/vapid-public-key', { credentials: 'same-origin', cache: 'no-store' });
+                if (keyRes.ok) {
+                    const keyData = await keyRes.json().catch(() => ({}));
+                    if (keyData && keyData.publicKey) {
+                        const sub = await ensureValidPushSubscription(reg, keyData.publicKey);
+                        if (sub) {
+                            await fetch('/api/push/subscribe', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ subscription: sub.toJSON(), userName: user.fullName })
                             });
                         }
                     }
-                }
-                if (sub) {
-                    await fetch('/api/push/subscribe', {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ subscription: sub.toJSON(), userName: user.fullName })
-                    });
                 }
                 await updateNotifPermStatusUI();
             } catch (_) {}
@@ -3096,15 +3156,20 @@
 
         async function updateNotifPermStatusUI() {
             const el = document.getElementById('notifPermStatus');
-            if (!el) return;
             if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-                el.innerText = '이 브라우저는 백그라운드 웹 푸시 미지원 (아이폰은 홈 화면에 추가 후 실행)';
-                el.style.color = 'var(--text-muted)';
+                if (el) {
+                    el.innerText = '이 브라우저는 백그라운드 웹 푸시 미지원 (아이폰은 홈 화면에 추가 후 실행)';
+                    el.style.color = 'var(--text-muted)';
+                }
+                refreshPushQuickBar(false);
                 return;
             }
             if (Notification.permission === 'denied') {
-                el.innerText = '⛔ 차단됨 (주소창 자물쇠 → 알림 허용으로 변경)';
-                el.style.color = '#E53E3E';
+                if (el) {
+                    el.innerText = '⛔ 차단됨 (브라우저 주소창 자물쇠 → 알림 허용으로 변경)';
+                    el.style.color = '#E53E3E';
+                }
+                refreshPushQuickBar(false);
                 return;
             }
             if (Notification.permission === 'granted') {
@@ -3113,17 +3178,36 @@
                     const sub = await reg.pushManager.getSubscription();
                     if (sub) {
                         const who = (user && user.fullName) ? user.fullName : '현재 기기';
-                        el.innerText = `✅ 웹 푸시 연결됨 (${who} 기기로 백그라운드 수신 중)`;
-                        el.style.color = '#2F855A';
+                        let roleSummary = '';
+                        try {
+                            const kr = await fetch('/api/push/vapid-public-key', { credentials: 'same-origin', cache: 'no-store' });
+                            if (kr.ok) {
+                                const kd = await kr.json().catch(() => ({}));
+                                if (kd && kd.roleCounts) {
+                                    roleSummary = ` · 서버 등록: 효니 ${kd.roleCounts.hyoni || 0}대 / 히니 ${kd.roleCounts.hini || 0}대`;
+                                }
+                            }
+                        } catch (_) {}
+                        if (el) {
+                            el.innerText = `✅ 웹 푸시 연결됨 (이 기기: ${who}${roleSummary})`;
+                            el.style.color = '#2F855A';
+                        }
+                        refreshPushQuickBar(true);
                         return;
                     }
                 } catch (e) {}
-                el.innerText = '알림 권한은 허용됨 · 오른쪽 버튼으로 기기 등록 완료하세요';
-                el.style.color = '#D69E2E';
+                if (el) {
+                    el.innerText = '알림 권한은 허용됨 · [이 기기 푸시 켜기]로 기기 등록을 완료하세요';
+                    el.style.color = '#D69E2E';
+                }
+                refreshPushQuickBar(false);
                 return;
             }
-            el.innerText = '미등록 (오른쪽 버튼으로 이 기기 푸시 켜기)';
-            el.style.color = 'var(--text-muted)';
+            if (el) {
+                el.innerText = '미등록 (오른쪽 버튼으로 이 기기 푸시 켜기)';
+                el.style.color = 'var(--text-muted)';
+            }
+            refreshPushQuickBar(false);
         }
 
         async function enableWebPushSubscription() {
@@ -3136,7 +3220,7 @@
             try {
                 const perm = await Notification.requestPermission();
                 if (perm !== 'granted') {
-                    showToast('알림 권한이 거부되었습니다. 브라우저 사이트 설정에서 알림을 허용해 주세요.');
+                    showToast('알림 권한이 거부되었습니다. 브라우저 사이트 설정에서 알림을 허용해 주세요.', 'warn');
                     await updateNotifPermStatusUI();
                     return;
                 }
@@ -3144,18 +3228,11 @@
                 const keyRes = await fetch('/api/push/vapid-public-key', { credentials: 'same-origin', cache: 'no-store' });
                 const keyData = await keyRes.json().catch(() => ({}));
                 if (!keyRes.ok || !keyData.publicKey) {
-                    showToast(keyData.error || '푸시 키를 불러오지 못했습니다.');
+                    showToast(keyData.error || '푸시 키를 불러오지 못했습니다.', 'warn');
                     return;
                 }
 
-                let sub = await reg.pushManager.getSubscription();
-                if (!sub) {
-                    sub = await reg.pushManager.subscribe({
-                        userVisibleOnly: true,
-                        applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
-                    });
-                }
-
+                const sub = await ensureValidPushSubscription(reg, keyData.publicKey);
                 const who = (user && user.fullName) ? user.fullName : '우리';
                 const saveRes = await fetch('/api/push/subscribe', {
                     method: 'POST',
@@ -3163,15 +3240,15 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ subscription: sub.toJSON(), userName: who })
                 });
+                const saveData = await saveRes.json().catch(() => ({}));
                 if (!saveRes.ok) {
-                    const err = await saveRes.json().catch(() => ({}));
-                    showToast(err.error || '기기 구독 저장에 실패했습니다.');
+                    showToast(saveData.error || '기기 구독 저장에 실패했습니다.', 'warn');
                     return;
                 }
                 await updateNotifPermStatusUI();
-                showToast(`이 기기가 ${who} 푸시 수신 기기로 등록되었습니다! 🔔`);
+                showToast(`이 기기가 [${who}] 실시간 알림 기기로 등록되었습니다! 🔔`, 'success');
             } catch (e) {
-                showToast('웹 푸시 등록 중 오류: ' + (e?.message || '다시 시도해 주세요.'));
+                showToast('웹 푸시 등록 중 오류: ' + (e?.message || '다시 시도해 주세요.'), 'warn');
             } finally {
                 if (btn) btn.disabled = false;
             }
@@ -5149,9 +5226,149 @@
             } catch (e) {}
         }
 
-        function renderChatMessages() {
+        function isPureBigEmoji(str) {
+            const s = String(str || '').trim();
+            if (!s || s.length > 14) return false;
+            // Remove whitespace and check if only emoji codepoints (1 to 3 emojis)
+            const stripped = s.replace(/\s+/g, '');
+            const noEmoji = stripped.replace(/[\p{Extended_Pictographic}\u200D\uFE0F]/gu, '');
+            if (noEmoji.length > 0) return false;
+            const matches = stripped.match(/\p{Extended_Pictographic}/gu) || [];
+            return matches.length >= 1 && matches.length <= 3;
+        }
+
+        function formatChatTextHtml(rawText, searchQuery) {
+            const escaped = escapeHtml(rawText || '');
+            // Auto-link http(s) URLs safely
+            let linked = escaped.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+                return `<a href="${url}" class="chat-link" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${url}</a>`;
+            });
+            if (searchQuery) {
+                const safeQ = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const rx = new RegExp(`(${safeQ})`, 'gi');
+                // Highlight only outside HTML tags
+                linked = linked.replace(/(<[^>]+>)|([^<]+)/g, (full, tag, text) => {
+                    if (tag) return tag;
+                    return text.replace(rx, '<mark class="chat-search-hl">$1</mark>');
+                });
+            }
+            return linked.replace(/\n/g, '<br>');
+        }
+
+        function openChatPhotoLightbox(url, ev) {
+            if (ev) ev.stopPropagation();
+            const photos = (chatMessages || [])
+                .filter(m => !Number(m.is_deleted || 0) && m.image_url)
+                .map(m => m.image_url);
+            const idx = Math.max(0, photos.indexOf(url));
+            if (typeof openLightbox === 'function') {
+                openLightbox(url, photos.length ? photos : [url], idx);
+            } else {
+                window.open(url, '_blank');
+            }
+        }
+
+        function copyChatMessage(id) {
+            const target = (chatMessages || []).find(m => Number(m.id) === Number(id));
+            if (!target || !target.message) return;
+            const text = String(target.message);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => showToast('메시지를 복사했어요! 📋', 'info')).catch(() => {});
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); showToast('메시지를 복사했어요! 📋', 'info'); } catch (_) {}
+                document.body.removeChild(ta);
+            }
+        }
+
+        function toggleChatGalleryDrawer(forceState) {
+            const drawer = document.getElementById('chatGalleryDrawer');
+            const btn = document.getElementById('chatGalleryToggleBtn');
+            if (!drawer) return;
+            const willOpen = typeof forceState === 'boolean' ? forceState : (drawer.style.display === 'none');
+            drawer.style.display = willOpen ? 'flex' : 'none';
+            if (btn) btn.classList.toggle('active', willOpen);
+            if (willOpen) renderChatGalleryDrawer();
+        }
+
+        function renderChatGalleryDrawer() {
+            const grid = document.getElementById('chatGalleryGrid');
+            const cntEl = document.getElementById('chatGalleryCount');
+            if (!grid) return;
+            const photos = (chatMessages || [])
+                .filter(m => !Number(m.is_deleted || 0) && m.image_url)
+                .map(m => m.image_url)
+                .reverse();
+            if (cntEl) cntEl.innerText = `${photos.length}장`;
+            if (photos.length === 0) {
+                grid.innerHTML = '<div class="chat-gallery-empty">아직 대화방에 주고받은 사진이 없어요 📷</div>';
+                return;
+            }
+            grid.innerHTML = photos.map((u) => `
+                <img src="${safeUrl(u)}" class="chat-gallery-thumb" alt="채팅 사진" loading="lazy" decoding="async" onclick="openChatPhotoLightbox('${safeUrl(u)}', event)">
+            `).join('');
+        }
+
+        function attachChatImageFile(file) {
+            if (!file || !file.type || !file.type.startsWith('image/')) return;
+            chatSelectedFile = file;
+            const previewWrap = document.getElementById('chatImagePreviewWrap');
+            const previewImg = document.getElementById('chatImagePreview');
+            if (previewImg) previewImg.src = URL.createObjectURL(file);
+            if (previewWrap) previewWrap.style.display = 'flex';
+            showToast('사진이 첨부되었어요! 전송 버튼을 눌러주세요 📸', 'info');
+        }
+
+        function initChatPasteAndDrop() {
+            const inp = document.getElementById('chatMessageInput');
+            const box = document.getElementById('chatMessagesList');
+            if (inp && !inp.dataset.pasteBound) {
+                inp.dataset.pasteBound = '1';
+                inp.addEventListener('paste', (ev) => {
+                    const items = ev.clipboardData && ev.clipboardData.items;
+                    if (!items) return;
+                    for (const item of items) {
+                        if (item.type && item.type.startsWith('image/')) {
+                            const f = item.getAsFile();
+                            if (f) {
+                                ev.preventDefault();
+                                attachChatImageFile(f);
+                                return;
+                            }
+                        }
+                    }
+                });
+            }
+            if (box && !box.dataset.dropBound) {
+                box.dataset.dropBound = '1';
+                box.addEventListener('dragover', (ev) => {
+                    ev.preventDefault();
+                    box.classList.add('drag-over');
+                });
+                box.addEventListener('dragleave', () => box.classList.remove('drag-over'));
+                box.addEventListener('drop', (ev) => {
+                    ev.preventDefault();
+                    box.classList.remove('drag-over');
+                    const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+                    if (f && f.type && f.type.startsWith('image/')) {
+                        attachChatImageFile(f);
+                    }
+                });
+            }
+        }
+
+        function renderChatMessages(forceScroll = false) {
             const box = document.getElementById('chatMessagesList');
             if (!box) return;
+            initChatPasteAndDrop();
+
+            // 스마트 스크롤: 사용자가 위쪽 옛 대화를 읽는 중이면 아래로 강제 이동하지 않음
+            const wasNearBottom = forceScroll || (box.scrollHeight - box.scrollTop - box.clientHeight < 130);
+            const prevScrollTop = box.scrollTop;
+
             if (!chatMessages || chatMessages.length === 0) {
                 box.innerHTML = `<div class="cal-search-empty">아직 대화가 없어요. 첫 메시지를 보내보세요! 💬</div>`;
                 return;
@@ -5177,12 +5394,29 @@
                 : chatMessages;
             const _cntEl = document.getElementById('chatSearchCount');
             if (_cntEl) _cntEl.innerText = _q ? `${_displayMsgs.length}건` : '';
-            box.innerHTML = (_q ? '' : loadOlderBtnHtml) + _displayMsgs.map(m => {
+
+            box.innerHTML = (_q ? '' : loadOlderBtnHtml) + _displayMsgs.map((m, idx) => {
                 const dateLabel = formatChatDateLabel(m.created_at);
                 const dividerHtml = (dateLabel && dateLabel !== lastDateKey)
                     ? `<div class="chat-date-divider">${dateLabel}</div>`
                     : '';
                 if (dateLabel) lastDateKey = dateLabel;
+
+                const prevMsg = idx > 0 ? _displayMsgs[idx - 1] : null;
+                const nextMsg = idx < _displayMsgs.length - 1 ? _displayMsgs[idx + 1] : null;
+                const currMin = formatChatTime(m.created_at);
+                const prevSameGroup = !!(
+                    prevMsg &&
+                    !dividerHtml &&
+                    isSameRole(prevMsg.sender, m.sender) &&
+                    formatChatTime(prevMsg.created_at) === currMin
+                );
+                const nextSameGroup = !!(
+                    nextMsg &&
+                    formatChatDateLabel(nextMsg.created_at) === dateLabel &&
+                    isSameRole(nextMsg.sender, m.sender) &&
+                    formatChatTime(nextMsg.created_at) === currMin
+                );
 
                 const isMine = isSameRole(m.sender, myName);
                 const isPending = !!m._pending;
@@ -5198,12 +5432,13 @@
                         ? `<div class="chat-reply-quote">↩ ${escapeHtml(m.reply_preview)}</div>`
                         : '';
                     const imgHtml = m.image_url
-                        ? `<img src="${safeUrl(m.image_url)}" class="chat-img-thumb" alt="채팅 사진" loading="lazy" onclick="window.open('${safeUrl(m.image_url)}', '_blank')" decoding="async">`
+                        ? `<img src="${safeUrl(m.image_url)}" class="chat-img-thumb" alt="채팅 사진" loading="lazy" onclick="openChatPhotoLightbox('${safeUrl(m.image_url)}', event)" decoding="async">`
                         : '';
+                    const isBigEmoji = !m.image_url && !m.reply_preview && !isEdited && isPureBigEmoji(m.message);
                     const textHtml = m.message
-                        ? `<div>${escapeHtml(m.message)}${isEdited ? '<span class="chat-edited-tag">(수정됨)</span>' : ''}</div>`
+                        ? `<div>${formatChatTextHtml(m.message, _q)}${isEdited ? '<span class="chat-edited-tag">(수정됨)</span>' : ''}</div>`
                         : '';
-                    bubbleContent = `<div class="chat-bubble" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="눌러서 답장·리액션·수정">${replyHtml}${textHtml}${imgHtml}</div>`;
+                    bubbleContent = `<div class="chat-bubble ${isBigEmoji ? 'big-emoji' : ''}" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" ondblclick="toggleChatReaction(${Number(m.id)}, '❤️')" title="탭: 답장·공지·복사 · 더블탭: ❤️">${replyHtml}${textHtml}${imgHtml}</div>`;
                 }
 
                 // 리액션 칩 렌더링
@@ -5221,11 +5456,13 @@
                     } catch (e) {}
                 }
 
-                // 말풍선 탭 시에만 열리는 깔끔한 통합 미니 툴바 (이모지 + 답장/수정/삭제)
+                // 통합 미니 툴바 (이모지 + 답장/공지/복사/수정/삭제)
                 const toolbarHtml = !isDeleted ? `
                     <div id="chatToolbar-${Number(m.id)}" class="chat-bubble-toolbar">
                         ${reactionEmojis.map(em => `<button type="button" class="chat-toolbar-emoji" onclick="toggleChatReaction(${Number(m.id)}, '${em}')">${em}</button>`).join('')}
                         <button type="button" class="chat-toolbar-btn" onclick="startReplyChat(${Number(m.id)})">답장</button>
+                        <button type="button" class="chat-toolbar-btn" onclick="pinChatMessage(${Number(m.id)})">공지</button>
+                        ${m.message ? `<button type="button" class="chat-toolbar-btn" onclick="copyChatMessage(${Number(m.id)})">복사</button>` : ''}
                         ${isMine && m.message ? `<button type="button" class="chat-toolbar-btn" onclick="startEditChat(${Number(m.id)})">수정</button>` : ''}
                         ${isMine ? `<button type="button" class="chat-toolbar-btn danger" onclick="deleteChatMessage(${Number(m.id)})">삭제</button>` : ''}
                     </div>
@@ -5234,29 +5471,43 @@
                 const senderStr = String(m.sender || '');
                 const senderIsBoy = senderStr === '효니' || senderStr === '남자친구' || senderStr.includes('효');
                 const avatarSrc = senderIsBoy
-                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.10')
-                    : (siteSettings.profile_1 || '/icon-192.png?v=4.10');
+                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.13')
+                    : (siteSettings.profile_1 || '/icon-192.png?v=4.13');
                 const senderLabel = senderIsBoy ? '효니' : (senderStr || '히니');
+
+                const showMetaTime = !nextSameGroup || isPending || isUnreadByPartner;
 
                 return `
                     ${dividerHtml}
-                    <div class="chat-msg-wrap ${isMine ? 'mine' : ''} ${isPending ? 'pending' : ''}">
+                    <div class="chat-msg-wrap ${isMine ? 'mine' : ''} ${isPending ? 'pending' : ''} ${prevSameGroup ? 'grouped' : ''}">
                         <img src="${safeUrl(avatarSrc)}" class="chat-avatar-sm" alt="${escapeHtml(senderLabel)}" loading="lazy" decoding="async">
                         <div class="chat-msg-col">
                             <div class="chat-sender-label">${escapeHtml(senderLabel)}</div>
                             ${bubbleContent}
                             ${reactionsHtml}
                             ${toolbarHtml}
+                            ${showMetaTime ? `
                             <div class="chat-msg-meta">
                                 ${isUnreadByPartner && !isPending ? '<span class="chat-unread-num" title="상대방이 아직 읽지 않음">1</span>' : ''}
-                                <span>${isPending ? '전송 중...' : formatChatTime(m.created_at)}</span>
-                                ${!isDeleted && !isPending ? `<button type="button" class="chat-more-btn" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="답장 · 수정 · 삭제">···</button>` : ''}
-                            </div>
+                                ${!nextSameGroup || isPending ? `<span>${isPending ? '전송 중...' : currMin}</span>` : ''}
+                                ${!isDeleted && !isPending && !nextSameGroup ? `<button type="button" class="chat-more-btn" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="답장 · 공지 · 복사 · 수정 · 삭제">···</button>` : ''}
+                            </div>` : ''}
                         </div>
                     </div>
                 `;
             }).join('');
-            box.scrollTop = box.scrollHeight;
+
+            if (wasNearBottom) {
+                box.scrollTop = box.scrollHeight;
+            } else {
+                box.scrollTop = prevScrollTop;
+            }
+
+            // 사진 모아보기 드로어가 열려 있다면 함께 갱신
+            const drawer = document.getElementById('chatGalleryDrawer');
+            if (drawer && drawer.style.display !== 'none') {
+                renderChatGalleryDrawer();
+            }
         }
 
         function handleChatImageSelect(e) {
@@ -5613,7 +5864,7 @@
                 if (user && user.fullName) {
                     loadChatMessages(0).then(() => {
                         markChatsAsRead();
-                        const box = document.getElementById('chatMessagesBox');
+                        const box = document.getElementById('chatMessagesList');
                         if (box) box.scrollTop = box.scrollHeight;
                     });
                     startNotificationPolling();
@@ -7036,3 +7287,95 @@ ${tagText}` : tagText;
                 }, { passive: true });
             }
         })();
+
+        // ================= [v4.12 접속 기록(Access Logs) 자동 기록 및 조회] =================
+        function isStandalonePwaMode() {
+            return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+        }
+
+        async function recordAccessLog(action = '앱 접속') {
+            try {
+                const who = (user && user.fullName) ? user.fullName : '미선택';
+                await fetch('/api/access-logs', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userName: who,
+                        action,
+                        isPwa: isStandalonePwaMode()
+                    })
+                });
+            } catch (_) {}
+        }
+
+        function formatShortVisitTime(str) {
+            if (!str) return '-';
+            // '2026-12-15 16:27:03' -> '12.15 16:27'
+            const m = String(str).match(/^\d{4}-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
+            return m ? `${m[1]}.${m[2]} ${m[3]}` : str;
+        }
+
+        async function loadAccessLogs(showFeedback = false) {
+            const listEl = document.getElementById('accessLogsList');
+            const lastHiniEl = document.getElementById('accessLastHini');
+            const lastHyoniEl = document.getElementById('accessLastHyoni');
+            if (!listEl) return;
+            try {
+                const res = await fetch('/api/access-logs', { credentials: 'same-origin', cache: 'no-store' });
+                if (!res.ok) throw new Error('조회 실패');
+                const data = await res.json();
+                const logs = Array.isArray(data.logs) ? data.logs : [];
+                const lastHini = data.lastByRole && data.lastByRole.hini;
+                const lastHyoni = data.lastByRole && data.lastByRole.hyoni;
+
+                if (lastHiniEl) {
+                    lastHiniEl.innerText = lastHini
+                        ? `${formatShortVisitTime(lastHini.visited_at)} (${lastHini.device_type})`
+                        : '기록 없음';
+                }
+                if (lastHyoniEl) {
+                    lastHyoniEl.innerText = lastHyoni
+                        ? `${formatShortVisitTime(lastHyoni.visited_at)} (${lastHyoni.device_type})`
+                        : '기록 없음';
+                }
+
+                if (logs.length === 0) {
+                    listEl.innerHTML = '<div class="access-logs-empty">아직 저장된 접속 기록이 없어요.</div>';
+                } else {
+                    listEl.innerHTML = logs.map((row) => {
+                        const roleCls = row.user_role === 'hini' ? 'hini' : (row.user_role === 'hyoni' ? 'hyoni' : 'couple');
+                        const subParts = [row.device_type, row.browser, row.region || row.ip_masked].filter(Boolean);
+                        return `
+                            <div class="access-log-row">
+                                <div class="access-log-left">
+                                    <span class="access-role-badge ${roleCls}">${escapeHtml(row.user_name || '미선택')}</span>
+                                    <span class="access-log-meta">${escapeHtml(row.action || '접속')}</span>
+                                    <span class="access-log-sub">${escapeHtml(subParts.join(' · '))}</span>
+                                </div>
+                                <span class="access-log-time">${escapeHtml(formatShortVisitTime(row.visited_at))}</span>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                if (showFeedback) showToast('접속 기록을 새로고침했어요.', 'info');
+            } catch (_) {
+                listEl.innerHTML = '<div class="access-logs-empty">접속 기록을 불러오지 못했어요. (_worker.js 배포 확인)</div>';
+            }
+        }
+
+        async function clearAccessLogs() {
+            if (!confirm('저장된 최근 접속 기록을 모두 비울까요?')) return;
+            try {
+                const res = await fetch('/api/access-logs', { method: 'DELETE', credentials: 'same-origin' });
+                if (res.ok) {
+                    showToast('접속 기록을 모두 비웠어요.', 'success');
+                    loadAccessLogs(false);
+                } else {
+                    showToast('접속 기록 삭제에 실패했어요.', 'warn');
+                }
+            } catch (_) {
+                showToast('네트워크 오류가 발생했어요.', 'warn');
+            }
+        }
+

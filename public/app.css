@@ -7633,3 +7633,377 @@ body.dark-mode .sidebar-profile-restore {
     }
 }
 
+/* ==========================================================================
+   [v4.11 캘린더 클릭 시 우측 스크롤바 출현/소멸로 인한 가로 폭(100↔99%) 흔들림 근본 차단]
+   - 기존 html, body { height: 100%; overflow-x: hidden; } 때문에 body가 이중 스크롤 컨테이너가
+     되어 html의 scrollbar-gutter가 무시되고, 본문 길이가 100vh를 넘나들 때마다 body 스크롤바가
+     생겼다가 사라지며 가로 폭이 흔들리던 문제를 근본 제거
+   ========================================================================== */
+html {
+    height: auto !important;
+    min-height: 100%;
+    overflow-y: scroll !important;
+    overflow-x: clip !important;
+    scrollbar-gutter: stable;
+}
+body:not(.force-pc) {
+    height: auto !important;
+    min-height: 100%;
+    overflow-y: visible !important;
+    overflow-x: clip !important;
+}
+
+/* === v4.11 PC·모바일 백그라운드 푸시 원클릭 활성화 배너 === */
+.push-quick-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 10px 16px 0;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #FFF1F3 0%, #EFF6FF 100%);
+    border: 1px solid rgba(255, 117, 130, 0.28);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    font-size: 0.82rem;
+    color: var(--text-main);
+    word-break: keep-all;
+}
+.push-quick-text {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.push-quick-text i {
+    color: var(--primary);
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+.push-quick-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.push-quick-enable-btn {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: none;
+    background: var(--primary);
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.push-quick-enable-btn:hover {
+    filter: brightness(0.95);
+}
+.push-quick-close-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(148, 163, 184, 0.16);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+body.dark-mode .push-quick-bar {
+    background: linear-gradient(135deg, #1E1B2E 0%, #172033 100%);
+    border-color: rgba(255, 117, 130, 0.32);
+    color: #F1F5F9;
+}
+
+/* === v4.12 최근 접속 기록 (Settings Access Logs) === */
+.access-logs-card {
+    background: #F9FAFD;
+    padding: 16px 18px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.access-logs-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+.access-logs-header h4 {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--text-main);
+    margin: 0 0 3px;
+}
+.access-logs-header p {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin: 0;
+}
+.access-logs-btns {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.access-mini-btn {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-light);
+    background: #FFFFFF;
+    color: var(--text-sub, #4B5563);
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.access-mini-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+.access-mini-btn.danger {
+    color: #E11D48;
+    background: #FFF1F2;
+    border-color: rgba(225, 29, 72, 0.22);
+}
+.access-summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.access-summary-pill {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.access-summary-pill.hini {
+    border-left: 3px solid var(--primary);
+}
+.access-summary-pill.hyoni {
+    border-left: 3px solid var(--secondary);
+}
+.access-sum-label {
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+.access-summary-pill strong {
+    font-size: 0.79rem;
+    font-weight: 800;
+    color: var(--text-main);
+    word-break: keep-all;
+}
+.access-logs-list {
+    max-height: 230px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 2px;
+}
+.access-log-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-light);
+    font-size: 0.78rem;
+}
+.access-log-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+.access-role-badge {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.71rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+.access-role-badge.hini {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+.access-role-badge.hyoni {
+    background: rgba(108, 140, 255, 0.14);
+    color: var(--secondary);
+}
+.access-role-badge.couple {
+    background: rgba(148, 163, 184, 0.16);
+    color: var(--text-muted);
+}
+.access-log-meta {
+    color: var(--text-main);
+    font-weight: 600;
+    word-break: keep-all;
+}
+.access-log-sub {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+}
+.access-log-time {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.access-logs-empty {
+    text-align: center;
+    padding: 20px 10px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+body.dark-mode .access-logs-card {
+    background: #141926;
+    border-color: var(--border-light);
+}
+body.dark-mode .access-summary-pill,
+body.dark-mode .access-log-row,
+body.dark-mode .access-mini-btn {
+    background: #0F1420;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #E2E8F0;
+}
+body.dark-mode .access-mini-btn.danger {
+    background: rgba(225, 29, 72, 0.16);
+    color: #FDA4AF;
+    border-color: rgba(253, 164, 175, 0.24);
+}
+
+/* ==========================================================================
+   [v4.13 채팅 전면 업그레이드: 연속 메시지 그룹핑 · 사진 모아보기 · 큰 이모지 · 링크 · 드래그앤드롭]
+   ========================================================================== */
+.chat-msg-wrap.grouped {
+    margin-top: 3px !important;
+}
+.chat-msg-wrap.grouped .chat-avatar-sm {
+    visibility: hidden;
+    height: 1px !important;
+    min-height: 0 !important;
+    pointer-events: none;
+}
+.chat-msg-wrap.grouped .chat-sender-label {
+    display: none !important;
+}
+.chat-msg-wrap:not(.grouped) {
+    margin-top: 10px;
+}
+
+/* 단독 이모지(1~3개) 크게 표시 */
+.chat-bubble.big-emoji {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 2px 4px !important;
+    font-size: 2.25rem !important;
+    line-height: 1.2 !important;
+}
+
+/* 자동 감지 URL 링크 */
+.chat-link {
+    color: #2563EB;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    word-break: break-all;
+}
+.chat-msg-wrap.mine .chat-bubble .chat-link {
+    color: #FFFFFF;
+    font-weight: 700;
+}
+body.dark-mode .chat-msg-wrap:not(.mine) .chat-bubble .chat-link {
+    color: #93C5FD;
+}
+
+/* 검색어 하이라이트 */
+.chat-search-hl {
+    background: #FEF08A;
+    color: #111827;
+    padding: 0 2px;
+    border-radius: 3px;
+}
+
+/* 채팅 사진 모아보기 드로어 */
+.chat-gallery-drawer {
+    background: var(--bg-surface, #FFFFFF);
+    border-bottom: 1px solid var(--border-light);
+    padding: 10px 14px 12px;
+    max-height: 250px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.chat-gallery-drawer-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+.chat-gallery-drawer-hdr strong {
+    color: var(--primary);
+    margin-left: 3px;
+}
+.chat-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    overflow-y: auto;
+    max-height: 190px;
+}
+.chat-gallery-thumb {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 10px;
+    cursor: pointer;
+    border: 1px solid var(--border-light);
+    transition: transform 0.15s ease;
+    display: block;
+}
+.chat-gallery-thumb:hover {
+    transform: scale(1.03);
+}
+.chat-gallery-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 18px 8px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+/* 드래그앤드롭 하이라이트 */
+.chat-messages-box.drag-over {
+    outline: 2.5px dashed var(--primary);
+    outline-offset: -8px;
+    background: rgba(255, 117, 130, 0.06) !important;
+}
+
+body.dark-mode .chat-gallery-drawer {
+    background: #141926;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
