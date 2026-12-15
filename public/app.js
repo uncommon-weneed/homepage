@@ -333,8 +333,8 @@
             let partnerDesc = '함께 만나는 중';
             let targetPhotoKey = 'profile_1';
 
-            const defaultHiniImg = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop';
-            const defaultHyoniImg = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop';
+            const defaultHiniImg = '/icon-192.png?v=4.3';
+            const defaultHyoniImg = '/icon-192.png?v=4.3';
 
             if (isBoyfriend) {
                 // 남자친구로 접속 시 -> 여자친구의 애칭(히니)과 사진이 표시됨!
@@ -522,6 +522,7 @@
 
             if (viewId === 'home') {
                 renderHomeUpcomingSchedule();
+                try { renderHomeMiniCalendar(); } catch (_) {}
                 renderHomePlannerSummary();
                 renderHomePlacesSummary();
                 renderHomeQaSummary();
@@ -585,8 +586,8 @@
 
             if (!Array.isArray(bannerImagesList) || bannerImagesList.length === 0) {
                 bannerImagesList = [
-                    siteSettings.banner_1 || 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?q=80&w=1000&auto=format&fit=crop',
-                    siteSettings.banner_2 || 'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?q=80&w=1000&auto=format&fit=crop'
+                    siteSettings.banner_1 || '/icon-512.png?v=4.3',
+                    siteSettings.banner_2 || '/icon-512.png?v=4.3'
                 ].filter(Boolean);
             }
 
@@ -912,6 +913,13 @@
             initBannerSlider();
             if (siteSettings.profile_1) document.getElementById('profile1').src = siteSettings.profile_1;
             if (siteSettings.profile_2) document.getElementById('profile2').src = siteSettings.profile_2;
+            try {
+                localStorage.setItem('our_story_media_cache_v1', JSON.stringify({
+                    banner_images: bannerImagesList || [],
+                    profile_1: siteSettings.profile_1 || '',
+                    profile_2: siteSettings.profile_2 || ''
+                }));
+            } catch (_) {}
 
             const names = siteSettings.couple_names || "정희원 & 정효재";
             document.getElementById('coupleNamesText').innerText = names;
@@ -975,6 +983,7 @@
                 if (document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
                 if (document.getElementById('view-board').classList.contains('active')) renderBoardList();
                 renderHomeUpcomingSchedule();
+                try { renderHomeMiniCalendar(); } catch (_) {}
                 if (postsData.length > 0) localStorage.setItem('last_post_id', postsData[0].id);
                 checkUpcomingSchedule();
 
@@ -1931,7 +1940,8 @@
                 
                 if (document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
                 if (document.getElementById('view-board').classList.contains('active')) renderBoardList();
-                renderHomeUpcomingSchedule(); // [요구사항 5] 홈 화면 임박 일정 상시 렌더링
+                renderHomeUpcomingSchedule();
+                try { renderHomeMiniCalendar(); } catch (_) {} // [요구사항 5] 홈 화면 임박 일정 상시 렌더링
                 if (postsData.length > 0) localStorage.setItem('last_post_id', postsData[0].id);
                 
                 checkUpcomingSchedule();
@@ -2076,7 +2086,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || 'https://images.unsplash.com/photo-1518621736915-f3b1c41bfd00?q=80&w=600&auto=format&fit=crop';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.3';
                         const isMulti = imgList.length > 1;
                         
                         htmlContent += `
@@ -2129,7 +2139,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || 'https://images.unsplash.com/photo-1518621736915-f3b1c41bfd00?q=80&w=1000&auto=format&fit=crop';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.3';
                         const isMulti = imgList.length > 1;
 
                         htmlContent += `
@@ -3122,6 +3132,7 @@
                             postsData = latestPosts;
                             commentsData = latestComms;
                             if (currentView === 'home') renderHomeUpcomingSchedule();
+                try { renderHomeMiniCalendar(); } catch (_) {}
                             if (currentView === 'calendar') renderCalendar();
                             if (currentView === 'board') renderBoardList();
                             const detailModal = document.getElementById('detailModal');
@@ -5074,8 +5085,8 @@
                 const senderStr = String(m.sender || '');
                 const senderIsBoy = senderStr === '효니' || senderStr === '남자친구' || senderStr.includes('효');
                 const avatarSrc = senderIsBoy
-                    ? (siteSettings.profile_2 || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop')
-                    : (siteSettings.profile_1 || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop');
+                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.3')
+                    : (siteSettings.profile_1 || '/icon-192.png?v=4.3');
                 const senderLabel = senderIsBoy ? '효니' : (senderStr || '히니');
 
                 return `
@@ -5541,6 +5552,8 @@
 
                 if (openTarget === 'chat') {
                     openChatModal();
+                } else if (openTarget === 'calendar') {
+                    switchView('calendar', document.querySelectorAll('.nav-item')[1]);
                 } else if (openTarget === 'capsules') {
                     switchView('couple');
                     switchCoupleTab('capsules');
@@ -5698,7 +5711,7 @@
     
 
         // ==========================================================================
-        // [28. v4.2: 모바일 바텀시트 스와이프 닫기 · 기분 위젯 · 타임캡슐 · 가계부/리캡 · 타이핑 인디케이터]
+        // [28. v4.3: 모바일 바텀시트 스와이프 닫기 · 기분 위젯 · 타임캡슐 · 가계부/리캡 · 타이핑 인디케이터]
         // ==========================================================================
         function initMobileSheetSwipeDismiss() {
             let activeSheet = null;
@@ -6131,29 +6144,129 @@
             }
         }
 
-        // === v4.2 백그라운드 대표 사진 사전 예열 (SW 이미지 캐시 적재) ===
+        // === v4.3 즉시 로컬 미디어 복원 + 백그라운드 대표 사진 사전 예열 ===
+        (function hydrateCachedMediaInstantly() {
+            try {
+                const raw = localStorage.getItem('our_story_media_cache_v1');
+                if (!raw) return;
+                const cached = JSON.parse(raw);
+                if (cached.profile_1) {
+                    const p1 = document.getElementById('profile1');
+                    if (p1) p1.src = cached.profile_1;
+                }
+                if (cached.profile_2) {
+                    const p2 = document.getElementById('profile2');
+                    if (p2) p2.src = cached.profile_2;
+                }
+                if (Array.isArray(cached.banner_images) && cached.banner_images.length > 0) {
+                    const firstBanner = document.querySelector('#slideTrack .banner-img');
+                    if (firstBanner && cached.banner_images[0]) firstBanner.src = cached.banner_images[0];
+                }
+            } catch (_) {}
+        })();
+
         let _didPrewarmImages = false;
         function prewarmTopImages() {
             if (_didPrewarmImages) return;
             _didPrewarmImages = true;
             const urls = [];
             try {
-                if (siteSettings && siteSettings.hero_image && String(siteSettings.hero_image).startsWith('/api/images/')) {
-                    urls.push(siteSettings.hero_image);
-                }
-                (postsData || []).slice(0, 6).forEach(p => {
+                (bannerImagesList || []).slice(0, 4).forEach(u => {
+                    if (u && String(u).startsWith('/api/images/')) urls.push(u);
+                });
+                if (siteSettings && siteSettings.profile_1 && String(siteSettings.profile_1).startsWith('/api/images/')) urls.push(siteSettings.profile_1);
+                if (siteSettings && siteSettings.profile_2 && String(siteSettings.profile_2).startsWith('/api/images/')) urls.push(siteSettings.profile_2);
+                (postsData || []).slice(0, 8).forEach(p => {
                     const list = typeof parseImageUrls === 'function' ? parseImageUrls(p.image_url) : [];
                     if (list[0] && String(list[0]).startsWith('/api/images/')) urls.push(list[0]);
                 });
             } catch (_) {}
-            const unique = [...new Set(urls)].slice(0, 6);
+            const unique = [...new Set(urls)].slice(0, 12);
             const run = () => {
                 unique.forEach((u, idx) => {
                     setTimeout(() => {
                         fetch(u, { credentials: 'same-origin' }).catch(() => {});
-                    }, idx * 180);
+                    }, idx * 140);
                 });
             };
-            if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2500 });
-            else setTimeout(run, 1200);
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1800 });
+            else setTimeout(run, 600);
+        }
+
+        // === v4.3 홈 미니 월간 캘린더 로직 ===
+        let homeMiniCalDate = new Date();
+        function changeHomeMiniCalMonth(delta) {
+            homeMiniCalDate = new Date(homeMiniCalDate.getFullYear(), homeMiniCalDate.getMonth() + delta, 1);
+            renderHomeMiniCalendar();
+        }
+        function resetHomeMiniCalMonth() {
+            homeMiniCalDate = new Date();
+            renderHomeMiniCalendar();
+        }
+        function openHomeMiniCalDate(dateStr) {
+            try {
+                const parts = String(dateStr || '').split('-');
+                if (parts.length === 3) {
+                    currentCalDate = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+                }
+            } catch (_) {}
+            switchView('calendar', document.querySelectorAll('.nav-item')[1]);
+            setTimeout(() => {
+                try { renderCalendar(); } catch (_) {}
+                try { openDayView(dateStr); } catch (_) {}
+            }, 180);
+        }
+        function renderHomeMiniCalendar() {
+            const grid = document.getElementById('homeMiniCalGrid');
+            const titleEl = document.getElementById('homeMiniCalTitle');
+            const subEl = document.getElementById('homeMiniCalSub');
+            if (!grid || !titleEl) return;
+
+            const year = homeMiniCalDate.getFullYear();
+            const month = homeMiniCalDate.getMonth();
+            titleEl.innerText = `${year}년 ${month + 1}월`;
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const now = new Date();
+            const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+
+            const postDateSet = new Set();
+            const schedDateSet = new Set();
+            (postsData || []).forEach(p => {
+                const d = String(p.event_date || p.created_at || '').slice(0, 10);
+                if (d.startsWith(ymPrefix)) {
+                    if (String(p.category || '').includes('일정')) schedDateSet.add(d);
+                    else postDateSet.add(d);
+                }
+            });
+            const monthCount = new Set([...postDateSet, ...schedDateSet]).size;
+            if (subEl) {
+                subEl.innerText = monthCount > 0
+                    ? `이번 달 기록·일정이 있는 날 ${monthCount}일 · 날짜를 눌러 바로 확인`
+                    : '날짜를 누르면 해당 일정으로 바로 이동해요';
+            }
+
+            let html = '';
+            for (let i = 0; i < firstDay; i++) {
+                html += '<div class="mini-cal-cell is-empty"></div>';
+            }
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dow = (firstDay + d - 1) % 7;
+                const cls = [
+                    'mini-cal-cell',
+                    dateStr === todayStr ? 'is-today' : '',
+                    dow === 0 ? 'is-sun' : '',
+                    dow === 6 ? 'is-sat' : ''
+                ].filter(Boolean).join(' ');
+                const hasPost = postDateSet.has(dateStr);
+                const hasSched = schedDateSet.has(dateStr);
+                const dots = (hasPost || hasSched)
+                    ? `<span class="mini-cal-dots">${hasPost ? '<span class="mini-cal-dot"></span>' : ''}${hasSched ? '<span class="mini-cal-dot dot-plan"></span>' : ''}</span>`
+                    : '<span class="mini-cal-dots"></span>';
+                html += `<button type="button" class="${cls}" onclick="openHomeMiniCalDate('${dateStr}')"><span class="mini-cal-num">${d}</span>${dots}</button>`;
+            }
+            grid.innerHTML = html;
         }
