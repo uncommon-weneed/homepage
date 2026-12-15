@@ -963,12 +963,13 @@ export default {
           await saveSettingJson("chat_read_state", safeState);
         } catch (_) {}
 
-        await sendMobilePush(env, ctx, {
+        const _pushTask = sendMobilePush(env, ctx, {
           title: `💬 ${sender}님의 새 메시지`,
           body: message || "사진을 보냈습니다 📸",
           clickUrl: `${url.origin}/?open=chat`,
           sender,
         });
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(_pushTask);
 
         return jsonResponse({
           success: true,
@@ -1321,12 +1322,13 @@ export default {
           .run();
         const newPostId = postInsertRes?.meta?.last_row_id || 0;
 
-        await sendMobilePush(env, ctx, {
+        const _pushTask = sendMobilePush(env, ctx, {
           title: `💌 ${author}님의 새 ${category}`,
           body: String(title),
           clickUrl: newPostId ? `${url.origin}/?open=post&id=${newPostId}` : url.origin,
           sender: String(author),
         });
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(_pushTask);
 
         return jsonResponse({ success: true, id: newPostId, imageUrl: finalImageUrl }, 200);
       } catch (e) {
@@ -1456,12 +1458,13 @@ export default {
         }
 
         const newId = insertRes?.meta?.last_row_id || Date.now();
-        await sendMobilePush(env, ctx, {
+        const _pushTask = sendMobilePush(env, ctx, {
           title: `💬 ${author}님의 새 댓글`,
           body: content,
           clickUrl: `${url.origin}/?open=post&id=${pId}`,
           sender: author,
         });
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(_pushTask);
 
         return jsonResponse({
           success: true,
@@ -1921,12 +1924,13 @@ export default {
         list.unshift(record);
         await saveSettingJson("time_capsules_json", list);
 
-        await sendMobilePush(env, ctx, {
+        const _pushTask = sendMobilePush(env, ctx, {
           title: `⏳ ${sender}님이 타임캡슐 편지를 봉인했어요`,
           body: `"${title}" · ${unlockDate}에 열립니다 💌`,
           clickUrl: `${url.origin}/?open=capsules`,
           sender,
         });
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(_pushTask);
         return jsonResponse({ success: true, capsule: sanitizeCapsuleForClient(record, todayKst) });
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);

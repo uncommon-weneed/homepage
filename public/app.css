@@ -6835,3 +6835,775 @@ body.dark-mode .post-card[class*="cat-theme-"] {
     transform: scale3d(0.93, 0.93, 1);
     background: var(--primary-light);
 }
+
+/* === v4.7 Default vs Wide vs Responsive Split Chat === */
+@media (min-width: 900px) {
+    body:not(.pc-layout-wide):not(.pc-layout-split):not(.force-mobile) .home-container,
+    body:not(.pc-layout-wide):not(.pc-layout-split):not(.force-mobile) .calendar-container,
+    body:not(.pc-layout-wide):not(.pc-layout-split):not(.force-mobile) .board-container,
+    body:not(.pc-layout-wide):not(.pc-layout-split):not(.force-mobile) .planner-container,
+    body:not(.pc-layout-wide):not(.pc-layout-split):not(.force-mobile) .places-container,
+    body:not(.pc-layout-wide):not(.pc-layout-split):not(.force-mobile) .couple-container {
+        max-width: 880px !important;
+        transition: max-width 0.34s var(--ease-spring);
+    }
+    body.pc-layout-wide:not(.force-mobile) .home-container,
+    body.pc-layout-wide:not(.force-mobile) .calendar-container,
+    body.pc-layout-wide:not(.pc-layout-wide):not(.force-mobile) .board-container,
+    body.pc-layout-wide:not(.force-mobile) .board-container,
+    body.pc-layout-wide:not(.force-mobile) .planner-container,
+    body.pc-layout-wide:not(.force-mobile) .places-container,
+    body.pc-layout-wide:not(.force-mobile) .couple-container {
+        max-width: min(95vw, 1680px) !important;
+    }
+    body.pc-layout-wide:not(.force-mobile) .board-list-cards {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)) !important;
+        gap: 14px !important;
+    }
+    body.pc-layout-wide:not(.force-mobile) .board-square-grid {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
+    }
+
+    /* Responsive 2-column split chat (900px+ so small laptop windows never clip) */
+    body.pc-layout-split:not(.force-mobile) .app-main-shell {
+        padding-right: clamp(300px, 29vw, 390px) !important;
+    }
+    body.pc-layout-split:not(.force-mobile) .fab {
+        right: calc(clamp(300px, 29vw, 390px) + 24px) !important;
+    }
+    body.pc-layout-split:not(.force-mobile) #chatModal {
+        display: flex !important;
+        opacity: 1 !important;
+        position: fixed !important;
+        top: var(--header-height) !important;
+        right: 0 !important;
+        left: auto !important;
+        bottom: 0 !important;
+        width: clamp(300px, 29vw, 390px) !important;
+        padding: 0 !important;
+        background: transparent !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        z-index: 880 !important;
+        border-left: 1px solid var(--border-light);
+        box-shadow: -6px 0 24px rgba(15, 23, 42, 0.06);
+        transition: transform 0.32s var(--ease-spring), opacity 0.24s ease !important;
+        transform: translateX(0) !important;
+    }
+    body.pc-layout-split:not(.force-mobile) #chatModal .chat-modal-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100% !important;
+        max-height: 100% !important;
+        border-radius: 0 !important;
+        transform: none !important;
+        box-shadow: none !important;
+    }
+    body.pc-layout-split:not(.force-mobile) #chatModal.pc-split-entering {
+        transform: translateX(100%) !important;
+        opacity: 0 !important;
+    }
+    body.pc-layout-split:not(.force-mobile) #chatModal.pc-split-leaving {
+        transform: translateX(100%) !important;
+        opacity: 0 !important;
+        transition: transform 0.22s var(--ease-exit), opacity 0.18s ease !important;
+    }
+}
+
+/* === v4.7 Bottom-Center Wider Toast with Semantic Change Colors & Smaller Font === */
+#toast.toast {
+    top: auto !important;
+    bottom: 84px !important;
+    left: 50% !important;
+    transform: translate3d(-50%, 26px, 0) scale(0.96) !important;
+    min-width: 260px;
+    max-width: min(480px, 92vw);
+    width: auto;
+    padding: 10px 18px !important;
+    font-size: 0.82rem !important;
+    font-weight: 700 !important;
+    line-height: 1.35;
+    border-radius: 999px !important;
+    justify-content: center;
+    text-align: center;
+    gap: 8px !important;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    transition: transform 0.28s var(--ease-spring), opacity 0.22s ease, background-color 0.22s ease !important;
+    pointer-events: none;
+}
+@media (min-width: 900px) {
+    #toast.toast {
+        bottom: 26px !important;
+    }
+}
+#toast.toast.show {
+    opacity: 1 !important;
+    transform: translate3d(-50%, 0, 0) scale(1) !important;
+}
+#toast.toast.toast-success { background: rgba(16, 128, 92, 0.94) !important; }
+#toast.toast.toast-info { background: rgba(29, 98, 184, 0.94) !important; }
+#toast.toast.toast-warn { background: rgba(190, 52, 72, 0.94) !important; }
+#toast.toast.toast-love { background: rgba(24, 29, 44, 0.93) !important; }
+
+/* === v4.7 Zero-Jump Calendar Layout Lock === */
+html {
+    scrollbar-gutter: stable;
+}
+.calendar-container {
+    overflow-anchor: none;
+}
+.cal-grid {
+    width: 100%;
+    box-sizing: border-box;
+    contain: layout style;
+}
+.cal-slide-panel {
+    display: grid !important;
+    grid-template-rows: 0fr;
+    max-height: none !important;
+    overflow: hidden;
+    opacity: 0;
+    transform: none !important;
+    margin-top: 0 !important;
+    border-width: 0 !important;
+    transition: grid-template-rows 0.26s var(--ease-spring), opacity 0.2s ease, margin-top 0.24s var(--ease-spring) !important;
+}
+.cal-slide-panel > .cal-slide-content {
+    min-height: 0;
+    overflow: hidden;
+}
+.cal-slide-panel.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 18px !important;
+    border-width: 1px !important;
+}
+.cal-trip-pill {
+    display: inline-block;
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(14, 165, 233, 0.18);
+    color: #0369a1;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* === v4.7 Story Sub-Category Bar, Compact Cards & Square Grid View === */
+.board-subcat-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    margin: 10px 0 12px;
+    padding-bottom: 2px;
+}
+.board-subcat-bar::-webkit-scrollbar { display: none; }
+.board-subcat-chip {
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-card, #ffffff);
+    color: var(--text-sub);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.16s var(--ease-spring);
+}
+.board-subcat-chip.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+}
+.board-subcat-chip:active { transform: scale3d(0.95, 0.95, 1); }
+
+/* Compact Card Mode */
+.post-card {
+    padding: 14px 16px !important;
+    margin-bottom: 10px !important;
+}
+.post-card .post-title {
+    font-size: 1rem !important;
+    margin-bottom: 4px !important;
+}
+.post-card .post-preview {
+    font-size: 0.86rem !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.45 !important;
+}
+.post-card-footer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px dashed rgba(148, 163, 184, 0.22);
+}
+.post-react-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 3px 6px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.post-react-btn.liked { color: #f43f5e; }
+.post-react-btn.bookmarked { color: #f59e0b; }
+
+/* Square Grid 3rd View Mode (사각 그리드) */
+.board-square-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+@media (min-width: 680px) {
+    .board-square-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+    }
+}
+.board-square-card {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--bg-card, #ffffff);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 12px;
+    transition: transform 0.18s var(--ease-spring);
+}
+.board-square-card:active { transform: scale3d(0.96, 0.96, 1); }
+.board-square-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+}
+.board-square-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(15,23,42,0.06) 0%, rgba(15,23,42,0.72) 100%);
+    z-index: 1;
+}
+.board-square-card.no-photo .board-square-overlay {
+    background: none;
+}
+.board-square-body {
+    position: relative;
+    z-index: 2;
+    color: #fff;
+}
+.board-square-card.no-photo .board-square-body {
+    color: var(--text-main);
+}
+.board-square-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.62);
+    color: #fff;
+    backdrop-filter: blur(6px);
+}
+.board-square-card.no-photo .board-square-badge {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+.board-square-title {
+    font-size: 0.9rem;
+    font-weight: 800;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: keep-all;
+}
+.board-square-meta {
+    margin-top: 4px;
+    font-size: 0.72rem;
+    opacity: 0.88;
+}
+
+/* Long Travel Date Range & Course Assist */
+.write-date-range-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.write-date-range-row input {
+    flex: 1;
+    min-width: 0;
+}
+.trip-assist-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+}
+.trip-duration-badge {
+    font-size: 0.76rem;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(14, 165, 233, 0.14);
+    color: #0369a1;
+}
+.trip-course-fill-btn {
+    border: 1px solid rgba(14, 165, 233, 0.32);
+    background: #f0f9ff;
+    color: #0369a1;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+.post-trip-range-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(14, 165, 233, 0.14);
+    color: #0369a1;
+}
+
+/* Home Summary Popup Cards */
+.home-popup-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 13px;
+    border-radius: 14px;
+    background: var(--bg-soft, #f8fafc);
+    border: 1px solid var(--border-light);
+    cursor: pointer;
+    transition: transform 0.14s var(--ease-spring);
+}
+.home-popup-item:active { transform: scale3d(0.97, 0.97, 1); }
+.home-popup-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+.home-popup-photo-tile {
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+}
+.home-popup-photo-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Chat Scroll-to-Bottom Floating Button */
+.chat-scroll-bottom-btn {
+    position: absolute;
+    right: 16px;
+    bottom: 76px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--border-light);
+    background: var(--bg-card, #ffffff);
+    color: var(--primary);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 20;
+}
+.chat-scroll-bottom-btn.visible {
+    display: inline-flex;
+}
+
+/* === v4.7 Lag Fix: Remove heavy full-screen modal blur & Wide multi-column posts === */
+.modal-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(15, 23, 42, 0.46) !important;
+}
+@media (min-width: 900px) {
+    body.pc-layout-wide:not(.force-mobile) .posts-list-wrap {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)) !important;
+        gap: 14px !important;
+    }
+    body.pc-layout-wide:not(.force-mobile) .posts-list-wrap .post-card {
+        margin-bottom: 0 !important;
+    }
+}
+
+/* === v4.8 Zero-Movement Comment Box & Input Focus Stability === */
+#detailModal .modal-content {
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: 86dvh !important;
+    overflow: hidden !important;
+    contain: layout style;
+}
+#detailModal .modal-body {
+    flex: 1 1 auto !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+}
+#detailModal .detail-comment-footer,
+.modal-footer.detail-comment-footer {
+    flex: 0 0 auto !important;
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-card, #ffffff);
+    z-index: 5;
+    contain: layout style;
+}
+.comment-section, .comment-list, .comment-box {
+    transform: none !important;
+    transition: background-color 0.16s ease, border-color 0.16s ease !important;
+    contain: layout style;
+}
+.comment-input-row input,
+.comment-input-row textarea,
+.form-input,
+.chat-textarea {
+    font-size: 16px !important;
+    transition: border-color 0.16s ease, background-color 0.16s ease !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+.comment-input-row input:focus,
+.form-input:focus,
+.chat-textarea:focus {
+    transform: none !important;
+    box-shadow: 0 0 0 2px rgba(255, 107, 139, 0.2) !important;
+}
+.comment-input-row button,
+.comment-input-row .btn-submit {
+    flex-shrink: 0 !important;
+    transform: none !important;
+}
+.comment-input-row button:active {
+    transform: scale3d(0.97, 0.97, 1) !important;
+}
+
+/* ==========================================================================
+   [v4.9 PC 사이드바 좌측 하단 프로필 카드 전면 리디자인 (잘림 제거 + 수정/접기)]
+   ========================================================================== */
+.sidebar-profile-card {
+    margin-top: auto;
+    margin-bottom: 24px;
+    padding: 14px 14px 13px;
+    background: linear-gradient(155deg, #FFFFFF 0%, #FFF7F9 100%);
+    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    border: 1px solid rgba(255, 117, 130, 0.22);
+    box-shadow: 0 6px 18px rgba(31, 41, 55, 0.05), 0 1px 3px rgba(255, 117, 130, 0.08);
+    cursor: default;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    position: relative;
+}
+.sidebar-profile-card:hover {
+    background: linear-gradient(155deg, #FFFFFF 0%, #FFF2F5 100%);
+    border-color: rgba(255, 117, 130, 0.42);
+    transform: none !important;
+    box-shadow: 0 8px 22px rgba(255, 117, 130, 0.12);
+}
+body .sidebar-profile-card.is-hidden {
+    display: none !important;
+}
+
+.sidebar-profile-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.sidebar-avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+    cursor: pointer;
+    border-radius: 50%;
+    transition: transform 0.2s ease;
+}
+.sidebar-avatar-wrap:hover {
+    transform: scale(1.04);
+}
+.sidebar-profile-avatar {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px;
+    max-width: 44px;
+    max-height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    border: 2px solid var(--primary);
+    box-shadow: 0 2px 8px rgba(255, 117, 130, 0.22);
+}
+.sidebar-profile-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+.sidebar-profile-info h4 {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--text-main);
+    margin: 0;
+    line-height: 1.25;
+    white-space: normal;
+    word-break: keep-all;
+    overflow: visible;
+    text-overflow: clip;
+}
+.sidebar-dday-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+.sidebar-profile-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+    align-self: flex-start;
+}
+.sidebar-mini-icon-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.sidebar-mini-icon-btn:hover {
+    background: var(--primary-light);
+    color: var(--primary);
+    border-color: rgba(255, 117, 130, 0.3);
+}
+
+/* 전체 너비 상태메시지 말풍선 — 말줄임표(...) 완전 제거, 자연스러운 줄바꿈 */
+.sidebar-status-bubble {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    padding: 8px 11px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+.sidebar-status-bubble:hover {
+    border-color: rgba(255, 117, 130, 0.45);
+    background: #FFFFFF;
+}
+.sidebar-status-bubble p,
+.sidebar-profile-card p#sidebarDdayText {
+    margin: 0;
+    font-size: 0.79rem;
+    font-weight: 600;
+    color: var(--text-sub, #4B5563);
+    line-height: 1.48;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+/* 인라인 상태메시지 편집기 */
+.sidebar-status-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 2px;
+}
+.sidebar-status-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(255, 117, 130, 0.45);
+    background: #FFFFFF;
+    color: var(--text-main);
+    font-size: 0.8rem !important;
+    font-family: inherit;
+    outline: none;
+}
+.sidebar-status-input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(255, 117, 130, 0.14);
+}
+.sidebar-status-editor-btns {
+    display: flex;
+    gap: 5px;
+}
+.sidebar-ed-btn {
+    flex: 1;
+    padding: 5px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border-light);
+    font-size: 0.73rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.sidebar-ed-btn.save {
+    background: var(--primary);
+    color: #FFFFFF;
+    border-color: var(--primary);
+}
+.sidebar-ed-btn.save:hover {
+    filter: brightness(0.95);
+}
+.sidebar-ed-btn.clear {
+    background: #FFF1F2;
+    color: #E11D48;
+    border-color: rgba(225, 29, 72, 0.2);
+}
+.sidebar-ed-btn.clear:hover {
+    background: #FFE4E6;
+}
+.sidebar-ed-btn.cancel {
+    background: var(--bg-base);
+    color: var(--text-muted);
+}
+.sidebar-ed-btn.cancel:hover {
+    color: var(--text-main);
+}
+
+/* 접혔을 때 하단 복원 칩 */
+.sidebar-profile-restore {
+    margin-top: auto;
+    margin-bottom: 24px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px dashed var(--border-light);
+    background: var(--bg-base);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.18s ease;
+}
+.sidebar-profile-restore i {
+    color: var(--primary);
+    font-size: 0.82rem;
+}
+.sidebar-profile-restore:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-light);
+}
+
+@media (max-width: 991px) {
+    body:not(.force-pc) .sidebar-profile-card,
+    body:not(.force-pc) .sidebar-profile-restore {
+        display: none !important;
+    }
+}
+body.force-mobile .sidebar-profile-card,
+body.force-mobile .sidebar-profile-restore {
+    display: none !important;
+}
+
+/* 다크모드 대응 */
+body.dark-mode .sidebar-profile-card {
+    background: linear-gradient(155deg, #161C2C 0%, #1B2236 100%) !important;
+    border-color: rgba(255, 117, 130, 0.24) !important;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+body.dark-mode .sidebar-status-bubble {
+    background: rgba(15, 20, 32, 0.72);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+body.dark-mode .sidebar-status-bubble:hover {
+    background: rgba(15, 20, 32, 0.95);
+    border-color: rgba(255, 117, 130, 0.45);
+}
+body.dark-mode .sidebar-status-bubble p,
+body.dark-mode .sidebar-profile-card p#sidebarDdayText {
+    color: #CBD5E1;
+}
+body.dark-mode .sidebar-mini-icon-btn {
+    background: rgba(255, 255, 255, 0.07);
+    color: #94A3B8;
+}
+body.dark-mode .sidebar-status-input {
+    background: #0F1420 !important;
+    color: #F8FAFC !important;
+    border-color: rgba(255, 117, 130, 0.45);
+}
+body.dark-mode .sidebar-ed-btn.clear {
+    background: rgba(225, 29, 72, 0.16);
+    color: #FDA4AF;
+    border-color: rgba(253, 164, 175, 0.24);
+}
+body.dark-mode .sidebar-profile-restore {
+    background: #141926;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #94A3B8;
+}
+
