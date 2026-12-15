@@ -676,8 +676,8 @@ export default {
           // 배포 즉시 모바일/PC 브라우저에 새 버전이 바로 반영되도록 HTML 캐시 차단
           newHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate");
           newHeaders.set("Pragma", "no-cache");
-        } else if (url.pathname === "/icon-192.png" || url.pathname === "/icon-512.png") {
-          newHeaders.set("Cache-Control", "public, max-age=86400");
+        } else if (url.pathname === "/icon-192.png" || url.pathname === "/icon-512.png" || url.pathname === "/apple-touch-icon.png") {
+          newHeaders.set("Cache-Control", url.searchParams.has("v") ? "public, max-age=31536000, immutable" : "public, max-age=3600");
         } else if ((url.pathname === "/app.css" || url.pathname === "/app.js") && url.searchParams.has("v")) {
           newHeaders.set("Cache-Control", "public, max-age=31536000, immutable");
         }

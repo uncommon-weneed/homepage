@@ -482,12 +482,25 @@
             }
             
             const target = document.getElementById(`view-${viewId}`);
+            if (window._viewSwitchTimer) {
+                clearTimeout(window._viewSwitchTimer);
+                window._viewSwitchTimer = null;
+            }
             const currentActive = document.querySelector('.view-section.active');
             if (currentActive && currentActive !== target) {
+                document.querySelectorAll('.view-section').forEach(sec => {
+                    if (sec !== currentActive && sec !== target) {
+                        sec.classList.remove('active', 'view-leaving', 'view-entering');
+                    }
+                });
                 currentActive.classList.add('view-leaving');
-                setTimeout(() => {
-                    currentActive.classList.remove('active', 'view-leaving');
+                window._viewSwitchTimer = setTimeout(() => {
+                    window._viewSwitchTimer = null;
+                    document.querySelectorAll('.view-section').forEach(sec => {
+                        if (sec !== target) sec.classList.remove('active', 'view-leaving', 'view-entering');
+                    });
                     if (target) {
+                        target.classList.remove('view-leaving');
                         target.classList.add('active', 'view-entering');
                         requestAnimationFrame(() => {
                             void target.offsetWidth;
@@ -496,7 +509,10 @@
                     }
                 }, 130);
             } else if (target) {
-                document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active', 'view-leaving'));
+                document.querySelectorAll('.view-section').forEach(sec => {
+                    if (sec !== target) sec.classList.remove('active', 'view-leaving', 'view-entering');
+                });
+                target.classList.remove('view-leaving');
                 target.classList.add('active', 'view-entering');
                 requestAnimationFrame(() => {
                     void target.offsetWidth;
@@ -696,7 +712,7 @@
 
             listEl.innerHTML = bannerImagesList.map((url, idx) => `
                 <div style="position:relative; width:72px; height:72px; border-radius:10px; overflow:hidden; border:2px solid var(--border-light); flex-shrink:0;">
-                    <img src="${url}" style="width:100%; height:100%; object-fit:cover;">
+                    <img src="${url}" style="width:100%; height:100%; object-fit:cover;" decoding="async" loading="lazy">
                     <button type="button" onclick="deleteBannerImage(${idx})" title="이 사진 삭제" style="position:absolute; top:2px; right:2px; background:rgba(0,0,0,0.6); color:white; border:none; border-radius:50%; width:20px; height:20px; display:flex; align-items:center; justify-content:center; font-size:0.7rem; cursor:pointer;">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
@@ -777,15 +793,21 @@
             if (nextBtn) nextBtn.style.display = multi ? 'flex' : 'none';
         }
 
+        let _lightboxHideTimer = null;
         function openLightbox(url, list = null, idx = 0) {
             lightboxImages = Array.isArray(list) && list.length > 0 ? list : (url ? [url] : []);
             lightboxIdx = Math.max(0, Math.min(idx, lightboxImages.length - 1));
             updateLightboxView();
             const box = document.getElementById('lightbox');
             if (!box) return;
+            if (_lightboxHideTimer) { clearTimeout(_lightboxHideTimer); _lightboxHideTimer = null; }
+            box.classList.remove('is-leaving');
+            box.style.opacity = '';
             box.style.display = 'flex';
-            box.classList.add('active');
-            setTimeout(() => box.style.opacity = '1', 10);
+            requestAnimationFrame(() => {
+                void box.offsetWidth;
+                box.classList.add('active');
+            });
         }
 
         function openPostLightbox(postId, idx = 0) {
@@ -817,10 +839,17 @@
 
         function closeLightbox() {
             const box = document.getElementById('lightbox');
-            if (!box) return;
-            box.style.opacity = '0';
+            if (!box || box.style.display === 'none') return;
+            if (_lightboxHideTimer) clearTimeout(_lightboxHideTimer);
+            box.classList.add('is-leaving');
             box.classList.remove('active');
-            setTimeout(() => { if (!box.classList.contains('active')) box.style.display = 'none'; }, 300);
+            _lightboxHideTimer = setTimeout(() => {
+                if (!box.classList.contains('active')) {
+                    box.style.display = 'none';
+                    box.classList.remove('is-leaving');
+                }
+                _lightboxHideTimer = null;
+            }, 220);
         }
 
         // 글로벌 클릭 이벤트 핸들러: 정밀 독립 레이어 디스미스 엔진
@@ -975,6 +1004,7 @@
                 if (Array.isArray(data.capsules)) capsulesData = data.capsules;
                 renderCapsulesList();
                 renderMoodWidgets();
+            try { prewarmTopImages(); } catch (_) {}
 
                 if (data.chatReadState && typeof data.chatReadState === 'object') {
                     chatReadState = data.chatReadState;
@@ -1448,7 +1478,7 @@
                         if (imgList.length === 0) return '';
                         return `
                             <div style="position:relative; flex-shrink:0; margin-left:14px;">
-                                <img src="${imgList[0]}" class="cal-slide-item-thumb" style="margin-left:0;" alt="기록 사진">
+                                <img src="${imgList[0]}" class="cal-slide-item-thumb" style="margin-left:0;" alt="기록 사진" decoding="async" loading="lazy">
                                 ${imgList.length > 1 ? `<span class="cal-multi-badge">${imgList.length}</span>` : ''}
                             </div>
                         `;
@@ -1578,7 +1608,7 @@
                         const thumbDiv = document.createElement('div');
                         thumbDiv.className = 'write-preview-thumb-item';
                         thumbDiv.innerHTML = `
-                            <img src="${evt.target.result}" alt="${file.name}">
+                            <img src="${evt.target.result}" alt="${file.name}" decoding="async" loading="lazy">
                             <span class="write-thumb-index">${idx + 1}</span>
                         `;
                         previewList.appendChild(thumbDiv);
@@ -2052,7 +2082,7 @@
                         htmlContent += `
                             <div class="gallery-card-insta" onclick="openDetail(${p.id})">
                                 <div class="gallery-media-frame">
-                                    <img id="galleryImg-${p.id}" src="${imgUrl}" alt="${postTitle}" loading="lazy">
+                                    <img id="galleryImg-${p.id}" src="${imgUrl}" alt="${postTitle}" loading="lazy" decoding="async">
                                     ${isMulti ? `
                                         <div class="gallery-multi-badge" id="galleryBadge-${p.id}" title="사진 ${imgList.length}장">
                                             <i class="fa-solid fa-clone"></i> 1/${imgList.length}
@@ -2117,7 +2147,7 @@
                                     <span class="post-cat-badge">📸 갤러리</span>
                                 </div>
                                 <div class="gallery-feed-img-wrap">
-                                    <img src="${imgUrl}" alt="${postTitle}" loading="lazy">
+                                    <img src="${imgUrl}" alt="${postTitle}" loading="lazy" decoding="async">
                                     ${isMulti ? `<div class="gallery-multi-badge"><i class="fa-solid fa-clone"></i> 사진 ${imgList.length}장</div>` : ''}
                                 </div>
                                 <div class="gallery-feed-body">
@@ -2162,7 +2192,7 @@
                             if (imgList.length === 0) return '';
                             return `
                                 <div style="position:relative; flex-shrink:0;">
-                                    <img src="${imgList[0]}" class="post-thumb" alt="썸네일">
+                                    <img src="${imgList[0]}" class="post-thumb" alt="썸네일" decoding="async" loading="lazy">
                                     ${imgList.length > 1 ? `<span class="post-multi-badge"><i class="fa-solid fa-clone"></i> ${imgList.length}</span>` : ''}
                                 </div>
                             `;
@@ -2192,7 +2222,7 @@
                                 <div style="display:flex; align-items:center; gap:12px; flex-shrink:0;">
                                     <span style="font-size:0.82rem; color:var(--text-muted);"><i class="fa-regular fa-clock"></i> ${timeDisplay}</span>
                                     <span style="font-size:0.82rem; color:var(--text-muted);"><i class="fa-regular fa-comment-dots"></i> ${ccount}</span>
-                                    ${imgList.length > 0 ? `<img src="${imgList[0]}" style="width:38px; height:38px; border-radius:8px; object-fit:cover; border:1px solid var(--border-light);" alt="썸네일">` : ''}
+                                    ${imgList.length > 0 ? `<img src="${imgList[0]}" style="width:38px; height:38px; border-radius:8px; object-fit:cover; border:1px solid var(--border-light);" alt="썸네일" decoding="async" loading="lazy">` : ''}
                                 </div>
                             </div>
                         `;
@@ -2247,7 +2277,7 @@
             if (imgList.length === 0) {
                 imgWrap.innerHTML = '';
             } else if (imgList.length === 1) {
-                imgWrap.innerHTML = `<img src="${safeUrl(imgList[0])}" class="detail-image" alt="상세 사진" onclick="openPostLightbox(${Number(activePost.id)}, 0)">`;
+                imgWrap.innerHTML = `<img src="${safeUrl(imgList[0])}" class="detail-image" alt="상세 사진" onclick="openPostLightbox(${Number(activePost.id)}, 0)" decoding="async" loading="lazy">`;
             } else {
                 imgWrap.innerHTML = `
                     <div class="insta-slider-container" id="detailSliderContainer">
@@ -2257,7 +2287,7 @@
                         <div class="insta-slider-track" id="sliderTrack">
                             ${imgList.map((url, idx) => `
                                 <div class="insta-slider-slide">
-                                    <img src="${safeUrl(url)}" alt="사진 ${idx + 1}" onclick="openPostLightbox(${Number(activePost.id)}, ${idx})">
+                                    <img src="${safeUrl(url)}" alt="사진 ${idx + 1}" onclick="openPostLightbox(${Number(activePost.id)}, ${idx})" decoding="async" loading="lazy">
                                 </div>
                             `).join('')}
                         </div>
@@ -5008,7 +5038,7 @@
                         ? `<div class="chat-reply-quote">↩ ${escapeHtml(m.reply_preview)}</div>`
                         : '';
                     const imgHtml = m.image_url
-                        ? `<img src="${safeUrl(m.image_url)}" class="chat-img-thumb" alt="채팅 사진" loading="lazy" onclick="window.open('${safeUrl(m.image_url)}', '_blank')">`
+                        ? `<img src="${safeUrl(m.image_url)}" class="chat-img-thumb" alt="채팅 사진" loading="lazy" onclick="window.open('${safeUrl(m.image_url)}', '_blank')" decoding="async">`
                         : '';
                     const textHtml = m.message
                         ? `<div>${escapeHtml(m.message)}${isEdited ? '<span class="chat-edited-tag">(수정됨)</span>' : ''}</div>`
@@ -5051,7 +5081,7 @@
                 return `
                     ${dividerHtml}
                     <div class="chat-msg-wrap ${isMine ? 'mine' : ''} ${isPending ? 'pending' : ''}">
-                        <img src="${safeUrl(avatarSrc)}" class="chat-avatar-sm" alt="${escapeHtml(senderLabel)}" loading="lazy">
+                        <img src="${safeUrl(avatarSrc)}" class="chat-avatar-sm" alt="${escapeHtml(senderLabel)}" loading="lazy" decoding="async">
                         <div class="chat-msg-col">
                             <div class="chat-sender-label">${escapeHtml(senderLabel)}</div>
                             ${bubbleContent}
@@ -5091,6 +5121,7 @@
             const inp = document.getElementById('chatMessageInput');
             const sendBtn = document.getElementById('chatSendBtn');
             const msg = inp ? inp.value.trim() : '';
+            clearChatTypingState();
 
             // 수정 모드일 경우 PUT /api/chat (action: 'edit')
             if (chatEditTarget) {
@@ -5667,7 +5698,7 @@
     
 
         // ==========================================================================
-        // [28. v4.0: 모바일 바텀시트 스와이프 닫기 · 기분 위젯 · 타임캡슐 · 가계부/리캡 · 타이핑 인디케이터]
+        // [28. v4.2: 모바일 바텀시트 스와이프 닫기 · 기분 위젯 · 타임캡슐 · 가계부/리캡 · 타이핑 인디케이터]
         // ==========================================================================
         function initMobileSheetSwipeDismiss() {
             let activeSheet = null;
@@ -6009,9 +6040,30 @@
 
         // ---------- 4) 채팅 실시간 입력 중("...") & 이전 대화 불러오기 ----------
         let lastTypingEmitAt = 0;
+        let _typingIdleTimer = null;
         let chatNoMoreOlder = false;
 
+        function clearChatTypingState() {
+            if (_typingIdleTimer) { clearTimeout(_typingIdleTimer); _typingIdleTimer = null; }
+            lastTypingEmitAt = 0;
+            const sender = (user && user.fullName) ? user.fullName : '';
+            if (!sender) return;
+            fetch('/api/chat', {
+                method: 'PUT',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'typing', sender, isTyping: false }),
+            }).catch(() => {});
+        }
+
         function emitChatTyping() {
+            const inp = document.getElementById('chatMessageInput');
+            if (inp && !inp.value.trim()) {
+                clearChatTypingState();
+                return;
+            }
+            if (_typingIdleTimer) clearTimeout(_typingIdleTimer);
+            _typingIdleTimer = setTimeout(() => clearChatTypingState(), 3500);
             const now = Date.now();
             if (now - lastTypingEmitAt < 2200) return;
             lastTypingEmitAt = now;
@@ -6077,4 +6129,31 @@
             } catch (_) {
                 showToast('네트워크 오류가 발생했습니다.');
             }
+        }
+
+        // === v4.2 백그라운드 대표 사진 사전 예열 (SW 이미지 캐시 적재) ===
+        let _didPrewarmImages = false;
+        function prewarmTopImages() {
+            if (_didPrewarmImages) return;
+            _didPrewarmImages = true;
+            const urls = [];
+            try {
+                if (siteSettings && siteSettings.hero_image && String(siteSettings.hero_image).startsWith('/api/images/')) {
+                    urls.push(siteSettings.hero_image);
+                }
+                (postsData || []).slice(0, 6).forEach(p => {
+                    const list = typeof parseImageUrls === 'function' ? parseImageUrls(p.image_url) : [];
+                    if (list[0] && String(list[0]).startsWith('/api/images/')) urls.push(list[0]);
+                });
+            } catch (_) {}
+            const unique = [...new Set(urls)].slice(0, 6);
+            const run = () => {
+                unique.forEach((u, idx) => {
+                    setTimeout(() => {
+                        fetch(u, { credentials: 'same-origin' }).catch(() => {});
+                    }, idx * 180);
+                });
+            };
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2500 });
+            else setTimeout(run, 1200);
         }

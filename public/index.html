@@ -8,8 +8,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Our Story">
     <link rel="manifest" href="/manifest.json">
-    <link rel="apple-touch-icon" href="/icon-192.png">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💖</text></svg>">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4.1">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=4.1">
     <title>Our Secret Space · 영원한 우리들의 이야기 💖</title>
 
     <!-- 최적화 폰트: Pretendard Dynamic Subset & Playfair Display -->
@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,600&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="/app.css?v=4.0">
+    <link rel="stylesheet" href="/app.css?v=4.2">
 </head>
 <body>
 
@@ -113,11 +113,6 @@
             </div>
         </div>
     </div>
-
-    <!-- PC 버전 강제 모드 탈출용 상시 플로팅 버튼 -->
-    <button type="button" id="forcePcExitBtn" onclick="setViewMode('mobile')">
-        <i class="fa-solid fa-mobile-screen-button"></i> 모바일 버전으로 돌아가기
-    </button>
 
     <!-- 5. 메인 앱 컨테이너 -->
     <div id="app-container">
@@ -991,7 +986,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v4.0</span></h3>
+                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v4.2</span></h3>
                 <button class="btn-close" onclick="hideModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
@@ -1632,6 +1627,6 @@
     <!-- ==========================================================================
        [12. 자바스크립트 비즈니스 로직 & Z-Stack Layer Dismiss Engine]
        ========================================================================== -->
-    <script src="/app.js?v=4.0" defer></script>
+    <script src="/app.js?v=4.2" defer></script>
 </body>
 </html>

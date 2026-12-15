@@ -1,10 +1,12 @@
 /**
- * Our Secret Space - Service Worker v3.0 (PWA Installability, Deep-Link Push & Notifications)
+ * Our Secret Space - Service Worker v4.2 (PWA Installability, Deep-Link Push & Notifications)
  * public/sw.js 위치에 배포하세요.
  */
 
-const SW_CACHE_NAME = "our-story-static-v4";
-const STATIC_ASSETS = ["/manifest.json", "/icon-192.png", "/icon-512.png", "/app.css?v=4.0", "/app.js?v=4.0"];
+const SW_CACHE_NAME = "our-story-static-v4.2";
+const IMAGE_CACHE_NAME = "our-story-images-v1";
+const MAX_CACHED_IMAGES = 200;
+const STATIC_ASSETS = ["/manifest.json", "/icon-192.png?v=4.2", "/icon-512.png?v=4.2", "/apple-touch-icon.png?v=4.2", "/app.css?v=4.2", "/app.js?v=4.2"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -16,7 +18,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== SW_CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== SW_CACHE_NAME && k !== IMAGE_CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -27,9 +29,33 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // 사진(/api/images/*)은 기기 로컬 캐시 우선(Cache-First)으로 0ms 즉시 로딩
+  if (url.pathname.startsWith("/api/images/")) {
+    event.respondWith(
+      caches.open(IMAGE_CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        const res = await fetch(req);
+        if (res && res.ok) {
+          cache.put(req, res.clone()).then(async () => {
+            try {
+              const keys = await cache.keys();
+              if (keys.length > MAX_CACHED_IMAGES) {
+                const excess = keys.slice(0, keys.length - MAX_CACHED_IMAGES);
+                await Promise.all(excess.map((k) => cache.delete(k)));
+              }
+            } catch (_) {}
+          }).catch(() => {});
+        }
+        return res;
+      })
+    );
+    return;
+  }
+
   if (url.pathname.startsWith("/api/")) return;
 
-  if (STATIC_ASSETS.includes(url.pathname)) {
+  if (STATIC_ASSETS.includes(url.pathname) || STATIC_ASSETS.includes(url.pathname + url.search)) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -57,8 +83,8 @@ self.addEventListener("message", (event) => {
     const title = data.title || "Our Secret Space 💖";
     const options = {
       body: data.body || "새로운 소식이 도착했어요!",
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/icon-192.png?v=4.2",
+      badge: "/icon-192.png?v=4.2",
       tag: data.tag || "our-story-alert",
       renotify: true,
       vibrate: [150, 80, 150],
@@ -81,8 +107,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/icon-192.png?v=4.2",
+      badge: "/icon-192.png?v=4.2",
       tag: "our-story-push",
       renotify: true,
       vibrate: [150, 80, 150],

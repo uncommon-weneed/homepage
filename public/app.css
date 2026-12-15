@@ -4421,29 +4421,7 @@
             flex-direction: row;
             min-width: 1024px;
         }
-        #forcePcExitBtn {
-            display: none;
-            position: fixed;
-            left: 14px;
-            bottom: calc(16px + env(safe-area-inset-bottom));
-            z-index: 99990;
-            padding: 10px 16px;
-            border-radius: 999px;
-            border: none;
-            background: rgba(26, 32, 44, 0.92);
-            color: #ffffff;
-            font-size: 0.86rem;
-            font-weight: 800;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-            cursor: pointer;
-            align-items: center;
-            gap: 7px;
-            backdrop-filter: blur(8px);
-        }
-        body.force-pc #forcePcExitBtn {
-            display: inline-flex;
-        }
-        body.force-pc .bottom-nav {
+        body.force-pc body.force-pc .bottom-nav {
             top: 0;
             left: 0;
             width: var(--sidebar-width);
@@ -6015,4 +5993,37 @@ body.dark-mode .mood-pick-btn {
 }
 body.dark-mode .capsule-letter-paper {
     background: #121723 !important;
+}
+
+/* === v4.1 Lightbox 0->1->0 Smooth Zoom & Fade === */
+#lightbox {
+    opacity: 0;
+    transition: opacity 0.24s var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1));
+}
+#lightbox.active {
+    opacity: 1;
+}
+#lightbox.is-leaving {
+    opacity: 0;
+    transition: opacity 0.18s var(--ease-exit, cubic-bezier(0.4, 0, 1, 1));
+}
+#lightbox #lightboxImg {
+    transform: scale(0.94);
+    transition: transform 0.28s var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)), opacity 0.22s ease;
+}
+#lightbox.active #lightboxImg {
+    transform: scale(1);
+}
+#lightbox.is-leaving #lightboxImg {
+    transform: scale(0.94);
+    transition: transform 0.18s var(--ease-exit, cubic-bezier(0.4, 0, 1, 1));
+}
+
+/* === v4.2 Fast Image Rendering & Offscreen Paint Optimization === */
+.post-card, .gallery-card-insta {
+    content-visibility: auto;
+    contain-intrinsic-size: 360px;
+}
+.post-card img, .gallery-card-insta img, .chat-bubble img, .banner-bg-img {
+    background-color: rgba(148, 163, 184, 0.14);
 }
