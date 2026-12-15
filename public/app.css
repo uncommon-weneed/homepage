@@ -8184,3 +8184,290 @@ body.dark-mode .quick-reply-edit-row input {
     color: #F8FAFC;
 }
 
+/* ==========================================================================
+   [v5.0 모바일 좌우 넘침 완전 차단 · 컨텍스트 글쓰기 · 년/월 피커 · 홈 바로 글쓰기]
+   ========================================================================== */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+.home-container, .calendar-container, .board-container, .planner-container, .places-container, .couple-container {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+/* 홈 화면 바로 글쓰기 바 */
+.home-quick-write-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: var(--bg-surface, #FFFFFF);
+    border: 1px solid var(--border-light);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 12px;
+}
+.home-qw-input-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-base);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+}
+.home-qw-input-btn span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.home-qw-input-btn i {
+    color: var(--primary);
+    flex-shrink: 0;
+}
+.home-qw-input-btn:hover {
+    border-color: var(--primary);
+    color: var(--text-main);
+}
+.home-qw-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.home-qw-pill {
+    padding: 9px 13px;
+    border-radius: 999px;
+    border: none;
+    font-size: 0.8rem;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.home-qw-pill.primary {
+    background: var(--primary);
+    color: #FFFFFF;
+}
+.home-qw-pill.secondary {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+@media (max-width: 560px) {
+    .home-quick-write-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 11px 12px;
+    }
+    .home-qw-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* 캘린더 연/월 빠른 선택 피커 */
+.cal-ym-trigger {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 6px 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.cal-ym-trigger:hover {
+    background: var(--primary-light);
+    border-color: rgba(255, 117, 130, 0.3);
+}
+.cal-ym-picker {
+    background: var(--bg-surface, #FFFFFF);
+    border: 1.5px solid rgba(255, 117, 130, 0.3);
+    border-radius: 18px;
+    padding: 14px;
+    margin: 0 auto 14px;
+    max-width: 340px;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.1);
+}
+.cal-ym-year-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding: 0 4px;
+}
+.cal-ym-year-row strong {
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+.cal-ym-yr-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-base);
+    color: var(--text-main);
+    cursor: pointer;
+}
+.cal-ym-month-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+.cal-ym-month-btn {
+    padding: 9px 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-base);
+    color: var(--text-main);
+    font-size: 0.84rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+}
+.cal-ym-month-btn.active {
+    background: var(--primary);
+    color: #FFFFFF;
+    border-color: var(--primary);
+}
+.cal-ym-month-btn:hover:not(.active) {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+/* 게시판 탭 & 카테고리 선택 시 박스 밀림/좌우 넘침 완전 차단 */
+.board-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 10px;
+}
+.board-tabs.board-scroll-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 5px !important;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden !important;
+    padding: 4px !important;
+    background: var(--bg-surface, #FFFFFF);
+    border: 1px solid var(--border-light);
+    border-radius: 14px;
+}
+.board-tabs.board-scroll-tabs .board-tab {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding: 8px 4px !important;
+    font-size: 0.78rem !important;
+    font-weight: 700 !important;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-radius: 10px !important;
+    transform: none !important;
+    transition: background 0.16s ease, color 0.16s ease !important;
+}
+.board-tabs.board-scroll-tabs .board-tab.active {
+    transform: none !important;
+}
+.board-subcat-bar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    overflow-x: hidden !important;
+    gap: 6px !important;
+    margin: 4px 0 12px !important;
+}
+.board-subcat-chip {
+    transform: none !important;
+    font-size: 0.76rem !important;
+    padding: 5px 10px !important;
+}
+
+/* 글쓰기 카테고리 칩 — 깔끔한 3열 반응형, 절대 좌우 넘침 없음 */
+.category-chip-grid-clean {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100%;
+}
+.category-chip-grid-clean .cat-chip-item {
+    min-width: 0;
+    padding: 10px 6px !important;
+    transform: none !important;
+}
+.write-mood-tag-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    overflow-x: hidden !important;
+    gap: 6px !important;
+    margin-top: 10px !important;
+}
+.write-mood-tag-btn {
+    padding: 5px 10px !important;
+    font-size: 0.76rem !important;
+    border-radius: 999px !important;
+    transform: none !important;
+}
+.write-mood-tag-btn.edit-tag-btn {
+    border-style: dashed !important;
+    color: var(--text-muted) !important;
+}
+
+/* 모바일 전체 여백·크기 최적화 (390px 기준 좌우 잘림 0px) */
+@media (max-width: 768px) {
+    .home-container, .calendar-container, .board-container, .planner-container, .places-container, .couple-container {
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+    .couple-scroll-tabs {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        overflow-x: hidden !important;
+        gap: 5px !important;
+    }
+    .couple-scroll-tabs .couple-tab-btn,
+    .couple-scroll-tabs button {
+        min-width: 0 !important;
+        padding: 8px 4px !important;
+        font-size: 0.75rem !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transform: none !important;
+    }
+    .board-view-mode-bar {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+body.dark-mode .home-quick-write-bar,
+body.dark-mode .cal-ym-picker,
+body.dark-mode .board-tabs.board-scroll-tabs {
+    background: #141926;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+body.dark-mode .cal-ym-month-btn,
+body.dark-mode .cal-ym-yr-btn {
+    background: #0F1420;
+    color: #E2E8F0;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+

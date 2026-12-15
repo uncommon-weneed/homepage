@@ -8,8 +8,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Our Story">
     <link rel="manifest" href="/manifest.json">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4.1">
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=4.1">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=5.0">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=5.0">
     <title>Our Secret Space · 영원한 우리들의 이야기 💖</title>
 
     <!-- 최적화 폰트: Pretendard Dynamic Subset & 'Pretendard' -->
@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link rel="stylesheet" href="/app.css?v=4.14">
+<link rel="stylesheet" href="/app.css?v=5.0">
 </head>
 <body>
 
@@ -145,7 +145,7 @@
             <div class="sidebar-profile-card" id="sidebarProfileCard">
                 <div class="sidebar-profile-top">
                     <div class="sidebar-avatar-wrap" id="sidebarAvatarWrap" title="클릭하여 상대방 사진 변경">
-                        <img src="/icon-192.png?v=4.14" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타" decoding="async">
+                        <img src="/icon-192.png?v=5.0" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타" decoding="async">
                         <div class="sidebar-avatar-cam-badge"><i class="fa-solid fa-camera"></i></div>
                     </div>
                     <div class="sidebar-profile-info">
@@ -193,7 +193,7 @@
                     <span id="top-clock">2026. 10. 03</span>
                 </div>
                 <button type="button" class="header-user-chip" id="headerUserChip" onclick="showModal('authorSelectModal')" title="현재 로그인 프로필 (클릭하여 전환)">
-                    <img id="headerUserAvatar" class="header-user-avatar" src="/icon-192.png?v=4.14" alt="내 프로필">
+                    <img id="headerUserAvatar" class="header-user-avatar" src="/icon-192.png?v=5.0" alt="내 프로필">
                     <span id="headerUserLabel" class="header-user-name">우리</span>
                 </button>
                 <button class="icon-btn header-chat-btn" id="headerChatBtn" onclick="openChatModal()" title="둘만의 실시간 대화">
@@ -238,7 +238,7 @@
                 <!-- 감성 배너 영역 (네모 비율 및 다중 사진 슬라이더 & 일시정지 지원) -->
                 <div class="banner-wrap" id="bannerWrap">
                     <div id="slideTrack">
-                        <img src="/icon-512.png?v=4.14" class="banner-img active" alt="메인 배경 사진 1">
+                        <img src="/icon-512.png?v=5.0" class="banner-img active" alt="메인 배경 사진 1">
                     </div>
                     <div class="banner-overlay"></div>
 
@@ -273,6 +273,17 @@
                 <div class="widgets-grid">
                     <!-- [상시 노출] 다가오는 우리들의 기념일 & 약속 위젯 (홈 화면 바로 보기) -->
                     
+                <!-- 홈 화면 바로 글쓰기 & 일정 등록 바 (v5.0) -->
+                <div class="home-quick-write-bar grid-full-width" id="homeQuickWriteBar">
+                    <button type="button" class="home-qw-input-btn" onclick="openContextWriteModal('home', '게시판')">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>오늘의 이야기나 추억을 바로 남겨보세요...</span>
+                    </button>
+                    <div class="home-qw-actions">
+                        <button type="button" class="home-qw-pill primary" onclick="openContextWriteModal('home', '게시판')">✏️ 글쓰기</button>
+                        <button type="button" class="home-qw-pill secondary" onclick="openContextWriteModal('calendar', '일정')">📅 일정</button>
+                    </div>
+                </div>
                 <!-- 우리 둘만의 추억 요약 4칸 미니 대시보드 (v4.8) -->
                 <div class="home-stats-ribbon grid-full-width" id="homeStatsRibbon">
                     <button type="button" class="home-stat-tile" onclick="openHomeSummaryPopup('posts')">
@@ -341,7 +352,7 @@
                             <div class="profile-item">
                                 <div class="profile-avatar-wrap">
                                     <!-- [요구사항 4] 프로필 사진 클릭 시 라이트박스로 고화질 확대 뷰어 실행 -->
-                                    <img src="/icon-192.png?v=4.14" class="profile-pic" id="profile1" alt="정희원 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
+                                    <img src="/icon-192.png?v=5.0" class="profile-pic" id="profile1" alt="정희원 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
                                     <span class="profile-role-tag">히니</span>
                                     <button class="edit-badge" onclick="event.stopPropagation(); triggerSiteImgUpload('profile_1')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
                                 </div>
@@ -356,7 +367,7 @@
                             <div class="profile-item">
                                 <div class="profile-avatar-wrap">
                                     <!-- [요구사항 4] 프로필 사진 클릭 시 라이트박스로 고화질 확대 뷰어 실행 -->
-                                    <img src="/icon-192.png?v=4.14" class="profile-pic" id="profile2" alt="정효재 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
+                                    <img src="/icon-192.png?v=5.0" class="profile-pic" id="profile2" alt="정효재 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
                                     <span class="profile-role-tag">효니</span>
                                     <button class="edit-badge" onclick="event.stopPropagation(); triggerSiteImgUpload('profile_2')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
                                 </div>
@@ -456,10 +467,18 @@
         <!-- [VIEW 2] 캘린더 뷰 -->
         <main class="view-section" id="view-calendar">
             <div class="calendar-container">
-                <div class="cal-header-row">
-                    <button class="cal-nav-btn" onclick="changeMonth(-1)"><i class="fa-solid fa-chevron-left"></i></button>
-                    <div class="cal-month-title" id="cal-month-year">2026. 10</div>
-                    <button class="cal-nav-btn" onclick="changeMonth(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                <div class="cal-header-row" style="position: relative;">
+                    <button class="cal-nav-btn" onclick="changeMonth(-1)" aria-label="이전 달"><i class="fa-solid fa-chevron-left"></i></button>
+                    <button type="button" class="cal-month-title cal-ym-trigger" id="cal-month-year" onclick="toggleCalYmPicker(event)" title="클릭하여 연도·월 빠르게 이동">2026년 12월 <i class="fa-solid fa-caret-down" style="font-size:0.8rem; opacity:0.65; margin-left:4px;"></i></button>
+                    <button class="cal-nav-btn" onclick="changeMonth(1)" aria-label="다음 달"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+                <div id="calYmPicker" class="cal-ym-picker" style="display:none;" onclick="event.stopPropagation()">
+                    <div class="cal-ym-year-row">
+                        <button type="button" class="cal-ym-yr-btn" onclick="shiftCalPickerYear(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <strong id="calYmPickerYearLabel">2026년</strong>
+                        <button type="button" class="cal-ym-yr-btn" onclick="shiftCalPickerYear(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                    <div class="cal-ym-month-grid" id="calYmMonthGrid"></div>
                 </div>
                 
                 <!-- 캘린더 일정·기록 통합 검색바 -->
@@ -884,24 +903,16 @@
                 <!-- [요구사항 1] 요즘 감성 시각적 카테고리 칩 선택기 -->
                 <div class="form-group">
                     <label class="form-label"><i class="fa-solid fa-shapes" style="color: var(--primary);"></i> 카테고리 선택</label>
-                    <div class="category-chip-group category-chip-grid-8" id="writeCategoryChips">
-                        <div class="cat-chip-item active" data-cat="일상" onclick="selectWriteCategory('일상')"><span class="chip-icon">🌿</span><span class="chip-text">일상</span></div>
-                        <div class="cat-chip-item" data-cat="데이트" onclick="selectWriteCategory('데이트')"><span class="chip-icon">💕</span><span class="chip-text">데이트</span></div>
-                        <div class="cat-chip-item" data-cat="맛집·카페" onclick="selectWriteCategory('맛집·카페')"><span class="chip-icon">🍽️</span><span class="chip-text">맛집·카페</span></div>
-                        <div class="cat-chip-item" data-cat="긴 여행일정" onclick="selectWriteCategory('긴 여행일정')"><span class="chip-icon">✈️</span><span class="chip-text">긴 여행일정</span></div>
-                        <div class="cat-chip-item" data-cat="갤러리" onclick="selectWriteCategory('갤러리')"><span class="chip-icon">📸</span><span class="chip-text">갤러리</span></div>
-                        <div class="cat-chip-item" data-cat="다이어리" onclick="selectWriteCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></div>
-                        <div class="cat-chip-item" data-cat="편지" onclick="selectWriteCategory('편지')"><span class="chip-icon">💌</span><span class="chip-text">편지</span></div>
-                        <div class="cat-chip-item" data-cat="일정" onclick="selectWriteCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">기념일·약속</span></div>
+                    <div class="category-chip-group category-chip-grid-clean" id="writeCategoryChips">
+                        <div class="cat-chip-item active" data-cat="게시판" data-ctx="home,board" onclick="selectWriteCategory('게시판')"><span class="chip-icon">💬</span><span class="chip-text">게시판</span></div>
+                        <div class="cat-chip-item" data-cat="다이어리" data-ctx="home,board,calendar" onclick="selectWriteCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></div>
+                        <div class="cat-chip-item" data-cat="갤러리" data-ctx="home,board" onclick="selectWriteCategory('갤러리')"><span class="chip-icon">📸</span><span class="chip-text">갤러리</span></div>
+                        <div class="cat-chip-item" data-cat="편지" data-ctx="board" onclick="selectWriteCategory('편지')"><span class="chip-icon">💌</span><span class="chip-text">편지</span></div>
+                        <div class="cat-chip-item" data-cat="일정" data-ctx="home,calendar" onclick="selectWriteCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">일정·약속</span></div>
+                        <div class="cat-chip-item" data-cat="긴 여행일정" data-ctx="home,calendar,board" onclick="selectWriteCategory('긴 여행일정')"><span class="chip-icon">✈️</span><span class="chip-text">긴 여행일정</span></div>
                     </div>
-                    <div class="write-mood-tag-row">
-                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('☀️ 맑은 날 ')">☀️ 맑음</button>
-                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('🌧️ 비 오는 날 ')">🌧️ 비</button>
-                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('🌸 설렘 가득 ')">🌸 설렘</button>
-                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('🥰 너무 행복해 ')">🥰 행복</button>
-                        <button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('✨ 잊지 못할 순간 ')">✨ 특별함</button>
-                    </div>
-                    <input type="hidden" id="postCategory" value="일상">
+                    <div class="write-mood-tag-row" id="writeMoodTagRow"></div>
+                    <input type="hidden" id="postCategory" value="게시판">
                 </div>
 
                 <!-- 날짜 및 일정 색상 선택 영역 (다이어리/일정 선택 시 세련되게 등장) -->
@@ -923,8 +934,7 @@
                     <input type="color" id="postColor" value="#FF7582" style="height: 38px; width: 65px; border: none; background: transparent; cursor: pointer;">
                 </div>
 
-                <div class="form-group input-with-icon">
-                    <i class="fa-solid fa-heading"></i>
+                <div class="form-group">
                     <input type="text" id="postTitle" class="form-input" placeholder="제목을 입력해 주세요." autocomplete="off" spellcheck="false">
                 </div>
 
@@ -1044,8 +1054,7 @@
                     <input type="color" id="editColor" value="#FF7582" style="height: 38px; width: 65px; border: none; background: transparent; cursor: pointer;">
                 </div>
 
-                <div class="form-group input-with-icon">
-                    <i class="fa-solid fa-heading"></i>
+                <div class="form-group">
                     <input type="text" id="editTitle" class="form-input" placeholder="제목">
                 </div>
                 <div class="form-group input-with-icon" style="align-items: flex-start;">
@@ -1148,7 +1157,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v4.14</span></h3>
+                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v5.0</span></h3>
                 <button class="btn-close" onclick="hideModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
@@ -1372,6 +1381,19 @@
                         </details>
                     </div>
 
+                    <!-- 6.55 바로 설치 초대 주소 복사 (v5.0) -->
+                    <div style="background: #F9FAFD; padding: 14px 16px; border-radius: var(--radius-sm); border: 1.5px solid var(--border-light); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                        <div>
+                            <h4 style="font-size: 0.94rem; font-weight: 800; margin: 0 0 2px; color: var(--text-main);">
+                                <i class="fa-solid fa-download" style="color: var(--primary);"></i> 앱 바로 설치 초대 주소
+                            </h4>
+                            <p style="font-size: 0.77rem; color: var(--text-muted); margin: 0;">이 링크를 열면 1탭 앱 설치 안내 화면이 바로 떠요.</p>
+                        </div>
+                        <button type="button" class="btn-submit" style="width:auto; padding: 8px 14px; font-size: 0.8rem;" onclick="copyAppInstallLink()">
+                            <i class="fa-solid fa-link"></i> 설치 주소 복사
+                        </button>
+                    </div>
+
                     <!-- 6.6 기존 대용량 사진 일괄 최적화 (WebP 압축) -->
                     <div style="background: #F9FAFD; padding: 18px; border-radius: var(--radius-sm); border: 1.5px solid var(--border-light);">
                         <h4 style="font-size: 1rem; font-weight: 800; margin-bottom: 6px; color: var(--text-main);">
@@ -1495,7 +1517,7 @@
                     <input type="time" id="slotTime" class="form-input" value="12:00">
                 </div>
                 <div class="form-group">
-                    <label class="form-label"><i class="fa-solid fa-heading" style="color: var(--primary);"></i> 일정명 / 활동</label>
+                    <label class="form-label">일정명 / 활동</label>
                     <input type="text" id="slotTitle" class="form-input" placeholder="예: 피크닉">
                 </div>
                 <div class="form-group">
@@ -1826,7 +1848,7 @@
     <!-- ==========================================================================
        [12. 자바스크립트 비즈니스 로직 & Z-Stack Layer Dismiss Engine]
        ========================================================================== -->
-    <script src="/app.js?v=4.14" defer></script>
+    <script src="/app.js?v=5.0" defer></script>
 
     <!-- 대화방 꾸미기 모달 (v4.8: 배경화면·대화방 이름·글자 크기) -->
     <div class="modal-overlay" id="chatRoomSettingsModal">
@@ -1944,6 +1966,30 @@
                         <div class="access-logs-empty">접속 로그를 불러오는 중...</div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- (v5.0) 바로 설치 초대 링크(/?install=1) 전용 1탭 설치 안내 모달 -->
+    <div class="modal-overlay" id="directInstallModal">
+        <div class="modal-content" style="max-width: 400px; text-align: center;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-mobile-screen-button" style="color:var(--primary);"></i> 우리 앱 바로 설치하기</h3>
+                <button type="button" class="btn-close" onclick="hideModal('directInstallModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; align-items:center; gap:14px; padding:22px 20px;">
+                <img src="/icon-192.png?v=5.0" alt="앱 아이콘" style="width:76px; height:76px; border-radius:20px; box-shadow:0 8px 20px rgba(255,117,130,0.28);">
+                <div>
+                    <h4 style="font-size:1.1rem; font-weight:800; margin:0 0 4px; color:var(--text-main);">Our Secret Space 💖</h4>
+                    <p id="directInstallGuideText" style="font-size:0.84rem; color:var(--text-muted); margin:0; line-height:1.5; word-break:keep-all;">
+                        홈 화면에 설치하면 일반 앱처럼 바로 열리고 실시간 푸시 알림을 받을 수 있어요.
+                    </p>
+                </div>
+                <button type="button" id="directInstallActionBtn" class="btn-submit" style="width:100%; padding:13px; font-size:0.95rem;" onclick="triggerDirectPwaInstall()">
+                    <i class="fa-solid fa-download"></i> 지금 바로 앱 설치하기
+                </button>
+                <div id="directInstallFallbackHint" style="display:none; width:100%; padding:11px 12px; border-radius:12px; background:var(--bg-base); font-size:0.79rem; color:var(--text-sub); line-height:1.5; text-align:left; word-break:keep-all;"></div>
             </div>
         </div>
     </div>

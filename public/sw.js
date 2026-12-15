@@ -1,12 +1,12 @@
 /**
- * Our Secret Space - Service Worker v4.14 (PWA Installability, Deep-Link Push & Notifications)
+ * Our Secret Space - Service Worker v5.0 (PWA Installability, Deep-Link Push & Notifications)
  * public/sw.js 위치에 배포하세요.
  */
 
-const SW_CACHE_NAME = "our-story-static-v4.14";
+const SW_CACHE_NAME = "our-story-static-v5.0";
 const IMAGE_CACHE_NAME = "our-story-images-v1";
 const MAX_CACHED_IMAGES = 200;
-const STATIC_ASSETS = ["/manifest.json", "/icon-192.png?v=4.14", "/icon-512.png?v=4.14", "/apple-touch-icon.png?v=4.14", "/app.css?v=4.14", "/app.js?v=4.14", "/shortcut-chat.png?v=4.14", "/shortcut-calendar.png?v=4.14", "/shortcut-capsule.png?v=4.14"];
+const STATIC_ASSETS = ["/manifest.json", "/icon-192.png?v=5.0", "/icon-512.png?v=5.0", "/apple-touch-icon.png?v=5.0", "/app.css?v=5.0", "/app.js?v=5.0", "/shortcut-chat.png?v=5.0", "/shortcut-calendar.png?v=5.0", "/shortcut-capsule.png?v=5.0"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -83,8 +83,8 @@ self.addEventListener("message", (event) => {
     const title = data.title || "Our Secret Space 💖";
     const options = {
       body: data.body || "새로운 소식이 도착했어요!",
-      icon: "/icon-192.png?v=4.14",
-      badge: "/icon-192.png?v=4.14",
+      icon: "/icon-192.png?v=5.0",
+      badge: "/badge-heart.png?v=5.0",
       tag: data.tag || "our-story-alert",
       renotify: true,
       vibrate: [150, 80, 150],
@@ -107,8 +107,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon-192.png?v=4.14",
-      badge: "/icon-192.png?v=4.14",
+      icon: "/icon-192.png?v=5.0",
+      badge: "/badge-heart.png?v=5.0",
       tag: payload.tag || ("our-story-push-" + Date.now()),
       renotify: true,
       vibrate: [150, 80, 150],

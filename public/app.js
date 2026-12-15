@@ -316,6 +316,10 @@
             initApp();
             updateSidebarProfile();
             renderChatQuickReplies();
+            renderWriteMoodTags();
+            renderBoardTagFilterBar();
+            initMobileCategorySwipe();
+            checkDirectInstallUrl();
             recordAccessLog('앱 접속');
             initFloatingHeartDrag();
             showToast(`${name}님 환영합니다! 💖`);
@@ -427,8 +431,8 @@
             let partnerPhoto = '';
             let targetPhotoKey = 'profile_1';
 
-            const defaultHiniImg = '/icon-192.png?v=4.14';
-            const defaultHyoniImg = '/icon-192.png?v=4.14';
+            const defaultHiniImg = '/icon-192.png?v=5.0';
+            const defaultHyoniImg = '/icon-192.png?v=5.0';
 
             if (isBoyfriend) {
                 partnerName = '히니와 함께 💖';
@@ -689,8 +693,8 @@
 
             if (!Array.isArray(bannerImagesList) || bannerImagesList.length === 0) {
                 bannerImagesList = [
-                    siteSettings.banner_1 || '/icon-512.png?v=4.14',
-                    siteSettings.banner_2 || '/icon-512.png?v=4.14'
+                    siteSettings.banner_1 || '/icon-512.png?v=5.0',
+                    siteSettings.banner_2 || '/icon-512.png?v=5.0'
                 ].filter(Boolean);
             }
 
@@ -2192,7 +2196,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.14';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=5.0';
                         const isMulti = imgList.length > 1;
                         
                         htmlContent += `
@@ -2245,7 +2249,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.14';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=5.0';
                         const isMulti = imgList.length > 1;
 
                         htmlContent += `
@@ -5490,8 +5494,8 @@
                 const senderStr = String(m.sender || '');
                 const senderIsBoy = senderStr === '효니' || senderStr === '남자친구' || senderStr.includes('효');
                 const avatarSrc = senderIsBoy
-                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.14')
-                    : (siteSettings.profile_1 || '/icon-192.png?v=4.14');
+                    ? (siteSettings.profile_2 || '/icon-192.png?v=5.0')
+                    : (siteSettings.profile_1 || '/icon-192.png?v=5.0');
                 const senderLabel = senderIsBoy ? '효니' : (senderStr || '히니');
 
                 const showMetaTime = !nextSameGroup || isPending || isUnreadByPartner;
@@ -7133,14 +7137,7 @@ ${tagText}` : tagText;
             renderBoardList();
         }
 
-        function renderBoardSubCategoryBar() {
-            const bar = document.getElementById('boardSubCategoryBar');
-            if (!bar) return;
-            const subs = BOARD_SUBCAT_MAP[currentBoardMainCat] || ['전체'];
-            bar.innerHTML = subs.map(sc => `
-                <button type="button" class="board-subcat-chip ${currentBoardSubCat === sc ? 'active' : ''}" onclick="setBoardSubCategory('${sc}')">${sc}</button>
-            `).join('');
-        }
+        function renderBoardSubCategoryBar() { renderBoardTagFilterBar(); }
 
         function getPostBookmarks() {
             try { return JSON.parse(localStorage.getItem('our_story_bookmarks_v1') || '[]'); } catch (_) { return []; }
@@ -7651,4 +7648,267 @@ ${tagText}` : tagText;
                 }
             } catch (_) {}
         }
+
+        // ==========================================================================
+        // [v5.0 컨텍스트별 글쓰기 최적화 · 간편 단어 편집 · 캘린더 연/월 피커 · 모바일 스와이프 · 바로 설치 URL]
+        // ==========================================================================
+        const DEFAULT_WRITE_TAGS = ['☀️ 맑음', '🌧️ 비', '☁️ 흐림', '🌸 설렘', '🥰 행복', '🍽️ 맛집', '☕ 카페', '✨ 특별함'];
+
+        function getCustomWriteTags() {
+            const raw = siteSettings && siteSettings.write_custom_tags;
+            if (raw) {
+                try {
+                    const arr = JSON.parse(raw);
+                    if (Array.isArray(arr) && arr.length > 0) return arr;
+                } catch (_) {}
+            }
+            return DEFAULT_WRITE_TAGS.slice();
+        }
+
+        function renderWriteMoodTags() {
+            const row = document.getElementById('writeMoodTagRow');
+            if (!row) return;
+            const tags = getCustomWriteTags();
+            row.innerHTML = tags.map((t) => {
+                const safeArg = String(t).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                return `<button type="button" class="write-mood-tag-btn" onclick="appendWriteTag('${safeArg} ')">${escapeHtml(t)}</button>`;
+            }).join('') + `<button type="button" class="write-mood-tag-btn edit-tag-btn" onclick="editCustomWriteTags()" title="간편 단어 버튼 추가·수정">✏️ 단어 편집</button>`;
+        }
+
+        async function editCustomWriteTags() {
+            const current = getCustomWriteTags().join(', ');
+            const next = prompt('간편 단어 버튼을 쉼표(,)로 구분해 입력해 주세요.\n(비우고 확인하면 기본값으로 복원됩니다)', current);
+            if (next === null) return;
+            const arr = next.split(',').map(s => s.trim()).filter(Boolean).slice(0, 14);
+            const finalArr = arr.length > 0 ? arr : DEFAULT_WRITE_TAGS.slice();
+            const valStr = JSON.stringify(finalArr);
+            if (siteSettings) siteSettings.write_custom_tags = valStr;
+            renderWriteMoodTags();
+            renderBoardTagFilterBar();
+            try {
+                await fetch('/api/settings', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: 'write_custom_tags', value: valStr })
+                });
+                showToast('간편 단어 버튼을 저장했어요! ✨', 'success');
+            } catch (_) {}
+        }
+
+        // 화면별 컨텍스트 글쓰기 (홈 / 게시판 / 캘린더 최적화)
+        function detectCurrentViewContext() {
+            const active = document.querySelector('.view-section.active');
+            if (!active) return 'home';
+            if (active.id === 'view-calendar') return 'calendar';
+            if (active.id === 'view-board') return 'board';
+            return 'home';
+        }
+
+        function openContextWriteModal(explicitCtx = null, defaultCat = null, prefillDate = null) {
+            const ctx = explicitCtx || detectCurrentViewContext();
+            const chips = document.querySelectorAll('#writeCategoryChips .cat-chip-item');
+            let firstVisibleCat = null;
+            chips.forEach((chip) => {
+                const allowed = String(chip.getAttribute('data-ctx') || 'home,board,calendar').split(',');
+                const show = allowed.includes(ctx);
+                chip.style.display = show ? 'flex' : 'none';
+                if (show && !firstVisibleCat) firstVisibleCat = chip.getAttribute('data-cat');
+            });
+
+            const titleEl = document.querySelector('#writeModal .modal-title');
+            if (titleEl) {
+                if (ctx === 'calendar') titleEl.innerHTML = '<i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 캘린더 일정 · 기록 남기기';
+                else if (ctx === 'board') titleEl.innerHTML = '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 게시판 새 글 쓰기';
+                else titleEl.innerHTML = '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 새로운 기록 남기기';
+            }
+
+            const chosenCat = defaultCat || (ctx === 'calendar' ? '일정' : (firstVisibleCat || '게시판'));
+            if (typeof selectWriteCategory === 'function') selectWriteCategory(chosenCat);
+            if (prefillDate) {
+                const dInput = document.getElementById('postDate');
+                if (dInput) dInput.value = prefillDate;
+            }
+            renderWriteMoodTags();
+            showModal('writeModal');
+        }
+
+        // 게시판 하단 간편 기분·날씨 필터 바 (서브카테고리 박스 밀림 대신 깔끔한 태그 필터)
+        let activeBoardTagFilter = '';
+        function renderBoardTagFilterBar() {
+            const bar = document.getElementById('boardSubCategoryBar');
+            if (!bar) return;
+            const tags = getCustomWriteTags().slice(0, 7);
+            bar.innerHTML = `<button type="button" class="board-subcat-chip ${!activeBoardTagFilter ? 'active' : ''}" onclick="setBoardTagFilter('')">전체 태그</button>` +
+                tags.map((t) => {
+                    const kw = t.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/gu, '').trim() || t;
+                    const safeKw = kw.replace(/'/g, "\\'");
+                    return `<button type="button" class="board-subcat-chip ${activeBoardTagFilter === kw ? 'active' : ''}" onclick="setBoardTagFilter('${safeKw}')">${escapeHtml(t)}</button>`;
+                }).join('');
+        }
+
+        function setBoardTagFilter(kw) {
+            activeBoardTagFilter = (activeBoardTagFilter === kw) ? '' : kw;
+            const inp = document.getElementById('boardSearchInput');
+            if (inp) inp.value = activeBoardTagFilter;
+            renderBoardTagFilterBar();
+            if (typeof runBoardSearch === 'function') runBoardSearch();
+        }
+
+        // 캘린더 연도·월 한 번에 바꾸기 피커
+        let _calPickerYear = new Date().getFullYear();
+        function toggleCalYmPicker(ev) {
+            if (ev) ev.stopPropagation();
+            const picker = document.getElementById('calYmPicker');
+            if (!picker) return;
+            const isOpen = picker.style.display !== 'none';
+            if (isOpen) {
+                picker.style.display = 'none';
+                return;
+            }
+            _calPickerYear = (typeof currentCalDate !== 'undefined' && currentCalDate) ? currentCalDate.getFullYear() : new Date().getFullYear();
+            renderCalYmPicker();
+            picker.style.display = 'block';
+        }
+
+        function shiftCalPickerYear(delta) {
+            _calPickerYear += delta;
+            renderCalYmPicker();
+        }
+
+        function renderCalYmPicker() {
+            const lbl = document.getElementById('calYmPickerYearLabel');
+            const grid = document.getElementById('calYmMonthGrid');
+            if (lbl) lbl.innerText = `${_calPickerYear}년`;
+            if (!grid) return;
+            const curY = currentCalDate ? currentCalDate.getFullYear() : new Date().getFullYear();
+            const curM = currentCalDate ? currentCalDate.getMonth() : new Date().getMonth();
+            grid.innerHTML = Array.from({ length: 12 }, (_, m) => {
+                const isActive = (_calPickerYear === curY && m === curM);
+                return `<button type="button" class="cal-ym-month-btn ${isActive ? 'active' : ''}" onclick="jumpCalendarTo(${_calPickerYear}, ${m})">${m + 1}월</button>`;
+            }).join('');
+        }
+
+        function jumpCalendarTo(y, m) {
+            currentCalDate = new Date(y, m, 1);
+            const picker = document.getElementById('calYmPicker');
+            if (picker) picker.style.display = 'none';
+            if (typeof closeCalSlidePanel === 'function') closeCalSlidePanel();
+            if (typeof renderCalendar === 'function') renderCalendar();
+        }
+
+        // 모바일 좌우 터치 스와이프로 게시판 / 커플존 카테고리 넘기기
+        function initMobileCategorySwipe() {
+            if (window._mobileSwipeBound) return;
+            window._mobileSwipeBound = true;
+
+            const bindSwipe = (containerId, getTabs, onSelectTab) => {
+                const el = document.getElementById(containerId);
+                if (!el) return;
+                let sx = 0, sy = 0;
+                el.addEventListener('touchstart', (e) => {
+                    if (!e.touches || e.touches.length !== 1) return;
+                    const tag = (e.target && e.target.tagName) || '';
+                    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+                    sx = e.touches[0].clientX;
+                    sy = e.touches[0].clientY;
+                }, { passive: true });
+                el.addEventListener('touchend', (e) => {
+                    if (!sx || !e.changedTouches || !e.changedTouches[0]) return;
+                    const dx = e.changedTouches[0].clientX - sx;
+                    const dy = e.changedTouches[0].clientY - sy;
+                    sx = 0; sy = 0;
+                    if (Math.abs(dx) < 62 || Math.abs(dy) > 48 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+                    const tabs = Array.from(getTabs());
+                    const curIdx = tabs.findIndex(t => t.classList.contains('active'));
+                    if (curIdx === -1) return;
+                    const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
+                    if (nextIdx >= 0 && nextIdx < tabs.length) {
+                        onSelectTab(tabs[nextIdx]);
+                    }
+                }, { passive: true });
+            };
+
+            bindSwipe(
+                'view-board',
+                () => document.querySelectorAll('#view-board .board-tab'),
+                (btn) => btn.click()
+            );
+            bindSwipe(
+                'view-couple',
+                () => document.querySelectorAll('#view-couple .couple-tab-btn, #view-couple .couple-scroll-tabs button'),
+                (btn) => btn.click()
+            );
+        }
+
+        // 바로 설치 초대 주소 (/?install=1)
+        function copyAppInstallLink() {
+            const installUrl = `${window.location.origin}/?install=1`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(installUrl)
+                    .then(() => showToast('앱 바로 설치 주소가 복사되었어요! 카톡으로 보내보세요 📲', 'success'))
+                    .catch(() => prompt('아래 설치 주소를 복사해 주세요:', installUrl));
+            } else {
+                prompt('아래 설치 주소를 복사해 주세요:', installUrl);
+            }
+        }
+
+        function checkDirectInstallUrl() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('install') !== '1') return;
+            const isStandalone = isStandalonePwaMode();
+            if (isStandalone) {
+                showToast('이미 앱으로 설치되어 실행 중이에요! 💖', 'success');
+                return;
+            }
+            const ua = navigator.userAgent || '';
+            const isKakao = /KAKAOTALK/i.test(ua);
+            const isSamsung = /SamsungBrowser/i.test(ua);
+            const isIos = /iPhone|iPad|iPod/i.test(ua);
+            const hint = document.getElementById('directInstallFallbackHint');
+            const btn = document.getElementById('directInstallActionBtn');
+
+            if (isKakao) {
+                if (hint) {
+                    hint.style.display = 'block';
+                    hint.innerHTML = '<strong>카카오톡 안에서 열렸어요!</strong><br>오른쪽 아래 <strong>⋮</strong> → <strong>다른 브라우저(Chrome)로 열기</strong>를 누르면 바로 설치 버튼이 활성화돼요.';
+                }
+                if (btn) btn.style.display = 'none';
+            } else if (isSamsung) {
+                if (hint) {
+                    hint.style.display = 'block';
+                    hint.innerHTML = '<strong>알림 수신을 위해 Chrome 설치를 추천해요!</strong><br>주소창 링크를 복사해 <strong>Chrome 브라우저</strong>에서 열면 바로 설치 버튼이 뜨고 푸시 알림도 안정적으로 와요.';
+                }
+            } else if (isIos) {
+                if (hint) {
+                    hint.style.display = 'block';
+                    hint.innerHTML = '<strong>아이폰 Safari 설치 방법</strong><br>하단 <strong>공유 버튼(⬆️)</strong> → <strong>홈 화면에 추가</strong>를 눌러주세요.';
+                }
+                if (btn) btn.style.display = 'none';
+            }
+            setTimeout(() => showModal('directInstallModal'), 450);
+        }
+
+        async function triggerDirectPwaInstall() {
+            if (typeof deferredPwaPrompt !== 'undefined' && deferredPwaPrompt) {
+                deferredPwaPrompt.prompt();
+                const choice = await deferredPwaPrompt.userChoice.catch(() => ({}));
+                deferredPwaPrompt = null;
+                if (choice && choice.outcome === 'accepted') {
+                    hideModal('directInstallModal');
+                    showToast('앱 설치를 시작했어요! 홈 화면을 확인해 주세요 🎉', 'success');
+                }
+                return;
+            }
+            const hint = document.getElementById('directInstallFallbackHint');
+            if (hint) {
+                hint.style.display = 'block';
+                hint.innerHTML = 'Chrome 우측 상단 <strong>⋮ 메뉴 → 앱 설치(또는 홈 화면에 추가)</strong>를 눌러 바로 설치해 주세요!';
+            }
+        }
+
+        document.addEventListener('click', () => {
+            const p = document.getElementById('calYmPicker');
+            if (p && p.style.display !== 'none') p.style.display = 'none';
+        });
 
