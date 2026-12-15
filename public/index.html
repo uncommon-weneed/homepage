@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="/app.css?v=6.6">
+<link rel="stylesheet" href="/app.css?v=6.7">
 </head>
 <body>
     <!-- v5.2 카카오톡/네이버 인앱 브라우저 & 아이폰 호환 안내 바 -->
@@ -175,7 +175,7 @@
                     <p id="sidebarDdayText">함께 사랑하는 중 💕</p>
                 </div>
                 <div class="sidebar-status-editor" id="sidebarStatusEditor" style="display:none;" onclick="event.stopPropagation()">
-                    <input type="text" id="sidebarStatusInput" class="sidebar-status-input" maxlength="40" placeholder="상태메시지 입력 (비우면 숨김)" onkeydown="if(event.key==='Enter'){event.preventDefault();saveSidebarStatus();}else if(event.key==='Escape'){closeSidebarStatusEditor();}">
+                    <input type="text" id="sidebarStatusInput" class="sidebar-status-input" maxlength="40" placeholder="상태메시지" onkeydown="if(event.key==='Enter'){event.preventDefault();saveSidebarStatus();}else if(event.key==='Escape'){closeSidebarStatusEditor();}">
                     <div class="sidebar-status-editor-btns">
                         <button type="button" class="sidebar-ed-btn save" onclick="saveSidebarStatus()">저장</button>
                         <button type="button" class="sidebar-ed-btn clear" onclick="clearSidebarStatus()">비우기</button>
@@ -552,7 +552,7 @@
                     <div class="cal-search-row">
                         <div class="cal-search-input-box">
                             <i class="fa-solid fa-magnifying-glass"></i>
-                            <input type="text" id="calSearchInput" class="cal-search-input" placeholder="캘린더 일정·다이어리·사진 검색..." oninput="runCalendarSearch()">
+                            <input type="text" id="calSearchInput" class="cal-search-input" placeholder="일정 검색" oninput="runCalendarSearch()">
                             <button type="button" id="calSearchClearBtn" class="cal-search-clear" onclick="clearCalendarSearch()" title="검색어 지우기">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
@@ -594,11 +594,8 @@
                             <button class="btn-submit" style="background: var(--secondary); flex: 1; min-width: 140px;" onclick="openWriteModal('일정', currentSelectedCalDate)">
                                 <i class="fa-solid fa-calendar-plus"></i> 일정 추가
                             </button>
-                            <button class="btn-submit" style="flex: 1; min-width: 140px;" onclick="openWriteModal('긴 여행일정', currentSelectedCalDate)">
-                                <i class="fa-solid fa-plane-departure"></i> 여행일정 추가
-                            </button>
                             <button class="btn-submit" style="background: #9D7BE8; flex: 1 1 100%;" onclick="openPlannerForDate(currentSelectedCalDate)">
-                                <i class="fa-solid fa-clipboard-check"></i> 이 날의 하루 일정 계획 & 챙길 물품 열기 ❯
+                                <i class="fa-solid fa-clipboard-check"></i> 이 날의 플래너 열기
                             </button>
                         </div>
                     </div>
@@ -630,7 +627,7 @@
                 <div class="board-search-wrap">
                     <div class="cal-search-input-box">
                         <i class="fa-solid fa-magnifying-glass"></i>
-                        <input type="text" id="boardSearchInput" class="cal-search-input" placeholder="스토리·사진 제목, 내용, 작성자 검색..." oninput="runBoardSearch()">
+                        <input type="text" id="boardSearchInput" class="cal-search-input" placeholder="스토리 검색" oninput="runBoardSearch()">
                         <button type="button" id="boardSearchClearBtn" class="cal-search-clear" onclick="clearBoardSearch()" title="검색어 지우기">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
@@ -760,7 +757,7 @@
                         <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 14px;">
                             주차 위치, 음식점 예약 번호, 상대방이 좋아하는 메뉴, 오늘 꼭 전하고 싶은 말 등을 적어두세요 ✍️
                         </p>
-                        <textarea id="plannerNotesTextarea" class="form-textarea" rows="8" placeholder="오늘 데이트에 필요한 세부 메모를 자유롭게 남겨보세요." oninput="savePlannerNotesSilently()"></textarea>
+                        <textarea id="plannerNotesTextarea" class="form-textarea" rows="8" placeholder="메모 입력" oninput="savePlannerNotesSilently()"></textarea>
                     </div>
                 </div>
             </div>
@@ -773,10 +770,10 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
                     <div>
                         <h2 style="font-size: 1.8rem; font-weight: 800; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -0.025em; color: var(--text-main);">Our Favorite Places 🗺️</h2>
-                        <p style="font-size: 0.92rem; color: var(--text-muted); margin-top: 4px;">가고 싶은 장소와 하고 싶은 일들을 지도와 함께 정리해보세요.</p>
+                        
                     </div>
                     <button class="btn-submit" style="width: auto; padding: 12px 22px; font-size: 0.95rem;" onclick="openAddPlaceModal()">
-                        <i class="fa-solid fa-map-pin"></i> 장소·하고싶은 일 추가
+                        <i class="fa-solid fa-map-pin"></i> 장소 추가
                     </button>
                 </div>
 
@@ -784,7 +781,7 @@
                 <div class="places-search-bar">
                     <div class="input-with-icon" style="flex-grow: 1;">
                         <i class="fa-solid fa-magnifying-glass"></i>
-                        <input type="text" id="naverSearchQuery" class="form-input" placeholder="장소명, 맛집, 카페 이름을 입력하세요 " onkeydown="if(event.key==='Enter') searchNaverDirectly()">
+                        <input type="text" id="naverSearchQuery" class="form-input" placeholder="장소 검색" onkeydown="if(event.key==='Enter') searchNaverDirectly()">
                     </div>
                     <button type="button" class="naver-quick-search-btn" onclick="searchNaverDirectly()" title="지도에서 바로 검색" style="background: var(--secondary); box-shadow: 0 4px 14px rgba(127, 169, 198, 0.3);">
                         <i class="fa-solid fa-map-location-dot"></i>
@@ -799,14 +796,7 @@
                     <button type="button" class="place-status-tab" data-pstatus="visited" onclick="setPlaceUnifiedStatus('visited', this)">💖 다녀왔어요</button>
                 </div>
                 <div class="places-subcat-strip" id="placesSubcatStrip">
-                    <button type="button" class="place-sub-chip active" onclick="setPlaceCategoryFilter('전체', this)">전체 소분류</button>
-                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('맛집', this)">🍽️ 맛집</button>
-                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('카페', this)">☕ 카페</button>
-                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('여행', this)">🏕️ 여행·숙소</button>
-                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('전시', this)">🎨 문화·전시</button>
-                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('액티비티', this)">🚴 액티비티</button>
-                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('쇼핑', this)">🛍️ 쇼핑·힐링</button>
-                    <button type="button" class="place-sub-chip" onclick="setPlaceCategoryFilter('기타', this)">✨ 기타</button>
+                    <!-- JS renderPlaceSubcatUI() -->
                 </div>
 
                 <!-- 장소 카드 그리드 -->
@@ -909,7 +899,7 @@
                     <div class="recap-kpi-grid" id="recapKpiGrid"></div>
                     <div class="widget-card" style="margin-top: 18px;">
                         <div class="widget-title" style="margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
-                            <div class="widget-title-left"><i class="fa-solid fa-wallet"></i> 월별 데이트 지출 내역 <span style="font-size:0.75rem; font-weight:600; color:var(--text-muted);">(플래너 자동 연동)</span></div>
+                            <div class="widget-title-left"><i class="fa-solid fa-wallet"></i> 월별 데이트 지출 내역 </div>
                             <div style="display:flex; align-items:center; gap:8px;">
                                 <span id="recapTotalCostBadge" style="font-size: 0.92rem; font-weight: 800; color: var(--primary);">0원</span>
                                 <button type="button" class="planner-link-pill" onclick="openPlannerAddCostQuick()">+ 지출 기록</button>
@@ -942,7 +932,7 @@
                             <i class="fa-solid fa-shuffle"></i> 룰렛 돌리기!
                         </button>
                         <div class="roulette-add-row">
-                            <input type="text" id="rouletteNewItemInput" class="form-input" placeholder="후보 직접 추가 (예: 마라탕, 야경 드라이브)" onkeydown="if(event.key==='Enter'){event.preventDefault();addRouletteItem();}">
+                            <input type="text" id="rouletteNewItemInput" class="form-input" placeholder="후보 추가" onkeydown="if(event.key==='Enter'){event.preventDefault();addRouletteItem();}">
                             <button type="button" class="btn-auth" onclick="addRouletteItem()" style="white-space:nowrap; padding:10px 16px;">추가</button>
                         </div>
                         <div class="roulette-chips-wrap" id="rouletteItemsList"></div>
@@ -990,8 +980,7 @@
                         <div class="cat-chip-item" data-cat="다이어리" data-ctx="home,board" onclick="selectWriteCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></div>
                         <div class="cat-chip-item" data-cat="갤러리" data-ctx="home,board" onclick="selectWriteCategory('갤러리')"><span class="chip-icon">📸</span><span class="chip-text">갤러리</span></div>
                         <div class="cat-chip-item" data-cat="편지" data-ctx="board" onclick="selectWriteCategory('편지')"><span class="chip-icon">💌</span><span class="chip-text">편지</span></div>
-                        <div class="cat-chip-item" data-cat="일정" data-ctx="home,calendar" onclick="selectWriteCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">일정·약속</span></div>
-                        <div class="cat-chip-item" data-cat="긴 여행일정" data-ctx="home,calendar,board" onclick="selectWriteCategory('긴 여행일정')"><span class="chip-icon">✈️</span><span class="chip-text">긴 여행일정</span></div>
+                        <div class="cat-chip-item" data-cat="일정" data-ctx="home,calendar,board" onclick="selectWriteCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">일정</span></div>
                     </div>
                     <div class="write-mood-tag-row" id="writeMoodTagRow"></div>
                     <input type="hidden" id="postCategory" value="게시판">
@@ -1058,7 +1047,7 @@
                 <div class="form-group ncal-place-group" id="writePlaceGroup">
                     <div class="ncal-place-input-row">
                         <i class="fa-solid fa-location-dot" style="color: var(--primary); flex-shrink:0;"></i>
-                        <input type="text" id="postPlaceName" class="form-input" placeholder="장소 · 위치 추가 (예: 울산 남구 문수로 309, 성수동 카페)" autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchWritePlaceInline(); }">
+                        <input type="text" id="postPlaceName" class="form-input" placeholder="장소 · 주소" autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchWritePlaceInline(); }">
                         <button type="button" class="ncal-place-btn" onclick="searchWritePlaceInline()" title="장소 검색">🔍</button>
                         <button type="button" class="ncal-place-btn" onclick="fillWritePlaceWithMyGps()" title="현재 내 위치">📍</button>
                     </div>
@@ -1082,23 +1071,23 @@
                 </div>
 
                 <div class="form-group">
-                    <input type="text" id="postTitle" class="form-input" placeholder="제목을 입력해 주세요." autocomplete="off" spellcheck="false">
+                    <input type="text" id="postTitle" class="form-input" placeholder="제목" autocomplete="off" spellcheck="false">
                 </div>
 
                 <div class="form-group input-with-icon" style="align-items: flex-start;">
                     <i class="fa-solid fa-pencil" style="top: 20px;"></i>
-                    <textarea id="postContent" class="form-textarea" rows="6" placeholder="오늘 어떤 행복한 일이 있었나요? 둘만의 이야기를 적어보세요." spellcheck="false"></textarea>
+                    <textarea id="postContent" class="form-textarea" rows="6" placeholder="내용 입력" spellcheck="false"></textarea>
                 </div>
 
                 <!-- [요구사항 1] 전문적이고 감성적인 드래그 앤 드롭 파일 첨부 영역 -->
                 <div class="form-group">
-                    <label class="form-label"><i class="fa-regular fa-image" style="color: var(--primary);"></i> 소중한 사진 첨부 (선택)</label>
+                    <label class="form-label"><i class="fa-regular fa-image" style="color: var(--primary);"></i> 사진</label>
                     <div class="modern-file-dropzone" id="writeDropzone" onclick="document.getElementById('postImage').click()">
                         <input type="file" id="postImage" accept="image/*" multiple style="display: none;" onchange="handleWriteImagePreview(event)">
                         <div class="dropzone-idle" id="writeDropzoneIdle">
                             <div class="dropzone-icon-circle"><i class="fa-solid fa-images"></i></div>
                             <p class="dropzone-title">사진을 탭하여 선택하세요 (여러 장 첨부 가능 📸)</p>
-                            <p class="dropzone-desc">JPG, PNG, GIF, WEBP · 한 번에 여러 사진 선택 지원</p>
+                            <p class="dropzone-desc">여러 장 선택 가능</p>
                         </div>
                         <div class="dropzone-preview-wrap" id="writeDropzonePreview" style="display: none;">
                             <div class="write-preview-multi-box">
@@ -1149,7 +1138,7 @@
             <!-- [해결]: 모바일 키보드가 올라오거나 내용이 길어도 등록 버튼이 화면 밖으로 나가지 않도록 하단 고정 푸터로 배치 -->
             <div class="modal-footer detail-comment-footer">
                 <div class="comment-input-row">
-                    <input type="text" id="modal-comment-input" placeholder="사랑이 담긴 댓글을 남겨주세요." autocomplete="off" onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); submitComment(); }" onfocus="handleCommentInputFocus(this)">
+                    <input type="text" id="modal-comment-input" placeholder="댓글 입력" autocomplete="off" onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); submitComment(); }" onfocus="handleCommentInputFocus(this)">
                     <button type="button" class="btn-comment-submit" onmousedown="event.preventDefault()" onclick="submitComment()"><i class="fa-solid fa-paper-plane"></i> 등록</button>
                 </div>
             </div>
@@ -1176,8 +1165,7 @@
                         <div class="cat-chip-item" data-cat="다이어리" onclick="selectEditCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></div>
                         <div class="cat-chip-item" data-cat="갤러리" onclick="selectEditCategory('갤러리')"><span class="chip-icon">📸</span><span class="chip-text">갤러리</span></div>
                         <div class="cat-chip-item" data-cat="편지" onclick="selectEditCategory('편지')"><span class="chip-icon">💌</span><span class="chip-text">편지</span></div>
-                        <div class="cat-chip-item" data-cat="일정" onclick="selectEditCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">일정·약속</span></div>
-                        <div class="cat-chip-item" data-cat="긴 여행일정" onclick="selectEditCategory('긴 여행일정')"><span class="chip-icon">✈️</span><span class="chip-text">긴 여행일정</span></div>
+                        <div class="cat-chip-item" data-cat="일정" onclick="selectEditCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">일정</span></div>
                     </div>
                     <input type="hidden" id="editCategory" value="게시판">
                 </div>
@@ -1236,7 +1224,7 @@
                 <div class="form-group ncal-place-group" id="editPlaceGroup">
                     <div class="ncal-place-input-row">
                         <i class="fa-solid fa-location-dot" style="color: var(--primary); flex-shrink:0;"></i>
-                        <input type="text" id="editPlaceName" class="form-input" placeholder="장소 · 위치 수정/추가 (예: 울산 남구 문수로 309)" autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchEditPlaceInline(); }">
+                        <input type="text" id="editPlaceName" class="form-input" placeholder="장소 · 주소" autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchEditPlaceInline(); }">
                         <button type="button" class="ncal-place-btn" onclick="searchEditPlaceInline()" title="장소 검색">🔍</button>
                         <button type="button" class="ncal-place-btn" onclick="fillEditPlaceWithMyGps()" title="현재 내 위치">📍</button>
                     </div>
@@ -1321,7 +1309,7 @@
             </div>
             <div id="chatImagePreviewWrap" class="chat-preview-strip">
                 <img id="chatImagePreview" src="" alt="첨부 미리보기">
-                <span style="font-size: 0.82rem; color: var(--text-sub); flex: 1;">사진이 첨부되었습니다 (WebP 자동 압축)</span>
+                <span style="font-size: 0.82rem; color: var(--text-sub); flex: 1;">사진 첨부됨</span>
                 <button type="button" class="icon-btn" onclick="clearChatImage()" title="첨부 취소" style="width: 30px; height: 30px;">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
@@ -1588,7 +1576,7 @@
                             <div style="margin-top: 10px;">
                                 <div class="form-group" style="margin-bottom: 8px;">
                                     <label class="form-label" style="font-size: 0.8rem;">공용 ntfy 토픽</label>
-                                    <input type="text" id="settingNtfyTopic" class="form-input" style="font-size: 0.84rem; padding: 8px 10px;" placeholder="예: josh-zenia-lovestory-kr">
+                                    <input type="text" id="settingNtfyTopic" class="form-input" style="font-size: 0.84rem; padding: 8px 10px;" placeholder="토픽 이름">
                                 </div>
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
                                     <div class="form-group" style="margin-bottom: 0;">
@@ -1830,7 +1818,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">기록할 추억</label>
-                    <input type="text" id="tlDesc" class="form-input" placeholder="예: 첫 순천 여행, 100일 기념 데이트">
+                    <input type="text" id="tlDesc" class="form-input" placeholder="내용 입력">
                 </div>
             </div>
             <div class="modal-footer">
@@ -1849,7 +1837,7 @@
             <div class="modal-body">
                 <div class="form-group input-with-icon">
                     <i class="fa-solid fa-wand-magic-sparkles"></i>
-                    <input type="text" id="bucketTitle" class="form-input" placeholder="함께 꼭 해보고 싶은 일은?">
+                    <input type="text" id="bucketTitle" class="form-input" placeholder="버킷리스트 입력">
                 </div>
             </div>
             <div class="modal-footer">
@@ -1872,12 +1860,12 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">일정명 / 활동</label>
-                    <input type="text" id="slotTitle" class="form-input" placeholder="예: 피크닉">
+                    <input type="text" id="slotTitle" class="form-input" placeholder="일정 이름">
                 </div>
                 <div class="form-group">
                     <label class="form-label"><i class="fa-solid fa-map-location-dot" style="color: var(--secondary);"></i> 장소명 (지도 연동)</label>
                     <div style="display: flex; gap: 8px;">
-                        <input type="text" id="slotPlace" class="form-input" placeholder="예: 순천 여행">
+                        <input type="text" id="slotPlace" class="form-input" placeholder="장소 입력">
                         <button type="button" class="btn-submit" style="width: auto; padding: 10px 14px; font-size: 0.82rem; background: var(--secondary); white-space: nowrap;" onclick="previewNaverSearchFromSlot()" title="지도에서 확인">
                             <i class="fa-solid fa-magnifying-glass"></i> 지도 확인
                         </button>
@@ -1885,11 +1873,11 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label"><i class="fa-solid fa-won-sign" style="color: var(--secondary);"></i> 예상 비용 (원)</label>
-                    <input type="number" id="slotCost" class="form-input" placeholder="예: 35000 (숫자만 입력)">
+                    <input type="number" id="slotCost" class="form-input" placeholder="금액">
                 </div>
                 <div class="form-group">
-                    <label class="form-label"><i class="fa-regular fa-comment-dots" style="color: var(--text-muted);"></i> 세부 메모 & 예약 정보</label>
-                    <input type="text" id="slotMemo" class="form-input" placeholder="예: 네이버 예약 완료, 창가 2인석 요청">
+                    <label class="form-label"><i class="fa-regular fa-comment-dots" style="color: var(--text-muted);"></i> 메모</label>
+                    <input type="text" id="slotMemo" class="form-input" placeholder="메모">
                 </div>
             </div>
             <div class="modal-footer">
@@ -1908,7 +1896,7 @@
             <div class="modal-body">
                 <div class="form-group">
                     <label class="form-label">물품 이름</label>
-                    <input type="text" id="packingNameInput" class="form-input" placeholder="예: 보조배터리, 돗자리, 필름카메라">
+                    <input type="text" id="packingNameInput" class="form-input" placeholder="품목 입력">
                 </div>
                 <div class="form-group">
                     <label class="form-label">카테고리</label>
@@ -1922,7 +1910,7 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">누가 챙기나요? (담당자)</label>
+                    <label class="form-label">담당</label>
                     <div style="display: flex; gap: 8px;">
                         <button type="button" class="btn-auth" id="packAssigneeTogether" style="flex: 1; padding: 12px; font-size: 0.92rem; background: var(--primary-light); color: var(--primary); border: 1.5px solid var(--primary); box-shadow: none;" onclick="setPackingAssignee('함께')">💖 함께</button>
                         <button type="button" class="btn-auth" id="packAssigneeHyoni" style="flex: 1; padding: 12px; font-size: 0.92rem; background: #F8FAFD; color: #2B6CB0; border: 1.5px solid var(--border-light); box-shadow: none;" onclick="setPackingAssignee('효니')">👦 효니</button>
@@ -1931,8 +1919,8 @@
                     <input type="hidden" id="packingAssigneeInput" value="함께">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">수량 또는 메모 (선택)</label>
-                    <input type="text" id="packingMemoInput" class="form-input" placeholder="예: 2개, 완충 필수">
+                    <label class="form-label">메모</label>
+                    <input type="text" id="packingMemoInput" class="form-input" placeholder="수량 · 메모">
                 </div>
             </div>
             <div class="modal-footer">
@@ -1945,36 +1933,31 @@
     <div class="modal-overlay" id="addPlaceModal">
         <div class="modal-content" style="max-width: 500px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-map-location-dot" style="color: var(--primary);"></i> 새 장소 · 위시 등록</h3>
+                <h3 class="modal-title"><i class="fa-solid fa-map-location-dot" style="color: var(--primary);"></i> 장소 추가</h3>
                 <button class="btn-close" onclick="hideModal('addPlaceModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body" style="display:flex; flex-direction:column; gap:13px;">
                 <div class="form-group" style="margin:0;">
-                    <label class="form-label">장소 별칭 (우리만의 이름) *</label>
-                    <input type="text" id="placeNameInput" class="form-input" placeholder="예: 울산 청담어학원, 성수동 파스타집, 단골 카페" autocomplete="off">
+                    <label class="form-label">이름 *</label>
+                    <input type="text" id="placeNameInput" class="form-input" placeholder="장소 이름" autocomplete="off">
                 </div>
 
                 <div class="form-group" style="margin:0;">
-                    <label class="form-label">소분류 태그 선택</label>
-                    <div class="place-modal-subchips" id="placeModalSubchips">
-                        <button type="button" class="place-sub-chip active" data-pcat="맛집" onclick="selectNewPlaceSubcat('맛집', this)">🍽️ 맛집</button>
-                        <button type="button" class="place-sub-chip" data-pcat="카페" onclick="selectNewPlaceSubcat('카페', this)">☕ 카페</button>
-                        <button type="button" class="place-sub-chip" data-pcat="여행" onclick="selectNewPlaceSubcat('여행', this)">🏕️ 여행·숙소</button>
-                        <button type="button" class="place-sub-chip" data-pcat="전시" onclick="selectNewPlaceSubcat('전시', this)">🎨 문화·전시</button>
-                        <button type="button" class="place-sub-chip" data-pcat="액티비티" onclick="selectNewPlaceSubcat('액티비티', this)">🚴 액티비티</button>
-                        <button type="button" class="place-sub-chip" data-pcat="쇼핑" onclick="selectNewPlaceSubcat('쇼핑', this)">🛍️ 쇼핑·힐링</button>
-                        <button type="button" class="place-sub-chip" data-pcat="기타" onclick="selectNewPlaceSubcat('기타', this)">✨ 기타</button>
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+                        <label class="form-label" style="margin:0;">소분류</label>
+                        <button type="button" class="place-subcat-edit-link" onclick="openPlaceSubcatManager()">편집</button>
                     </div>
+                    <div class="place-modal-subchips" id="placeModalSubchips"></div>
                     <input type="hidden" id="placeCategorySelect" value="맛집">
                 </div>
 
                 <div class="form-group" style="margin:0;">
-                    <label class="form-label">실제 주소 · 위치 연결 (별칭과 따로 지정 가능)</label>
+                    <label class="form-label">주소</label>
                     <div class="ncal-place-input-row">
-                        <input type="text" id="placeAddressInput" class="form-input" placeholder="도로명·동 주소 입력 (예: 울산 남구 문수로 309)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchAddPlaceAddress(); }">
-                        <button type="button" class="ncal-place-btn" onclick="searchAddPlaceAddress()" title="주소로 좌표 찾기">🔍</button>
-                        <button type="button" class="ncal-place-btn" onclick="fillAddPlaceWithMyGps()" title="현재 내 위치">📍</button>
-                        <button type="button" class="ncal-place-btn" onclick="previewNaverSearchFromPlaceModal()" title="네이버 지도에서 확인">🧭</button>
+                        <input type="text" id="placeAddressInput" class="form-input" placeholder="도로명 또는 지번 주소" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchAddPlaceAddress(); }">
+                        <button type="button" class="ncal-place-btn" onclick="searchAddPlaceAddress()" title="주소 검색">🔍</button>
+                        <button type="button" class="ncal-place-btn" onclick="fillAddPlaceWithMyGps()" title="현재 위치">📍</button>
+                        <button type="button" class="ncal-place-btn" onclick="previewNaverSearchFromPlaceModal()" title="네이버 지도">🧭</button>
                     </div>
                     <div id="addPlaceSearchResults" class="ncal-place-results" style="display:none;"></div>
                     <div id="addPlaceCoordBadge" class="ncal-place-badge" style="display:none;"></div>
@@ -1983,17 +1966,17 @@
                 </div>
 
                 <div class="form-group" style="margin:0;">
-                    <label class="form-label">네이버 지도 링크 (선택 · 비워두면 자동 연동)</label>
-                    <input type="url" id="placeNaverUrlInput" class="form-input" placeholder="https://map.naver.com/... 또는 https://naver.me/...">
+                    <label class="form-label">지도 링크 (선택)</label>
+                    <input type="url" id="placeNaverUrlInput" class="form-input" placeholder="네이버 지도 링크">
                 </div>
 
                 <div class="form-group" style="margin:0;">
-                    <label class="form-label">우리의 메모 & 하고 싶은 일</label>
-                    <textarea id="placeNotesInput" class="form-textarea" rows="3" placeholder="예: 창가 자리 추천, 주차 가능, 꼭 같이 가보기 💕"></textarea>
+                    <label class="form-label">메모</label>
+                    <textarea id="placeNotesInput" class="form-textarea" rows="3" placeholder="메모 입력"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
-                <button class="btn-submit" onclick="submitPlace()"><i class="fa-solid fa-check"></i> 장소 저장하기</button>
+                <button class="btn-submit" onclick="submitPlace()"><i class="fa-solid fa-check"></i> 저장</button>
             </div>
         </div>
     </div>
@@ -2017,7 +2000,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">질문 내용 *</label>
-                    <textarea id="newQuestionTextInput" class="form-textarea" rows="4" placeholder="상대방에게 묻고 싶은 소중한 질문을 적어보세요."></textarea>
+                    <textarea id="newQuestionTextInput" class="form-textarea" rows="4" placeholder="질문 입력"></textarea>
                 </div>
                 <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.45;">
                     💡 등록된 질문은 효니와 히니가 각각 답변을 남길 수 있으며, 둘만의 소중한 기록으로 보관됩니다.
@@ -2044,7 +2027,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label" id="answerAuthorLabel">효니의 답변</label>
-                    <textarea id="answerContentTextarea" class="form-textarea" rows="5" placeholder="진심을 담아 솔직하게 답변해보세요 💕"></textarea>
+                    <textarea id="answerContentTextarea" class="form-textarea" rows="5" placeholder="답변 입력"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
@@ -2063,11 +2046,11 @@
             <div class="modal-body">
                 <div class="form-group">
                     <label class="form-label">쿠폰 이름 *</label>
-                    <input type="text" id="couponTitleInput" class="form-input" placeholder="예: 평생 유효 소원권 ">
+                    <input type="text" id="couponTitleInput" class="form-input" placeholder="쿠폰 이름">
                 </div>
                 <div class="form-group">
                     <label class="form-label">혜택 설명</label>
-                    <textarea id="couponDescInput" class="form-textarea" rows="3" placeholder="예: 언제든 제시하면 원하는 소원을 하나 들어드립니다! (거부권 없음 💖)"></textarea>
+                    <textarea id="couponDescInput" class="form-textarea" rows="3" placeholder="쿠폰 내용"></textarea>
                 </div>
                 <div class="form-group">
                     <label class="form-label">받는 사람</label>
@@ -2129,8 +2112,8 @@
                     </div>
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label">상대방에게 남길 짧은 상태 (최대 24자)</label>
-                    <input type="text" id="moodTextInput" class="form-input" maxlength="24" placeholder="예: 퇴근 중! 얼른 보고 싶어 💕" onkeydown="if(event.key==='Enter') saveMyMood()">
+                    <label class="form-label">상태 메시지</label>
+                    <input type="text" id="moodTextInput" class="form-input" maxlength="24" placeholder="상태 메시지" onkeydown="if(event.key==='Enter') saveMyMood()">
                 </div>
             </div>
             <div class="modal-footer">
@@ -2155,16 +2138,16 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">개봉 예정일 (이 날 자정에 잠금 해제 🔒)</label>
+                    <label class="form-label">개봉일</label>
                     <input type="date" id="capsuleUnlockDate" class="form-input">
                 </div>
                 <div class="form-group">
                     <label class="form-label">편지 제목 *</label>
-                    <input type="text" id="capsuleTitleInput" class="form-input" placeholder="예: 1주년을 맞은 우리에게 💌">
+                    <input type="text" id="capsuleTitleInput" class="form-input" placeholder="제목">
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label">미래의 연인에게 전할 말 *</label>
-                    <textarea id="capsuleContentInput" class="form-textarea" rows="5" placeholder="개봉일까지 상대방도 내용을 볼 수 없어요. 진심을 담아 적어보세요."></textarea>
+                    <label class="form-label">내용 *</label>
+                    <textarea id="capsuleContentInput" class="form-textarea" rows="5" placeholder="내용 입력"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
@@ -2196,7 +2179,7 @@
         <div class="modal-content cmd-palette-content">
             <div class="cmd-input-row">
                 <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="text" id="cmdPaletteInput" class="cmd-input" placeholder="명령어, 탭 이동, 글·일정·장소·Q&A 검색..." autocomplete="off" oninput="renderCmdResults()" onkeydown="handleCmdKeydown(event)">
+                <input type="text" id="cmdPaletteInput" class="cmd-input" placeholder="검색" autocomplete="off" oninput="renderCmdResults()" onkeydown="handleCmdKeydown(event)">
                 <kbd class="cmd-kbd">ESC</kbd>
             </div>
             <div id="cmdPaletteList" class="cmd-results-list"></div>
@@ -2211,7 +2194,7 @@
     <!-- ==========================================================================
        [12. 자바스크립트 비즈니스 로직 & Z-Stack Layer Dismiss Engine]
        ========================================================================== -->
-    <script src="/app.js?v=6.6" defer></script>
+    <script src="/app.js?v=6.7" defer></script>
 
     <!-- 대화방 꾸미기 모달 (v4.8: 배경화면·대화방 이름·글자 크기) -->
     <div class="modal-overlay" id="chatRoomSettingsModal">
@@ -2222,8 +2205,8 @@
             </div>
             <div class="modal-body" style="display:flex; flex-direction:column; gap:18px;">
                 <div>
-                    <label style="display:block; font-size:0.84rem; font-weight:700; color:var(--text-sub); margin-bottom:6px;">대화방 이름 (서로 동기화)</label>
-                    <input type="text" id="chatRoomTitleInput" class="form-input" placeholder="예: 효니♥히니 비밀톡" maxlength="24">
+                    <label style="display:block; font-size:0.84rem; font-weight:700; color:var(--text-sub); margin-bottom:6px;">대화방 이름</label>
+                    <input type="text" id="chatRoomTitleInput" class="form-input" placeholder="대화방 이름" maxlength="24">
                 </div>
                 <div>
                     <label style="display:block; font-size:0.84rem; font-weight:700; color:var(--text-sub); margin-bottom:8px;">대화방 배경화면 선택</label>
@@ -2273,7 +2256,7 @@
             <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
                 <p style="font-size:0.8rem; color:var(--text-muted); margin:0;">자주 쓰는 문구를 자유롭게 추가·수정·삭제할 수 있어요. 효니와 히니 각각 따로 저장됩니다.</p>
                 <div style="display:flex; gap:6px;">
-                    <input type="text" id="newQuickReplyInput" class="form-input" placeholder="새 빠른 문구 입력 (예: 퇴근했어! 🚗)" maxlength="36" style="flex:1; padding:9px 12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addQuickReplyItem();}">
+                    <input type="text" id="newQuickReplyInput" class="form-input" placeholder="빠른 문구 입력" maxlength="36" style="flex:1; padding:9px 12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addQuickReplyItem();}">
                     <button type="button" class="btn-submit" style="width:auto; padding:9px 14px; font-size:0.84rem;" onclick="addQuickReplyItem()">추가</button>
                 </div>
                 <div id="quickReplyEditList" class="quick-reply-edit-list"></div>
@@ -2379,46 +2362,58 @@
                     <button type="button" class="dest-mode-tab" id="destTabBtnGps" onclick="switchDestPickerTab('gps')">📍 현재 내 위치</button>
                 </div>
 
-                <!-- 탭 1: 별칭 + 주소 분리 지정 (오픈스트리트에 없는 상호도 별칭+도로명주소/지도링크로 지정!) -->
                 <div id="destPaneSearch" style="display:flex; flex-direction:column; gap:9px;">
-                    <p style="font-size:0.79rem; color:var(--text-muted); margin:0; line-height:1.45;">
-                        <b>별칭(내가 부를 이름)</b>과 <b>주소</b>를 따로 적으면, 오픈스트리트에 없는 가게·학원도 정확히 지정할 수 있어요.
-                    </p>
-                    <input type="text" id="destAliasInput" class="form-input" placeholder="목적지 별칭 (선택 · 예: 청담어학원 울산브랜치, 단골 카페)">
+                    <input type="text" id="destAliasInput" class="form-input" placeholder="별칭 (선택)">
                     <div style="display:flex; gap:6px;">
-                        <input type="text" id="destSearchInput" class="form-input" placeholder="도로명/동 주소, 네이버·카카오 지도 링크, 또는 좌표..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchDestinationPlaces(); }">
+                        <input type="text" id="destSearchInput" class="form-input" placeholder="주소, 지도 링크, 좌표" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchDestinationPlaces(); }">
                         <button type="button" class="btn-submit" style="width:auto; padding:0 15px; white-space:nowrap;" onclick="searchDestinationPlaces()">검색</button>
                     </div>
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        <button type="button" class="slot-mini-link-btn" onclick="openNaverMapFromDestModal()">🧭 네이버 지도에서 주소 확인</button>
-                        <button type="button" class="slot-mini-link-btn" onclick="openDestMapWithAlias()">🗺️ 지도에서 직접 핀 찍기</button>
+                        <button type="button" class="slot-mini-link-btn" onclick="openNaverMapFromDestModal()">🧭 네이버 지도</button>
+                        <button type="button" class="slot-mini-link-btn" onclick="openDestMapWithAlias()">🗺️ 지도에서 선택</button>
                     </div>
                     <div id="destSearchResults" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;"></div>
                 </div>
 
-                <!-- 탭 2: 인터랙티브 지도에서 직접 터치해 핀 찍기 -->
                 <div id="destPaneMap" style="display:none; flex-direction:column; gap:9px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                        <span style="font-size:0.79rem; color:var(--text-muted);">지도를 움직여 원하는 건물을 <b>터치(클릭)</b>해 핀을 찍어주세요.</span>
-                        <button type="button" class="slot-mini-link-btn" onclick="centerDestMapToMyGps()">📍 내 위치로</button>
+                        <span style="font-size:0.79rem; color:var(--text-muted);">지도를 눌러 위치 선택</span>
+                        <button type="button" class="slot-mini-link-btn" onclick="centerDestMapToMyGps()">📍 내 위치</button>
                     </div>
                     <div id="destLeafletMap" class="dest-leaflet-map"></div>
-                    <div id="destMapPickedAddr" class="dest-map-picked-addr">지도를 터치하면 해당 위치 주소가 여기에 표시됩니다.</div>
+                    <div id="destMapPickedAddr" class="dest-map-picked-addr">선택한 주소가 표시됩니다.</div>
                     <div style="display:flex; gap:6px;">
-                        <input type="text" id="destMapCustomName" class="form-input" placeholder="목적지 이름 (예: 청담어학원 울산브랜치)">
-                        <button type="button" class="btn-submit" style="width:auto; padding:0 15px; white-space:nowrap;" onclick="saveDestFromMapPin()">이 위치 저장</button>
+                        <input type="text" id="destMapCustomName" class="form-input" placeholder="목적지 이름">
+                        <button type="button" class="btn-submit" style="width:auto; padding:0 15px; white-space:nowrap;" onclick="saveDestFromMapPin()">저장</button>
                     </div>
                 </div>
 
-                <!-- 탭 3: 현재 내 GPS 위치로 바로 지정 -->
                 <div id="destPaneGps" style="display:none; flex-direction:column; gap:10px;">
-                    <p style="font-size:0.81rem; color:var(--text-muted); margin:0; line-height:1.45;">
-                        지금 내가 서 있는 위치를 목적지로 바로 등록해요. 상대방이 이곳까지 얼마나 남았는지 바로 확인할 수 있습니다.
-                    </p>
                     <div style="display:flex; gap:6px;">
-                        <input type="text" id="destMyGpsName" class="form-input" placeholder="예: 우리 집, 내 직장, 지금 있는 카페">
-                        <button type="button" class="btn-submit" style="width:auto; padding:0 14px; white-space:nowrap; background:var(--secondary);" onclick="setDestinationToMyGps()">현재 위치 지정</button>
+                        <input type="text" id="destMyGpsName" class="form-input" placeholder="목적지 이름">
+                        <button type="button" class="btn-submit" style="width:auto; padding:0 14px; white-space:nowrap; background:var(--secondary);" onclick="setDestinationToMyGps()">현재 위치로 지정</button>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- 장소 소분류 편집 모달 -->
+    <div class="modal-overlay" id="placeSubcatManagerModal">
+        <div class="modal-content" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-tags" style="color: var(--primary);"></i> 소분류 편집</h3>
+                <button class="btn-close" onclick="hideModal('placeSubcatManagerModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="newPlaceSubcatInput" class="form-input" placeholder="새 소분류 이름" maxlength="16" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomPlaceSubcat(); }">
+                    <button type="button" class="btn-submit" style="width:auto; padding:0 16px; white-space:nowrap;" onclick="addCustomPlaceSubcat()">추가</button>
+                </div>
+                <div id="placeSubcatManagerList" class="place-subcat-mgr-list"></div>
+                <div style="display:flex; justify-content:flex-end;">
+                    <button type="button" class="place-subcat-edit-link" onclick="resetPlaceSubcatsToDefault()">기본값으로 초기화</button>
                 </div>
             </div>
         </div>

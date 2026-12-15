@@ -10359,3 +10359,58 @@ body.mode-switching *::after {
 .gallery-card-insta {
     contain: layout style;
 }
+
+/* ================= [v6.7 장소 소분류 편집 & 미니멀 정돈] ================= */
+.place-subcat-edit-link {
+    border: none;
+    background: none;
+    color: var(--primary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 8px;
+}
+.place-subcat-edit-link:hover { background: rgba(255, 117, 130, 0.1); }
+.place-sub-chip.edit-chip {
+    background: transparent;
+    border: 1px dashed var(--border-light);
+    color: var(--text-muted);
+}
+.place-sub-chip.edit-chip:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+.place-subcat-mgr-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    min-height: 36px;
+}
+.place-subcat-mgr-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: var(--bg-soft, #F7F5F2);
+    border: 1px solid var(--border-light);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+body.dark-mode .place-subcat-mgr-chip {
+    background: #1C2333;
+    border-color: rgba(255,255,255,0.1);
+}
+.place-subcat-mgr-del {
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 0 2px;
+    line-height: 1;
+}
+.place-subcat-mgr-del:hover { color: #E53E3E; }

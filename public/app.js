@@ -656,9 +656,9 @@
             const tab = (typeof currentBoardMainCat !== 'undefined' && currentBoardMainCat) ? currentBoardMainCat : '전체';
             if (tab === '다이어리') return { cat: '다이어리', btn: '📝 다이어리 쓰기', title: '<i class="fa-solid fa-book-open" style="color:var(--primary);"></i> 다이어리 쓰기', allowed: ['다이어리'] };
             if (tab === '게시판') return { cat: '게시판', btn: '💬 게시판 글쓰기', title: '<i class="fa-solid fa-comments" style="color:var(--primary);"></i> 게시판 글쓰기', allowed: ['게시판', '편지'] };
-            if (tab === '여행일정') return { cat: '긴 여행일정', btn: '✈️ 여행일정 쓰기', title: '<i class="fa-solid fa-plane-departure" style="color:var(--primary);"></i> 여행일정 작성', allowed: ['긴 여행일정'] };
-            if (tab === '갤러리') return { cat: '갤러리', btn: '📸 갤러리 올리기', title: '<i class="fa-solid fa-camera-retro" style="color:var(--primary);"></i> 갤러리 사진 올리기', allowed: ['갤러리'] };
-            return { cat: '게시판', btn: '새 글 쓰기', title: '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 스토리 새 글 쓰기', allowed: ['게시판', '다이어리', '갤러리', '편지', '긴 여행일정'] };
+            if (tab === '여행일정') return { cat: '일정', btn: '📅 일정 추가', title: '<i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 일정 추가', allowed: ['일정'] };
+            if (tab === '갤러리') return { cat: '갤러리', btn: '📸 갤러리 올리기', title: '<i class="fa-solid fa-camera-retro" style="color:var(--primary);"></i> 사진 올리기', allowed: ['갤러리'] };
+            return { cat: '게시판', btn: '새 글 쓰기', title: '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 글쓰기', allowed: ['게시판', '다이어리', '갤러리', '편지', '일정'] };
         }
 
         function updateBoardWriteButtonLabel() {
@@ -1136,6 +1136,7 @@
                 const res = await fetch('/api/settings', { cache: 'no-store' });
                 if (!res.ok) return;
                 siteSettings = await res.json();
+                    if (typeof syncPlaceSubcatsFromSettings === 'function') syncPlaceSubcatsFromSettings();
                 applySettingsToUI();
             } catch(e) {}
         }
@@ -1150,6 +1151,7 @@
 
                 if (data.settings && typeof data.settings === 'object') {
                     siteSettings = data.settings;
+                    if (typeof syncPlaceSubcatsFromSettings === 'function') syncPlaceSubcatsFromSettings();
                     applySettingsToUI();
                 }
                 if (Array.isArray(data.posts)) postsData = data.posts;
@@ -1722,11 +1724,12 @@
 
         // ================= [요구사항 1: 글작성 카테고리 칩 선택 & 드롭존 제어] =================
         function selectWriteCategory(cat) {
+            const normCat = (cat === '긴 여행일정' || cat === '여행') ? '일정' : cat;
             const hiddenCat = document.getElementById('postCategory');
-            if (hiddenCat) hiddenCat.value = cat;
+            if (hiddenCat) hiddenCat.value = normCat;
 
             document.querySelectorAll('#writeCategoryChips .cat-chip-item').forEach(item => {
-                item.classList.toggle('active', item.getAttribute('data-cat') === cat);
+                item.classList.toggle('active', item.getAttribute('data-cat') === normCat);
             });
 
             const dateGroup = document.getElementById('writeDateGroup');
@@ -1738,43 +1741,34 @@
             const dropzone = document.getElementById('writeDropzone');
             const contentInput = document.getElementById('postContent');
 
-            const isTrip = cat === '긴 여행일정';
-            const needsDate = (cat === '다이어리' || cat === '일정' || isTrip);
+            const isSchedule = normCat === '일정';
+            const needsDate = (normCat === '다이어리' || isSchedule);
             if (dateGroup) dateGroup.style.display = needsDate ? 'block' : 'none';
-            if (endSep) endSep.style.display = isTrip ? 'inline' : 'none';
-            if (endInput) endInput.style.display = isTrip ? 'block' : 'none';
-            if (assistRow) assistRow.style.display = isTrip ? 'flex' : 'none';
+            if (endSep) endSep.style.display = isSchedule ? 'inline' : 'none';
+            if (endInput) endInput.style.display = isSchedule ? 'block' : 'none';
+            if (assistRow) assistRow.style.display = isSchedule ? 'flex' : 'none';
             if (dateLabel) {
-                dateLabel.innerHTML = isTrip
-                    ? '<i class="fa-solid fa-plane-departure" style="color: var(--primary);"></i> 여행 기간 (시작일 ~ 종료일)'
-                    : '<i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 해당 날짜';
+                dateLabel.innerHTML = isSchedule
+                    ? '<i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 날짜 · 기간'
+                    : '<i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 날짜';
             }
-            if (colorGroup) colorGroup.style.display = (cat === '일정' || isTrip) ? 'flex' : 'none';
+            if (colorGroup) colorGroup.style.display = isSchedule ? 'flex' : 'none';
             const naverExtras = document.getElementById('writeNaverCalExtras');
-            if (naverExtras) naverExtras.style.display = (cat === '일정' || isTrip) ? 'block' : 'none';
+            if (naverExtras) naverExtras.style.display = isSchedule ? 'block' : 'none';
 
-            if (isTrip) {
+            if (isSchedule) {
                 const startEl = document.getElementById('postDate');
                 if (startEl && !startEl.value) startEl.value = new Date().toISOString().split('T')[0];
-                if (endInput && !endInput.value && startEl) endInput.value = startEl.value;
                 updateTripDurationPreview();
             }
 
-            if (cat === '갤러리') {
-                if (dropzone) dropzone.style.borderColor = 'var(--primary)';
-                if (contentInput) contentInput.placeholder = '사진에 담긴 소중한 이야기를 짧게 남겨주세요...';
-            } else if (isTrip) {
-                if (dropzone) dropzone.style.borderColor = '';
-                if (contentInput) contentInput.placeholder = '1일차 코스, 숙소, 맛집 등 긴 여행 일정을 자유롭게 적어보세요 ✈️';
-            } else {
-                if (dropzone) dropzone.style.borderColor = '';
-                if (contentInput) contentInput.placeholder = '소중한 추억을 자유롭게 기록해보세요...';
-            }
+            if (dropzone) dropzone.style.borderColor = (normCat === '갤러리') ? 'var(--primary)' : '';
+            if (contentInput) contentInput.placeholder = '내용 입력';
         }
 
         // ================= [요구사항 2: 게시글 수정 시 카테고리 선택 핸들러] =================
         function selectEditCategory(cat) {
-            const normalizedCat = (cat === '일상') ? '게시판' : cat;
+            const normalizedCat = (cat === '일상') ? '게시판' : ((cat === '긴 여행일정' || cat === '여행') ? '일정' : cat);
             const hiddenCat = document.getElementById('editCategory');
             if (hiddenCat) hiddenCat.value = normalizedCat;
 
@@ -1782,8 +1776,7 @@
                 item.classList.toggle('active', item.getAttribute('data-cat') === normalizedCat);
             });
 
-            const isTrip = normalizedCat === '긴 여행일정';
-            const isCal = normalizedCat === '일정' || isTrip;
+            const isCal = normalizedCat === '일정';
             const dateGroup = document.getElementById('editDateGroup');
             const endSep = document.getElementById('editEndDateSep');
             const endInput = document.getElementById('editEndDate');
@@ -1791,8 +1784,8 @@
             const extras = document.getElementById('editNaverCalExtras');
 
             if (dateGroup) dateGroup.style.display = (normalizedCat === '다이어리' || isCal) ? 'block' : 'none';
-            if (endSep) endSep.style.display = isTrip ? 'inline' : 'none';
-            if (endInput) endInput.style.display = isTrip ? 'block' : 'none';
+            if (endSep) endSep.style.display = isCal ? 'inline' : 'none';
+            if (endInput) endInput.style.display = isCal ? 'block' : 'none';
             if (colorGroup) colorGroup.style.display = isCal ? 'flex' : 'none';
             if (extras) extras.style.display = isCal ? 'block' : 'none';
         }
@@ -1892,7 +1885,8 @@
                 else if (ctx === 'calendar') titleEl.innerHTML = '<i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 캘린더 일정 · 기록 남기기';
                 else titleEl.innerHTML = '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 새로운 기록 남기기';
             }
-            const chosenCat = catDefault || (boardMeta && boardMeta.cat) || firstVisible || (ctx === 'calendar' ? '일정' : '게시판');
+            const rawCat = catDefault || (boardMeta && boardMeta.cat) || firstVisible || (ctx === 'calendar' ? '일정' : '게시판');
+            const chosenCat = (rawCat === '긴 여행일정' || rawCat === '여행') ? '일정' : rawCat;
             resetWriteForm();
             selectWriteCategory(chosenCat);
             if (typeof renderWriteMoodTags === 'function') renderWriteMoodTags();
@@ -2041,8 +2035,10 @@
             const content = document.getElementById('postContent').value.trim();
             const inputFiles = document.getElementById('postImage').files;
             const filesToUpload = writeSelectedFiles.length > 0 ? writeSelectedFiles : Array.from(inputFiles || []);
-            const dateStr = document.getElementById('postDate').value || new Date().toISOString().split('T')[0];
-            const color = cat === '일정' ? document.getElementById('postColor').value : '';
+            const startDateVal = document.getElementById('postDate').value || new Date().toISOString().split('T')[0];
+            const endDateVal = (cat === '일정' || cat === '긴 여행일정') ? (document.getElementById('postEndDate')?.value || '') : '';
+            const dateStr = (endDateVal && endDateVal > startDateVal) ? `${startDateVal}~${endDateVal}` : startDateVal;
+            const color = (cat === '일정' || cat === '긴 여행일정') ? document.getElementById('postColor').value : '';
             const nowIso = new Date().toISOString();
 
             if (!title) return showToast('제목을 입력하세요.');
@@ -2584,7 +2580,11 @@
             document.getElementById('editAuthorMeta').value = `${parts[0]}|${parts[1]}`;
             const cat = parts[3] || '게시판';
             selectEditCategory(cat);
-            document.getElementById('editDate').value = parts[4] || '';
+            const rawEditDate = String(parts[4] || '');
+            const editDateParts = rawEditDate.includes('~') ? rawEditDate.split('~') : [rawEditDate, ''];
+            document.getElementById('editDate').value = (editDateParts[0] || '').trim();
+            const editEndEl = document.getElementById('editEndDate');
+            if (editEndEl) editEndEl.value = (editDateParts[1] || '').trim();
             document.getElementById('editColor').value = parts[5] || '#FF7582';
             document.getElementById('editKeepImage').value = activePost.image_url || '';
             document.getElementById('editTitle').value = parts[2] || '';
@@ -2600,7 +2600,11 @@
             fd.append('id', document.getElementById('editPostId').value);
             fd.append('authorMeta', document.getElementById('editAuthorMeta').value);
             fd.append('category', document.getElementById('editCategory').value);
-            fd.append('date', document.getElementById('editDate').value);
+            const eStart = document.getElementById('editDate').value || '';
+            const eEnd = document.getElementById('editEndDate')?.value || '';
+            const eCatNow = document.getElementById('editCategory').value;
+            const eDateFinal = ((eCatNow === '일정' || eCatNow === '긴 여행일정') && eEnd && eStart && eEnd > eStart) ? `${eStart}~${eEnd}` : eStart;
+            fd.append('date', eDateFinal);
             fd.append('exactTime', document.getElementById('editColor').value);
             fd.append('createdAt', new Date().toISOString());
             fd.append('keepImage', document.getElementById('editKeepImage').value);
@@ -3874,8 +3878,7 @@
         }
 
         function previewNaverSearchFromSlot() {
-            const place = document.getElementById('slotPlace').value.trim() || document.getElementById('slotTitle').value.trim();
-            if (!place) return showToast("장소명을 먼저 입력해주세요.");
+            const place = (document.getElementById('slotPlace')?.value || '').trim() || (document.getElementById('slotTitle')?.value || '').trim();
             openNaverSearch(place);
         }
 
@@ -4229,9 +4232,9 @@
         }
 
         function openNaverSearch(query) {
-            if (!query) return;
-            const url = `https://map.naver.com/p/search/${encodeURIComponent(query)}`;
-            window.open(url, '_blank');
+            const q = String(query || '').trim();
+            const url = q ? `https://map.naver.com/p/search/${encodeURIComponent(q)}` : 'https://map.naver.com/';
+            window.open(url, '_blank', 'noopener');
         }
 
         function openNaverDirections(dest) {
@@ -4241,12 +4244,16 @@
         }
 
         function renderPlacesList() {
+            if (typeof renderPlaceSubcatUI === 'function' && !document.querySelector('#placesSubcatStrip .place-sub-chip')) renderPlaceSubcatUI();
             const grid = document.getElementById('placesCardsGrid');
             if (!grid) return;
 
             let filtered = placesData;
             if (currentPlaceCatFilter !== '전체') {
-                filtered = filtered.filter(p => (p.category || '기타').includes(currentPlaceCatFilter));
+                filtered = filtered.filter(p => {
+                    const pc = String(p.category || '기타');
+                    return pc === currentPlaceCatFilter || pc.includes(currentPlaceCatFilter) || currentPlaceCatFilter.includes(pc);
+                });
             }
             if (currentPlaceStatusFilter === 'wish') {
                 filtered = filtered.filter(p => !p.visited);
@@ -4258,8 +4265,8 @@
                 grid.innerHTML = `
                     <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; background: white; border-radius: var(--radius-md); border: 1px dashed var(--border-light); color: var(--text-muted);">
                         <i class="fa-solid fa-map-location-dot" style="font-size: 2.8rem; color: var(--secondary); opacity: 0.4; margin-bottom: 12px; display: block;"></i>
-                        <h4 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">등록된 데이트 장소가 없습니다.</h4>
-                        <p style="font-size: 0.88rem; margin-bottom: 16px;">가고 싶은 장소나 하고 싶은 일들을 직접 등록해보세요!</p>
+                        <h4 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">등록된 장소가 없습니다.</h4>
+                        <p style="font-size: 0.88rem; margin-bottom: 16px;">장소를 추가해 보세요.</p>
                         <button class="btn-submit" style="width: auto; margin: 0 auto; padding: 10px 22px; font-size: 0.92rem;" onclick="openAddPlaceModal()">
                             <i class="fa-solid fa-plus"></i> 새 장소 추가하기
                         </button>
@@ -4340,15 +4347,17 @@
             document.getElementById('placeNaverUrlInput').value = '';
             document.getElementById('placeNotesInput').value = '';
             clearAddPlaceCoords();
+            if (typeof renderPlaceSubcatUI === 'function') renderPlaceSubcatUI();
+            const cats = (typeof getPlaceSubcategories === 'function') ? getPlaceSubcategories() : ['맛집'];
             const firstChip = document.querySelector('#placeModalSubchips .place-sub-chip');
-            selectNewPlaceSubcat('맛집', firstChip);
+            selectNewPlaceSubcat(cats[0] || '기타', firstChip);
             showModal('addPlaceModal');
         }
 
         function previewNaverSearchFromPlaceModal() {
-            const name = document.getElementById('placeNameInput').value.trim();
-            if (!name) return showToast("장소명을 먼저 입력해주세요.");
-            openNaverSearch(name);
+            const addr = (document.getElementById('placeAddressInput')?.value || '').trim();
+            const name = (document.getElementById('placeNameInput')?.value || '').trim();
+            openNaverSearch(addr || name);
         }
 
         async function submitPlace() {
@@ -7304,7 +7313,7 @@ ${tagText}` : tagText;
             '전체': ['전체', '북마크 ⭐'],
             '다이어리': ['전체', '일상', '다이어리', '편지'],
             '게시판': ['전체', '데이트', '맛집·카페'],
-            '여행일정': ['전체', '긴 여행일정', '일정'],
+            '여행일정': ['전체', '일정'],
             '갤러리': ['전체', '갤러리']
         };
 
@@ -8722,7 +8731,7 @@ ${tagText}` : tagText;
                 showToast('현재 위치를 가져올 수 없는 브라우저입니다.', 'warn');
                 return;
             }
-            const name = prompt('만날 목적지 이름을 입력해 주세요 (예: 우리 집, 성수동 카페)\n현재 내 GPS 좌표가 목적지로 저장됩니다.');
+            const name = prompt('목적지 이름을 입력하세요.');
             if (!name || !name.trim()) return;
             navigator.geolocation.getCurrentPosition(async (pos) => {
                 try {
@@ -8955,7 +8964,7 @@ ${tagText}` : tagText;
             const resBox = document.getElementById('destSearchResults');
             const inp = document.getElementById('destSearchInput');
             if (inp) inp.value = '';
-            if (resBox) resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px 2px;">예: 울산 남구 문수로 309 청담어학원, 울산 삼산동, 또는 지도 링크 붙여넣기</div>';
+            if (resBox) resBox.innerHTML = '';
             showModal('destPickerModal');
             switchDestPickerTab(initialTab);
             if (initialTab === 'search') setTimeout(() => inp && inp.focus(), 120);
@@ -9076,7 +9085,7 @@ ${tagText}` : tagText;
                 if (list.length === 0) {
                     resBox.innerHTML = `
                         <div style="font-size:0.8rem; color:var(--text-muted); padding:8px; line-height:1.5;">
-                            검색 결과가 없어요. <b>지도에서 직접 찍기</b> 탭에서 건물을 바로 터치해 지정하거나, 도로명(예: <b>울산 남구 문수로 309</b>)만 입력해 보세요.
+                            검색 결과가 없습니다. 지도에서 직접 선택해 주세요.
                         </div>
                         <button type="button" class="btn-submit" style="padding:9px 14px; font-size:0.82rem; background:var(--secondary);" onclick="switchDestPickerTab('map')">🗺️ 지도에서 직접 핀 찍기</button>`;
                     return;
@@ -9353,7 +9362,8 @@ ${tagText}` : tagText;
                 const rem = document.getElementById('postReminder')?.value || 'none';
                 if (rem !== 'none') meta.reminder = rem;
                 const endD = document.getElementById('postEndDate')?.value || '';
-                if (endD && cat === '긴 여행일정') meta.endDate = endD;
+                const startD = document.getElementById('postDate')?.value || '';
+                if (endD && startD && endD > startD) meta.endDate = endD;
             }
             const placeName = (document.getElementById('postPlaceName')?.value || '').trim();
             if (placeName) {
@@ -9449,7 +9459,7 @@ ${tagText}` : tagText;
             if (allDayEl) { allDayEl.checked = isAllDay; toggleEditAllDay(isAllDay); }
             const st = document.getElementById('editStartTime'); if (st) st.value = m.startTime || '19:00';
             const et = document.getElementById('editEndTime'); if (et) et.value = m.endTime || '21:00';
-            const ed = document.getElementById('editEndDate'); if (ed) ed.value = m.endDate || '';
+            const ed = document.getElementById('editEndDate'); if (ed && m.endDate) ed.value = m.endDate;
             const ann = document.getElementById('editAnniversary'); if (ann) ann.checked = Boolean(m.anniversary);
             const rep = document.getElementById('editRepeat'); if (rep) rep.value = m.repeat || 'none';
             const rem = document.getElementById('editReminder'); if (rem) rem.value = m.reminder || 'none';
@@ -9539,7 +9549,8 @@ ${tagText}` : tagText;
                 const rem = document.getElementById('editReminder')?.value || 'none';
                 if (rem !== 'none') meta.reminder = rem;
                 const endD = document.getElementById('editEndDate')?.value || '';
-                if (endD && cat === '긴 여행일정') meta.endDate = endD;
+                const startD = document.getElementById('editDate')?.value || '';
+                if (endD && startD && endD > startD) meta.endDate = endD;
             }
             const placeName = (document.getElementById('editPlaceName')?.value || '').trim();
             if (placeName) {
@@ -9626,7 +9637,6 @@ ${tagText}` : tagText;
         // ================= [v6.6 목적지 별칭·네이버 지도 확인 & 새 장소 좌표 저장 헬퍼] =================
         function openNaverMapFromDestModal() {
             const q = (document.getElementById('destSearchInput')?.value || document.getElementById('destAliasInput')?.value || '').trim();
-            if (!q) return openNaverSearch('울산');
             openNaverSearch(q);
         }
 
@@ -9683,7 +9693,7 @@ ${tagText}` : tagText;
                 const d = await r.json().catch(() => ({}));
                 const list = Array.isArray(d.results) ? d.results : [];
                 if (!list.length) {
-                    resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px;">주소를 찾지 못했어요. 네이버 지도(🧭)로 주소를 확인하거나 입력한 주소 그대로 저장할 수 있어요.</div>';
+                    resBox.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding:6px;">검색 결과가 없습니다. 입력한 주소 그대로 저장할 수 있습니다.</div>';
                     return;
                 }
                 resBox.innerHTML = list.map(it => {
@@ -9715,3 +9725,129 @@ ${tagText}` : tagText;
                 }
             }, () => showToast('현재 위치를 가져오지 못했습니다.', 'warn'), { enableHighAccuracy: true, timeout: 8000 });
         }
+
+        // ================= [v6.7 장소 소분류 사용자 편집 (추가·삭제·동기화)] =================
+        const DEFAULT_PLACE_SUBCATS = ['맛집', '카페', '여행·숙소', '문화·전시', '액티비티', '쇼핑', '기타'];
+        const PLACE_SUBCAT_STORAGE_KEY = 'our_story_place_subcats_v1';
+
+        function getPlaceSubcategories() {
+            try {
+                const raw = localStorage.getItem(PLACE_SUBCAT_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (_) {}
+            return [...DEFAULT_PLACE_SUBCATS];
+        }
+
+        function syncPlaceSubcatsFromSettings() {
+            try {
+                const raw = siteSettings && siteSettings.place_subcategories;
+                if (raw) {
+                    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        localStorage.setItem(PLACE_SUBCAT_STORAGE_KEY, JSON.stringify(parsed));
+                    }
+                }
+            } catch (_) {}
+            renderPlaceSubcatUI();
+        }
+
+        async function savePlaceSubcategories(list) {
+            const cleaned = Array.from(new Set(list.map(x => String(x || '').trim()).filter(Boolean)));
+            const finalList = cleaned.length > 0 ? cleaned : ['기타'];
+            localStorage.setItem(PLACE_SUBCAT_STORAGE_KEY, JSON.stringify(finalList));
+            if (siteSettings) siteSettings.place_subcategories = JSON.stringify(finalList);
+            renderPlaceSubcatUI();
+            renderPlaceSubcatManagerList();
+            try {
+                await fetch('/api/settings', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: 'place_subcategories', value: JSON.stringify(finalList) })
+                });
+            } catch (_) {}
+        }
+
+        function renderPlaceSubcatUI() {
+            const cats = getPlaceSubcategories();
+            const strip = document.getElementById('placesSubcatStrip');
+            if (strip) {
+                if (currentPlaceCatFilter !== '전체' && !cats.includes(currentPlaceCatFilter)) {
+                    currentPlaceCatFilter = '전체';
+                }
+                const chipsHtml = [
+                    `<button type="button" class="place-sub-chip ${currentPlaceCatFilter === '전체' ? 'active' : ''}" onclick="setPlaceCategoryFilter('전체', this)">전체</button>`,
+                    ...cats.map(c => {
+                        const sc = escapeHtml(c).replace(/'/g, "\\'");
+                        const active = currentPlaceCatFilter === c ? 'active' : '';
+                        return `<button type="button" class="place-sub-chip ${active}" onclick="setPlaceCategoryFilter('${sc}', this)">${escapeHtml(c)}</button>`;
+                    }),
+                    `<button type="button" class="place-sub-chip edit-chip" onclick="openPlaceSubcatManager()" title="소분류 편집"><i class="fa-solid fa-sliders"></i> 편집</button>`
+                ].join('');
+                strip.innerHTML = chipsHtml;
+            }
+            const modalChips = document.getElementById('placeModalSubchips');
+            if (modalChips) {
+                const hidden = document.getElementById('placeCategorySelect');
+                const currentSel = (hidden && cats.includes(hidden.value)) ? hidden.value : (cats[0] || '기타');
+                if (hidden) hidden.value = currentSel;
+                modalChips.innerHTML = cats.map(c => {
+                    const sc = escapeHtml(c).replace(/'/g, "\\'");
+                    const active = currentSel === c ? 'active' : '';
+                    return `<button type="button" class="place-sub-chip ${active}" data-pcat="${escapeHtml(c)}" onclick="selectNewPlaceSubcat('${sc}', this)">${escapeHtml(c)}</button>`;
+                }).join('');
+            }
+        }
+
+        function openPlaceSubcatManager() {
+            renderPlaceSubcatManagerList();
+            const inp = document.getElementById('newPlaceSubcatInput');
+            if (inp) inp.value = '';
+            showModal('placeSubcatManagerModal');
+        }
+
+        function renderPlaceSubcatManagerList() {
+            const box = document.getElementById('placeSubcatManagerList');
+            if (!box) return;
+            const cats = getPlaceSubcategories();
+            box.innerHTML = cats.map(c => {
+                const sc = escapeHtml(c).replace(/'/g, "\\'");
+                return `<span class="place-subcat-mgr-chip">
+                    <span>${escapeHtml(c)}</span>
+                    <button type="button" class="place-subcat-mgr-del" onclick="removeCustomPlaceSubcat('${sc}')" title="삭제">✕</button>
+                </span>`;
+            }).join('');
+        }
+
+        function addCustomPlaceSubcat() {
+            const inp = document.getElementById('newPlaceSubcatInput');
+            const val = (inp?.value || '').trim();
+            if (!val) return showToast('소분류 이름을 입력하세요.', 'warn');
+            const cats = getPlaceSubcategories();
+            if (cats.includes(val)) return showToast('이미 있는 소분류입니다.', 'warn');
+            cats.push(val);
+            if (inp) inp.value = '';
+            savePlaceSubcategories(cats);
+            showToast(`'${val}' 추가됨`);
+        }
+
+        function removeCustomPlaceSubcat(name) {
+            const cats = getPlaceSubcategories();
+            if (cats.length <= 1) return showToast('최소 1개는 남겨두어야 합니다.', 'warn');
+            const next = cats.filter(c => c !== name);
+            savePlaceSubcategories(next);
+            renderPlacesList();
+        }
+
+        function resetPlaceSubcatsToDefault() {
+            savePlaceSubcategories([...DEFAULT_PLACE_SUBCATS]);
+            renderPlacesList();
+            showToast('기본 소분류로 초기화했습니다.');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderPlaceSubcatUI();
+        });
