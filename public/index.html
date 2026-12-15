@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link rel="stylesheet" href="/app.css?v=5.0">
+<link rel="stylesheet" href="/app.css?v=5.1">
 </head>
 <body>
 
@@ -188,10 +188,11 @@
                 <div class="header-title-text">Our <span>Story</span></div>
             </div>
             <div class="header-actions">
-                <div class="header-clock-chip" id="top-clock-chip">
+                <button type="button" class="header-clock-chip" id="top-clock-chip" onclick="jumpToTodayCalendar()" title="현재 날짜·시간 (클릭하면 오늘 캘린더로 이동)">
+                    <span class="clock-live-dot" aria-hidden="true"></span>
                     <i class="fa-regular fa-clock"></i>
-                    <span id="top-clock">2026. 10. 03</span>
-                </div>
+                    <span id="top-clock">날짜·시간 연동 중...</span>
+                </button>
                 <button type="button" class="header-user-chip" id="headerUserChip" onclick="showModal('authorSelectModal')" title="현재 로그인 프로필 (클릭하여 전환)">
                     <img id="headerUserAvatar" class="header-user-avatar" src="/icon-192.png?v=5.0" alt="내 프로필">
                     <span id="headerUserLabel" class="header-user-name">우리</span>
@@ -250,7 +251,7 @@
                         <button type="button" class="banner-ctrl-btn" onclick="prevBannerSlide(event)" title="이전 사진">
                             <i class="fa-solid fa-chevron-left"></i>
                         </button>
-                        <span class="banner-counter-badge" id="bannerCounterChip">1 / 1</span>
+                        <button type="button" class="banner-counter-badge" id="bannerCounterChip" onclick="nextBannerSlide(event)" title="클릭하여 다음 배너 사진 보기">1 / 1</button>
                         <button type="button" class="banner-ctrl-btn" onclick="nextBannerSlide(event)" title="다음 사진">
                             <i class="fa-solid fa-chevron-right"></i>
                         </button>
@@ -262,9 +263,9 @@
                     
                     <div class="banner-content">
                         <div class="dday-badge"><i class="fa-solid fa-heart"></i> 우리 만난 지</div>
-                        <div class="dday-num" id="ddayText">D+♥</div>
-                        <div class="couple-name" id="coupleNamesText">정희원 & 정효재</div>
-                        <div class="home-milestone-chip" id="homeNextMilestoneChip">✨ 다음 기념일 계산 중...</div>
+                        <div class="dday-num interactive-tap" id="ddayText" onclick="handleBannerDdayClick()" title="클릭하여 기념일 축하 효과 보기">D+♥</div>
+                        <div class="couple-name interactive-tap" id="coupleNamesText" onclick="showModal('settingsModal')" title="클릭하여 커플 이름 및 디데이 설정">정희원 & 정효재</div>
+                        <button type="button" class="home-milestone-chip" id="homeNextMilestoneChip" onclick="handleMilestoneChipClick()" title="클릭하여 다음 기념일 상세 보기">✨ 다음 기념일 계산 중...</button>
                         <button class="edit-mode-only" onclick="showModal('settingsModal')" style="margin-top: 15px; background: rgba(255,255,255,0.3); color: white; border: 1px solid rgba(255,255,255,0.5); padding: 7px 18px; border-radius: var(--radius-full); cursor: pointer; font-weight: 700;"><i class="fa-solid fa-pen"></i> 디데이/배너/이름 설정</button>
                     </div>
                 </div>
@@ -275,13 +276,13 @@
                     
                 <!-- 홈 화면 바로 글쓰기 & 일정 등록 바 (v5.0) -->
                 <div class="home-quick-write-bar grid-full-width" id="homeQuickWriteBar">
-                    <button type="button" class="home-qw-input-btn" onclick="openContextWriteModal('home', '게시판')">
+                    <button type="button" class="home-qw-input-btn" onclick="openContextWriteModal('home', '일상')">
                         <i class="fa-solid fa-pen-to-square"></i>
-                        <span>오늘의 이야기나 추억을 바로 남겨보세요...</span>
+                        <span>홈에서 오늘의 짧은 기록을 바로 남겨보세요...</span>
                     </button>
                     <div class="home-qw-actions">
-                        <button type="button" class="home-qw-pill primary" onclick="openContextWriteModal('home', '게시판')">✏️ 글쓰기</button>
-                        <button type="button" class="home-qw-pill secondary" onclick="openContextWriteModal('calendar', '일정')">📅 일정</button>
+                        <button type="button" class="home-qw-pill primary" onclick="openContextWriteModal('home', '일상')">✏️ 홈 기록</button>
+                        <button type="button" class="home-qw-pill secondary" onclick="openContextWriteModal('calendar', '일정')">📅 캘린더 일정</button>
                     </div>
                 </div>
                 <!-- 우리 둘만의 추억 요약 4칸 미니 대시보드 (v4.8) -->
@@ -523,15 +524,15 @@
                         <!-- 선택된 일자의 기록 카드 목록 -->
                         <div id="calSlideEntryList" class="cal-slide-entries"></div>
 
-                        <!-- 캘린더 작성 액션 버튼 -->
+                        <!-- 캘린더 작성 액션 버튼 (캘린더 전용 카테고리만 허용) -->
                         <div class="cal-slide-actions" style="flex-wrap: wrap;">
-                            <button class="btn-submit" style="background: var(--secondary); flex: 1; min-width: 140px;" onclick="openWriteModal('일정', currentSelectedCalDate)">
+                            <button type="button" class="btn-submit" style="background: var(--secondary); flex: 1; min-width: 135px;" onclick="openContextWriteModal('calendar', '일정', currentSelectedCalDate)">
                                 <i class="fa-solid fa-calendar-plus"></i> 일정 추가
                             </button>
-                            <button class="btn-submit" style="flex: 1; min-width: 140px;" onclick="openWriteModal('다이어리', currentSelectedCalDate)">
-                                <i class="fa-solid fa-book"></i> 다이어리 쓰기
+                            <button type="button" class="btn-submit" style="background: linear-gradient(135deg, #6C63FF, #8B7CF6); flex: 1; min-width: 135px;" onclick="openContextWriteModal('calendar', '긴 여행일정', currentSelectedCalDate)">
+                                <i class="fa-solid fa-plane-departure"></i> 긴 여행일정
                             </button>
-                            <button class="btn-submit" style="background: #9D7BE8; flex: 1 1 100%;" onclick="openPlannerForDate(currentSelectedCalDate)">
+                            <button type="button" class="btn-submit" style="background: #9D7BE8; flex: 1 1 100%;" onclick="openPlannerForDate(currentSelectedCalDate)">
                                 <i class="fa-solid fa-clipboard-check"></i> 이 날의 하루 일정 계획 & 챙길 물품 열기 ❯
                             </button>
                         </div>
@@ -716,18 +717,35 @@
                     </button>
                 </div>
 
-                <!-- 카테고리 필터 & 방문 상태 필터 -->
+                <!-- 방문 상태 세그먼트 바 (가고 싶어요 / 다녀왔어요 직관적 구분 + 실시간 카운트) -->
+                <div class="places-status-segment" id="placesStatusSegment">
+                    <button type="button" class="place-status-tab active" data-status="all" onclick="setPlaceStatusFilter('all', this)">
+                        <span>🗺️ 전체 장소</span>
+                        <span class="place-status-count" id="placeCountAll">0</span>
+                    </button>
+                    <button type="button" class="place-status-tab" data-status="wish" onclick="setPlaceStatusFilter('wish', this)">
+                        <span>🤍 가고 싶어요</span>
+                        <span class="place-status-count" id="placeCountWish">0</span>
+                    </button>
+                    <button type="button" class="place-status-tab" data-status="visited" onclick="setPlaceStatusFilter('visited', this)">
+                        <span>💖 다녀왔어요</span>
+                        <span class="place-status-count" id="placeCountVisited">0</span>
+                    </button>
+                </div>
+                <div class="places-status-hint">
+                    <i class="fa-regular fa-circle-question"></i>
+                    <span>각 장소 카드의 <strong>상태 전환 버튼</strong>을 누르면 <b>가고 싶어요 ↔ 다녀왔어요</b>가 바로 바뀌고 가계부 '다녀온 장소'에도 자동 반영돼요!</span>
+                </div>
+
+                <!-- 카테고리 필터 -->
                 <div class="places-filter-bar">
-                    <button class="place-cat-chip active" onclick="setPlaceCategoryFilter('전체', this)">전체보기</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('맛집', this)">🍽️ 맛집</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('카페', this)">☕ 감성카페</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('여행', this)">🏕️ 여행/숙소</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('전시', this)">🎨 문화/전시</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('액티비티', this)">🚴 레저/액티비티</button>
-                    <button class="place-cat-chip" onclick="setPlaceCategoryFilter('쇼핑', this)">🛍️ 쇼핑/힐링</button>
-                    <span style="border-left: 1px solid var(--border-light); margin: 0 4px;"></span>
-                    <button class="place-cat-chip" onclick="setPlaceStatusFilter('wish', this)">🤍 가고 싶어요</button>
-                    <button class="place-cat-chip" onclick="setPlaceStatusFilter('visited', this)">💖 다녀왔어요</button>
+                    <button type="button" class="place-cat-chip active" onclick="setPlaceCategoryFilter('전체', this)">전체 카테고리</button>
+                    <button type="button" class="place-cat-chip" onclick="setPlaceCategoryFilter('맛집', this)">🍽️ 맛집</button>
+                    <button type="button" class="place-cat-chip" onclick="setPlaceCategoryFilter('카페', this)">☕ 감성카페</button>
+                    <button type="button" class="place-cat-chip" onclick="setPlaceCategoryFilter('여행', this)">🏕️ 여행/숙소</button>
+                    <button type="button" class="place-cat-chip" onclick="setPlaceCategoryFilter('전시', this)">🎨 문화/전시</button>
+                    <button type="button" class="place-cat-chip" onclick="setPlaceCategoryFilter('액티비티', this)">🚴 레저/액티비티</button>
+                    <button type="button" class="place-cat-chip" onclick="setPlaceCategoryFilter('쇼핑', this)">🛍️ 쇼핑/힐링</button>
                 </div>
 
                 <!-- 장소 카드 그리드 -->
@@ -872,7 +890,7 @@
         </div><!-- /.app-main-shell -->
 
         <!-- 플로팅 글쓰기 버튼 -->
-        <button class="fab" onclick="handleFabClick()" title="새 기록 남기기"><i class="fa-solid fa-pen"></i></button>
+        <button type="button" class="fab" id="mainFabBtn" onclick="handleFabClick()" title="홈 기록 남기기" aria-label="새 기록 남기기"><i class="fa-solid fa-pen" id="mainFabIcon"></i></button>
     </div>
 
     <!-- 다가오는 일정 알림 토스트 -->
@@ -892,82 +910,123 @@
        [11. 모달 팝업 모음 (푸터 고정으로 버튼 잘림 완전 해결)]
        ========================================================================== -->
 
-    <!-- (1) 글쓰기 모달 -->
+    <!-- (1) 글쓰기 모달 (Instagram · X 스타일 리디자인 + 탭별 엄격한 카테고리 분리) -->
     <div class="modal-overlay" id="writeModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-pen-fancy" style="color: var(--primary);"></i> 새로운 기록 남기기</h3>
-                <button class="btn-close" onclick="resetWriteForm(); hideModal('writeModal')"><i class="fa-solid fa-xmark"></i></button>
+        <div class="modal-content composer-igx-modal">
+            <!-- 상단 X/인스타 스타일 바 -->
+            <div class="composer-top-bar">
+                <button type="button" class="composer-cancel-btn" onclick="resetWriteForm(); hideModal('writeModal')">취소</button>
+                <div class="composer-title-cluster">
+                    <span class="composer-scope-pill" id="writeScopeBadge">🏠 홈 전용</span>
+                    <h3 class="modal-title composer-title-text">새로운 기록</h3>
+                </div>
+                <button type="button" class="composer-post-btn" id="writeSubmitTopBtn" onclick="submitPost()">
+                    <span>게시하기</span>
+                </button>
             </div>
-            <div class="modal-body">
-                <!-- [요구사항 1] 요즘 감성 시각적 카테고리 칩 선택기 -->
-                <div class="form-group">
-                    <label class="form-label"><i class="fa-solid fa-shapes" style="color: var(--primary);"></i> 카테고리 선택</label>
-                    <div class="category-chip-group category-chip-grid-clean" id="writeCategoryChips">
-                        <div class="cat-chip-item active" data-cat="게시판" data-ctx="home,board" onclick="selectWriteCategory('게시판')"><span class="chip-icon">💬</span><span class="chip-text">게시판</span></div>
-                        <div class="cat-chip-item" data-cat="다이어리" data-ctx="home,board,calendar" onclick="selectWriteCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></div>
-                        <div class="cat-chip-item" data-cat="갤러리" data-ctx="home,board" onclick="selectWriteCategory('갤러리')"><span class="chip-icon">📸</span><span class="chip-text">갤러리</span></div>
-                        <div class="cat-chip-item" data-cat="편지" data-ctx="board" onclick="selectWriteCategory('편지')"><span class="chip-icon">💌</span><span class="chip-text">편지</span></div>
-                        <div class="cat-chip-item" data-cat="일정" data-ctx="home,calendar" onclick="selectWriteCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">일정·약속</span></div>
-                        <div class="cat-chip-item" data-cat="긴 여행일정" data-ctx="home,calendar,board" onclick="selectWriteCategory('긴 여행일정')"><span class="chip-icon">✈️</span><span class="chip-text">긴 여행일정</span></div>
+
+            <div class="modal-body composer-body">
+                <!-- 작성자 + 실시간 시각 + 탭 전용 카테고리 칩 -->
+                <div class="composer-author-row">
+                    <img src="/icon-192.png?v=5.0" id="writeAuthorAvatar" class="composer-avatar" alt="작성자 프로필">
+                    <div class="composer-author-meta">
+                        <div class="composer-author-line">
+                            <strong id="writeAuthorName">우리</strong>
+                            <span class="composer-dot">·</span>
+                            <span id="writeLiveTimestamp" class="composer-timestamp">지금</span>
+                        </div>
+                        <!-- 탭별 엄격하게 분리된 카테고리 칩 (스토리에서 캘린더 일정 작성 불가 등) -->
+                        <div class="composer-cat-pills" id="writeCategoryChips">
+                            <button type="button" class="cat-chip-item active" data-cat="일상" data-ctx="home" onclick="selectWriteCategory('일상')"><span class="chip-icon">🏠</span><span class="chip-text">홈 일상</span></button>
+                            <button type="button" class="cat-chip-item" data-cat="일정" data-ctx="calendar" onclick="selectWriteCategory('일정')"><span class="chip-icon">📅</span><span class="chip-text">일정·약속</span></button>
+                            <button type="button" class="cat-chip-item" data-cat="긴 여행일정" data-ctx="calendar" onclick="selectWriteCategory('긴 여행일정')"><span class="chip-icon">✈️</span><span class="chip-text">긴 여행일정</span></button>
+                            <button type="button" class="cat-chip-item" data-cat="게시판" data-ctx="board" onclick="selectWriteCategory('게시판')"><span class="chip-icon">💬</span><span class="chip-text">게시판</span></button>
+                            <button type="button" class="cat-chip-item" data-cat="다이어리" data-ctx="board" onclick="selectWriteCategory('다이어리')"><span class="chip-icon">📝</span><span class="chip-text">다이어리</span></button>
+                            <button type="button" class="cat-chip-item" data-cat="갤러리" data-ctx="board" onclick="selectWriteCategory('갤러리')"><span class="chip-icon">📸</span><span class="chip-text">갤러리</span></button>
+                            <button type="button" class="cat-chip-item" data-cat="편지" data-ctx="board" onclick="selectWriteCategory('편지')"><span class="chip-icon">💌</span><span class="chip-text">편지</span></button>
+                        </div>
+                        <input type="hidden" id="postCategory" value="일상">
                     </div>
-                    <div class="write-mood-tag-row" id="writeMoodTagRow"></div>
-                    <input type="hidden" id="postCategory" value="게시판">
                 </div>
 
-                <!-- 날짜 및 일정 색상 선택 영역 (다이어리/일정 선택 시 세련되게 등장) -->
-                <div class="form-group" id="writeDateGroup" style="display: none;">
-                    <label class="form-label" id="writeDateLabel"><i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 해당 날짜</label>
+                <!-- 날짜 / 긴 여행일정 기간 & 색상 카드 -->
+                <div class="composer-meta-card" id="writeDateGroup" style="display: none;">
+                    <div class="composer-meta-card-head">
+                        <label class="composer-meta-label" id="writeDateLabel"><i class="fa-regular fa-calendar"></i> 해당 날짜</label>
+                        <span id="tripDurationBadge" class="trip-duration-badge" style="display:none;">당일 일정</span>
+                    </div>
                     <div class="write-date-range-row">
-                        <input type="date" id="postDate" class="form-input" onchange="updateTripDurationPreview()">
-                        <span id="writeEndDateSep" style="display:none; font-weight:800; color:var(--text-muted);">~</span>
-                        <input type="date" id="postEndDate" class="form-input" style="display:none;" onchange="updateTripDurationPreview()">
+                        <input type="date" id="postDate" class="composer-date-input" onchange="updateTripDurationPreview()">
+                        <span id="writeEndDateSep" style="display:none; font-weight:800; color:var(--text-muted);">→</span>
+                        <input type="date" id="postEndDate" class="composer-date-input" style="display:none;" onchange="updateTripDurationPreview()">
                     </div>
                     <div id="tripDurationAssistRow" class="trip-assist-row" style="display:none;">
-                        <span id="tripDurationBadge" class="trip-duration-badge">1일 일정</span>
-                        <button type="button" class="trip-course-fill-btn" onclick="insertTripCourseTemplate()"><i class="fa-solid fa-route"></i> 일차별 코스 양식 넣기</button>
+                        <span class="trip-line-hint"><i class="fa-solid fa-timeline"></i> 캘린더에 시작~종료일이 하나의 긴 라인으로 연결돼요</span>
+                        <button type="button" class="trip-course-fill-btn" onclick="insertTripCourseTemplate()"><i class="fa-solid fa-route"></i> 일차별 코스 넣기</button>
                     </div>
                 </div>
 
-                <div class="form-group" id="colorSelectGroup" style="display: none; align-items: center; justify-content: space-between; background: #F8FAFD; padding: 14px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
-                    <label class="form-label" style="margin: 0;"><i class="fa-solid fa-palette" style="color: var(--primary);"></i> 일정 포인트 색상</label>
-                    <input type="color" id="postColor" value="#FF7582" style="height: 38px; width: 65px; border: none; background: transparent; cursor: pointer;">
+                <!-- 일정 포인트 컬러 팔레트 -->
+                <div class="composer-color-bar" id="colorSelectGroup" style="display: none;">
+                    <span class="composer-color-lbl"><i class="fa-solid fa-palette"></i> 라인 색상</span>
+                    <div class="composer-color-swatches" id="writeColorSwatches">
+                        <button type="button" class="color-swatch-dot active" data-color="#FF7582" style="background:#FF7582;" onclick="setWriteColorPreset('#FF7582', this)" title="로즈 핑크"></button>
+                        <button type="button" class="color-swatch-dot" data-color="#6C63FF" style="background:#6C63FF;" onclick="setWriteColorPreset('#6C63FF', this)" title="트립 바이올렛"></button>
+                        <button type="button" class="color-swatch-dot" data-color="#38B2AC" style="background:#38B2AC;" onclick="setWriteColorPreset('#38B2AC', this)" title="오션 민트"></button>
+                        <button type="button" class="color-swatch-dot" data-color="#F6AD55" style="background:#F6AD55;" onclick="setWriteColorPreset('#F6AD55', this)" title="선셋 오렌지"></button>
+                        <button type="button" class="color-swatch-dot" data-color="#4299E1" style="background:#4299E1;" onclick="setWriteColorPreset('#4299E1', this)" title="스카이 블루"></button>
+                        <button type="button" class="color-swatch-dot" data-color="#ED64A6" style="background:#ED64A6;" onclick="setWriteColorPreset('#ED64A6', this)" title="블라썸"></button>
+                        <label class="color-swatch-custom" title="직접 색상 선택">
+                            <input type="color" id="postColor" value="#FF7582" onchange="onCustomWriteColorChange(this.value)">
+                            <i class="fa-solid fa-eye-dropper"></i>
+                        </label>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <input type="text" id="postTitle" class="form-input" placeholder="제목을 입력해 주세요." autocomplete="off" spellcheck="false">
+                <!-- 미니멀 에디터 본문 (X / Instagram 감성) -->
+                <div class="composer-editor-area">
+                    <input type="text" id="postTitle" class="composer-title-input" placeholder="제목을 입력하세요" autocomplete="off" spellcheck="false" oninput="updateComposerState()">
+                    <textarea id="postContent" class="composer-textarea" rows="5" placeholder="무슨 일이 일어나고 있나요? 둘만의 소중한 순간을 남겨보세요." spellcheck="false" oninput="autoResizeComposerTextarea(this); updateComposerState()"></textarea>
                 </div>
 
-                <div class="form-group input-with-icon" style="align-items: flex-start;">
-                    <i class="fa-solid fa-pencil" style="top: 20px;"></i>
-                    <textarea id="postContent" class="form-textarea" rows="6" placeholder="오늘 어떤 행복한 일이 있었나요? 둘만의 이야기를 적어보세요." spellcheck="false"></textarea>
-                </div>
+                <!-- 간편 기분·단어 태그 칩 -->
+                <div class="write-mood-tag-row composer-mood-row" id="writeMoodTagRow"></div>
 
-                <!-- [요구사항 1] 전문적이고 감성적인 드래그 앤 드롭 파일 첨부 영역 -->
-                <div class="form-group">
-                    <label class="form-label"><i class="fa-regular fa-image" style="color: var(--primary);"></i> 소중한 사진 첨부 (선택)</label>
-                    <div class="modern-file-dropzone" id="writeDropzone" onclick="document.getElementById('postImage').click()">
-                        <input type="file" id="postImage" accept="image/*" multiple style="display: none;" onchange="handleWriteImagePreview(event)">
-                        <div class="dropzone-idle" id="writeDropzoneIdle">
-                            <div class="dropzone-icon-circle"><i class="fa-solid fa-images"></i></div>
-                            <p class="dropzone-title">사진을 탭하여 선택하세요 (여러 장 첨부 가능 📸)</p>
-                            <p class="dropzone-desc">JPG, PNG, GIF, WEBP · 한 번에 여러 사진 선택 지원</p>
+                <!-- 인스타 스타일 가로 사진 프리뷰 스트립 -->
+                <div class="composer-media-wrap" id="writeDropzone">
+                    <input type="file" id="postImage" accept="image/*" multiple style="display: none;" onchange="handleWriteImagePreview(event)">
+                    <div id="writeDropzoneIdle" class="composer-media-idle" style="display:none;"></div>
+                    <div class="composer-media-strip-wrap" id="writeDropzonePreview" style="display: none;">
+                        <div class="composer-media-strip-head">
+                            <span id="writePreviewTitle" class="composer-media-count"><i class="fa-solid fa-images"></i> 사진 0장</span>
+                            <button type="button" class="composer-media-clear-btn" onclick="clearWriteImage(event)">전체 지우기</button>
                         </div>
-                        <div class="dropzone-preview-wrap" id="writeDropzonePreview" style="display: none;">
-                            <div class="write-preview-multi-box">
-                                <div class="write-preview-top-bar">
-                                    <span class="write-preview-title" id="writePreviewTitle"><i class="fa-solid fa-check"></i> 사진 선택됨</span>
-                                    <button type="button" class="dropzone-remove-btn" onclick="clearWriteImage(event)" title="전체 취소" style="position:static; margin-left:auto;"><i class="fa-solid fa-xmark"></i></button>
-                                </div>
-                                <div class="write-preview-grid" id="writePreviewList"></div>
-                            </div>
-                        </div>
+                        <div class="composer-media-strip" id="writePreviewList"></div>
                     </div>
                 </div>
             </div>
-            <!-- 화면 밖으로 버튼이 나가지 않도록 하단 고정 푸터 배치 -->
-            <div class="modal-footer">
-                <button class="btn-submit" onclick="submitPost()"><i class="fa-solid fa-check"></i> 기록 저장하기</button>
+
+            <!-- 하단 X / 인스타 스타일 고정 액션 툴바 -->
+            <div class="composer-bottom-toolbar" id="writeComposerToolbar">
+                <div class="composer-tool-icons">
+                    <button type="button" class="composer-tool-btn" id="composerPhotoBtn" onclick="document.getElementById('postImage').click()" title="사진 첨부 (여러 장 가능)">
+                        <i class="fa-regular fa-image"></i>
+                        <span class="composer-tool-badge" id="composerPhotoCountBadge" style="display:none;">0</span>
+                    </button>
+                    <button type="button" class="composer-tool-btn" id="composerMoodBtn" onclick="toggleComposerMoodRow(this)" title="간편 기분·태그 열기/접기">
+                        <i class="fa-regular fa-face-smile"></i>
+                    </button>
+                    <button type="button" class="composer-tool-btn" id="composerCourseBtn" style="display:none;" onclick="insertTripCourseTemplate()" title="일차별 여행 코스 양식 넣기">
+                        <i class="fa-solid fa-route"></i>
+                    </button>
+                </div>
+                <div class="composer-tool-right">
+                    <span class="composer-char-num" id="writeCharCount">0</span>
+                    <svg class="composer-char-ring" viewBox="0 0 28 28" aria-hidden="true">
+                        <circle class="ring-bg" cx="14" cy="14" r="11"></circle>
+                        <circle class="ring-fg" id="writeCharRingFg" cx="14" cy="14" r="11" stroke-dasharray="69.115" stroke-dashoffset="69.115"></circle>
+                    </svg>
+                </div>
             </div>
         </div>
     </div>
@@ -1036,17 +1095,33 @@
                             <span class="chip-icon">📝</span>
                             <span class="chip-text">다이어리</span>
                         </div>
+                        <div class="cat-chip-item" data-cat="게시판" onclick="selectEditCategory('게시판')">
+                            <span class="chip-icon">💬</span>
+                            <span class="chip-text">게시판</span>
+                        </div>
+                        <div class="cat-chip-item" data-cat="편지" onclick="selectEditCategory('편지')">
+                            <span class="chip-icon">💌</span>
+                            <span class="chip-text">편지</span>
+                        </div>
                         <div class="cat-chip-item" data-cat="일정" onclick="selectEditCategory('일정')">
                             <span class="chip-icon">📅</span>
-                            <span class="chip-text">기념일/약속</span>
+                            <span class="chip-text">일정·약속</span>
+                        </div>
+                        <div class="cat-chip-item" data-cat="긴 여행일정" onclick="selectEditCategory('긴 여행일정')">
+                            <span class="chip-icon">✈️</span>
+                            <span class="chip-text">긴 여행일정</span>
                         </div>
                     </div>
                     <input type="hidden" id="editCategory" value="일상">
                 </div>
 
                 <div class="form-group" id="editDateGroup" style="display: none;">
-                    <label class="form-label"><i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 해당 날짜</label>
-                    <input type="date" id="editDate" class="form-input">
+                    <label class="form-label" id="editDateLabel"><i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 해당 날짜</label>
+                    <div class="write-date-range-row">
+                        <input type="date" id="editDate" class="form-input">
+                        <span id="editEndDateSep" style="display:none; font-weight:800; color:var(--text-muted);">→</span>
+                        <input type="date" id="editEndDate" class="form-input" style="display:none;">
+                    </div>
                 </div>
 
                 <div class="form-group" id="editColorGroup" style="display: none; align-items: center; justify-content: space-between; background: #F8FAFD; padding: 14px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
@@ -1616,6 +1691,14 @@
                     </select>
                 </div>
                 <div class="form-group">
+                    <label class="form-label">방문 상태</label>
+                    <div class="place-modal-status-toggle" id="placeModalStatusToggle">
+                        <button type="button" class="place-modal-status-btn active" data-visited="0" onclick="selectAddPlaceVisited(0, this)">🤍 가고 싶어요 (위시)</button>
+                        <button type="button" class="place-modal-status-btn" data-visited="1" onclick="selectAddPlaceVisited(1, this)">💖 다녀왔어요 (완료)</button>
+                    </div>
+                    <input type="hidden" id="placeVisitedInput" value="0">
+                </div>
+                <div class="form-group">
                     <label class="form-label">위치 / 주소 (선택)</label>
                     <input type="text" id="placeAddressInput" class="form-input" placeholder="예: 작천정">
                 </div>
@@ -1848,7 +1931,7 @@
     <!-- ==========================================================================
        [12. 자바스크립트 비즈니스 로직 & Z-Stack Layer Dismiss Engine]
        ========================================================================== -->
-    <script src="/app.js?v=5.0" defer></script>
+    <script src="/app.js?v=5.1" defer></script>
 
     <!-- 대화방 꾸미기 모달 (v4.8: 배경화면·대화방 이름·글자 크기) -->
     <div class="modal-overlay" id="chatRoomSettingsModal">
