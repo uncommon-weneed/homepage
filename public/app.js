@@ -1797,7 +1797,22 @@
                 }
             }
 
-            const chosenCat = catDefault || (currentView === 'calendar' ? '일정' : '일상');
+            const ctx = (currentView === 'calendar') ? 'calendar' : (currentView === 'board' ? 'board' : 'home');
+            const chips = document.querySelectorAll('#writeCategoryChips .cat-chip-item');
+            let firstVisible = null;
+            chips.forEach((chip) => {
+                const allowed = String(chip.getAttribute('data-ctx') || 'home,board,calendar').split(',');
+                const show = allowed.includes(ctx) || (catDefault && chip.getAttribute('data-cat') === catDefault);
+                chip.style.display = show ? 'flex' : 'none';
+                if (show && !firstVisible) firstVisible = chip.getAttribute('data-cat');
+            });
+            const titleEl = document.querySelector('#writeModal .modal-title');
+            if (titleEl) {
+                if (ctx === 'calendar') titleEl.innerHTML = '<i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 캘린더 일정 · 기록 남기기';
+                else if (ctx === 'board') titleEl.innerHTML = '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 게시판 새 글 쓰기';
+                else titleEl.innerHTML = '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 새로운 기록 남기기';
+            }
+            const chosenCat = catDefault || firstVisible || (ctx === 'calendar' ? '일정' : '게시판');
             resetWriteForm();
             selectWriteCategory(chosenCat);
             const dateInput = document.getElementById('postDate');
@@ -8295,4 +8310,271 @@ ${tagText}` : tagText;
             initInAppCompatBar();
             initChatScrollWatcher();
             loadServerAdminPrefs();
+        });
+
+        // ==================== [v5.5 실시간 상대방 접속 상태 · GPS 위치 공유 · 목적지 ETA] ====================
+        let _presenceTimer = null;
+        let _gpsTimer = null;
+        let _myLastCoords = null;
+        let _lastPresenceAction = '홈 화면 보는 중';
+
+        function getMyRoleKey() {
+            const nm = (user && user.fullName) ? user.fullName : (localStorage.getItem('ourStoryUser') || '');
+            if (nm.includes('효니') || nm.toLowerCase().includes('hyoni')) return 'hyoni';
+            if (nm.includes('히니') || nm.toLowerCase().includes('hini')) return 'hini';
+            return '';
+        }
+
+        function calcDistMeters(lat1, lon1, lat2, lon2) {
+            const toRad = (v) => (Number(v) * Math.PI) / 180;
+            const R = 6371000;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+            return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function formatDistKo(m) {
+            return m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${m}m`;
+        }
+
+        function formatAgoKo(ts, serverNow) {
+            if (!ts) return '기록 없음';
+            const sec = Math.max(0, Math.floor(((serverNow || Date.now()) - ts) / 1000));
+            if (sec < 50) return '방금 전';
+            const min = Math.floor(sec / 60);
+            if (min < 60) return `${min}분 전`;
+            const hr = Math.floor(min / 60);
+            if (hr < 24) return `${hr}시간 전`;
+            return `${Math.floor(hr / 24)}일 전`;
+        }
+
+        async function sendPresenceHeartbeat(status = 'online', customAction = null, detail = '') {
+            const myRole = getMyRoleKey();
+            if (!myRole) return;
+            if (customAction) _lastPresenceAction = customAction;
+            const viewNames = { home: '홈 보는 중', calendar: '캘린더 확인 중', board: '스토리 읽는 중', planner: '플래너 확인 중', places: '장소 보는 중', couple: '커플존 보는 중' };
+            const actionText = customAction || viewNames[typeof currentView !== 'undefined' ? currentView : 'home'] || _lastPresenceAction;
+            const isPwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            try {
+                await fetch('/api/presence', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userName: myRole, status, view: typeof currentView !== 'undefined' ? currentView : 'home', action: actionText, detail, isPwa })
+                });
+            } catch (_) {}
+        }
+
+        async function refreshPartnerPresenceAndLocation() {
+            const titleEl = document.getElementById('partnerPresenceTitle');
+            const subEl = document.getElementById('partnerPresenceSub');
+            const dotEl = document.getElementById('partnerOnlineDot');
+            const locBox = document.getElementById('partnerLocBox');
+            const locSummary = document.getElementById('partnerLocSummary');
+            const destEtaEl = document.getElementById('partnerDestEta');
+            const clearDestBtn = document.getElementById('btnClearDest');
+            if (!titleEl) return;
+
+            try {
+                const res = await fetch('/api/presence', { credentials: 'same-origin', cache: 'no-store' });
+                if (!res.ok) return;
+                const d = await res.json().catch(() => ({}));
+                const myRole = getMyRoleKey();
+                const partnerKey = myRole === 'hyoni' ? 'hini' : 'hyoni';
+                const partnerName = partnerKey === 'hyoni' ? '효니' : '히니';
+                const pInfo = d.presence ? d.presence[partnerKey] : null;
+                const serverNow = d.serverNow || Date.now();
+
+                if (pInfo && pInfo.ts) {
+                    const isOnline = pInfo.status === 'online' && (serverNow - pInfo.ts) < 55 * 1000;
+                    if (dotEl) dotEl.className = `presence-dot ${isOnline ? 'online' : 'offline'}`;
+                    titleEl.textContent = isOnline
+                        ? `${partnerName}님 지금 접속 중 · ${pInfo.action || '앱 보는 중'}`
+                        : `${partnerName}님 ${formatAgoKo(pInfo.ts, serverNow)} 접속`;
+                    subEl.textContent = isOnline
+                        ? `${pInfo.isPwa ? '모바일 앱' : '브라우저'} 실행 중${pInfo.detail ? ' · ' + pInfo.detail : ''}`
+                        : `마지막 활동: ${pInfo.action || '앱 접속'}${pInfo.detail ? ' (' + pInfo.detail + ')' : ''}`;
+                } else {
+                    if (dotEl) dotEl.className = 'presence-dot offline';
+                    titleEl.textContent = `${partnerName}님 접속 대기 중`;
+                    subEl.textContent = '앱을 실행하면 실시간 활동이 여기에 표시돼요';
+                }
+
+                // GPS 위치 표시 & 목적지 ETA 계산
+                const pLoc = d.location ? d.location[partnerKey] : null;
+                const dest = d.destination || null;
+                if (clearDestBtn) clearDestBtn.style.display = dest ? 'inline-flex' : 'none';
+
+                if (pLoc && pLoc.enabled && pLoc.lat && pLoc.lng && (serverNow - pLoc.ts) < 3 * 3600 * 1000) {
+                    locBox.style.display = 'block';
+                    const moveStr = pLoc.moving
+                        ? (pLoc.speedKmh >= 15 ? `🚗 차량 이동 중 (${pLoc.speedKmh}km/h)` : '🚶 이동 중')
+                        : '🏠 머무르는 중';
+                    let myDistStr = '';
+                    if (_myLastCoords) {
+                        const dm = calcDistMeters(_myLastCoords.lat, _myLastCoords.lng, pLoc.lat, pLoc.lng);
+                        myDistStr = ` · 나와의 거리 ${formatDistKo(dm)}`;
+                    }
+                    locSummary.textContent = `${partnerName}님 ${moveStr}${myDistStr} (${formatAgoKo(pLoc.ts, serverNow)} 갱신)`;
+
+                    if (dest && dest.lat && dest.lng) {
+                        const distM = calcDistMeters(pLoc.lat, pLoc.lng, dest.lat, dest.lng);
+                        if (distM <= 150) {
+                            destEtaEl.textContent = `🎉 [${dest.name}] 도착 완료! (반경 ${distM}m)`;
+                        } else {
+                            const spdKmh = pLoc.speedKmh >= 12 ? pLoc.speedKmh : (pLoc.moving ? 25 : 4.5);
+                            const etaMin = Math.max(1, Math.round((distM / 1000) / spdKmh * 60));
+                            destEtaEl.textContent = `🎯 [${dest.name}]까지 ${formatDistKo(distM)} · 약 ${etaMin}분 남음`;
+                        }
+                        destEtaEl.style.display = 'block';
+                    } else {
+                        destEtaEl.style.display = 'none';
+                    }
+
+                    const naverBtn = document.getElementById('btnPartnerNaverMap');
+                    const kakaoBtn = document.getElementById('btnPartnerKakaoMap');
+                    if (naverBtn) naverBtn.href = `https://map.naver.com/v5/?c=${pLoc.lng},${pLoc.lat},16,0,0,0,dh`;
+                    if (kakaoBtn) kakaoBtn.href = `https://map.kakao.com/link/map/${encodeURIComponent(partnerName + '님 위치')},${pLoc.lat},${pLoc.lng}`;
+                } else if (dest && dest.name) {
+                    locBox.style.display = 'block';
+                    locSummary.textContent = `🎯 설정된 목적지: ${dest.name} (상대방 위치 공유 OFF)`;
+                    destEtaEl.style.display = 'none';
+                    const naverBtn = document.getElementById('btnPartnerNaverMap');
+                    const kakaoBtn = document.getElementById('btnPartnerKakaoMap');
+                    if (naverBtn) naverBtn.href = `https://map.naver.com/v5/?c=${dest.lng},${dest.lat},16,0,0,0,dh`;
+                    if (kakaoBtn) kakaoBtn.href = `https://map.kakao.com/link/map/${encodeURIComponent(dest.name)},${dest.lat},${dest.lng}`;
+                } else {
+                    locBox.style.display = 'none';
+                }
+            } catch (_) {}
+        }
+
+        function pushMyCurrentGps(mode) {
+            if (!('geolocation' in navigator)) {
+                showToast('이 기기에서는 GPS 위치 공유를 지원하지 않습니다.', 'warn');
+                return;
+            }
+            const myRole = getMyRoleKey();
+            if (!myRole) return;
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                const { latitude, longitude, accuracy, speed } = pos.coords;
+                _myLastCoords = { lat: latitude, lng: longitude };
+                const speedKmh = (speed && speed > 0) ? Math.round(speed * 3.6) : 0;
+                try {
+                    await fetch('/api/location', {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ userName: myRole, enabled: true, lat: latitude, lng: longitude, accuracy, speedKmh, mode })
+                    });
+                    refreshPartnerPresenceAndLocation();
+                } catch (_) {}
+            }, (err) => {
+                if (err.code === 1) showToast('위치 권한이 거부되었어요. 브라우저 설정에서 위치를 허용해 주세요.', 'warn');
+            }, {
+                enableHighAccuracy: mode === 'precise',
+                timeout: 12000,
+                maximumAge: mode === 'precise' ? 10000 : 45000
+            });
+        }
+
+        async function onGpsModeChange(mode) {
+            localStorage.setItem('ourstory_gps_mode', mode);
+            if (_gpsTimer) { clearInterval(_gpsTimer); _gpsTimer = null; }
+            const myRole = getMyRoleKey();
+            if (mode === 'off') {
+                if (myRole) {
+                    await fetch('/api/location', {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ userName: myRole, enabled: false })
+                    }).catch(() => {});
+                }
+                showToast('내 위치 공유를 껐습니다. (배터리 소모 0%)');
+                refreshPartnerPresenceAndLocation();
+                return;
+            }
+            const intervalMs = mode === 'precise' ? 15000 : 60000;
+            showToast(mode === 'precise' ? '🚗 정밀 이동 위치 공유를 켰어요 (15초 간격)' : '🔋 저전력 위치 공유를 켰어요 (60초 간격)', 'success');
+            pushMyCurrentGps(mode);
+            _gpsTimer = setInterval(() => {
+                if (document.visibilityState === 'visible') pushMyCurrentGps(mode);
+            }, intervalMs);
+        }
+
+        function openDestPrompt() {
+            if (!('geolocation' in navigator)) {
+                showToast('현재 위치를 가져올 수 없는 브라우저입니다.', 'warn');
+                return;
+            }
+            const name = prompt('만날 목적지 이름을 입력해 주세요 (예: 우리 집, 성수동 카페)\n현재 내 GPS 좌표가 목적지로 저장됩니다.');
+            if (!name || !name.trim()) return;
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                try {
+                    const res = await fetch('/api/location/destination', {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name: name.trim(), lat: pos.coords.latitude, lng: pos.coords.longitude, userName: (user && user.fullName) || '우리' })
+                    });
+                    if (res.ok) {
+                        showToast(`🎯 [${name.trim()}] 목적지가 설정되었습니다!`, 'success');
+                        refreshPartnerPresenceAndLocation();
+                    }
+                } catch (_) { showToast('목적지 저장에 실패했습니다.', 'warn'); }
+            }, () => showToast('현재 위치를 가져오지 못했습니다. 위치 권한을 확인해 주세요.', 'warn'), { enableHighAccuracy: true, timeout: 10000 });
+        }
+
+        async function clearSharedDestination() {
+            if (!confirm('설정한 목적지를 해제할까요?')) return;
+            await fetch('/api/location/destination', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clear: true })
+            }).catch(() => {});
+            showToast('목적지가 해제되었습니다.');
+            refreshPartnerPresenceAndLocation();
+        }
+
+        async function sendQuickStatusPing(text) {
+            const myRole = getMyRoleKey();
+            if (!myRole) return showToast('먼저 효니 또는 히니로 로그인해 주세요.', 'warn');
+            try {
+                await fetch('/api/location/ping', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userName: myRole, text })
+                });
+                showToast(`상대방에게 "${text}" 알림을 보냈어요 💌`, 'success');
+            } catch (_) { showToast('알림 전송에 실패했습니다.', 'warn'); }
+        }
+
+        function initPresenceAndGps() {
+            const savedMode = localStorage.getItem('ourstory_gps_mode') || 'off';
+            const sel = document.getElementById('gpsModeSelect');
+            if (sel) sel.value = savedMode;
+            if (savedMode !== 'off') onGpsModeChange(savedMode);
+
+            sendPresenceHeartbeat('online');
+            refreshPartnerPresenceAndLocation();
+
+            if (!_presenceTimer) {
+                _presenceTimer = setInterval(() => {
+                    if (document.visibilityState === 'visible') {
+                        sendPresenceHeartbeat('online');
+                        refreshPartnerPresenceAndLocation();
+                    }
+                }, 20000);
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') {
+                    sendPresenceHeartbeat('away');
+                } else {
+                    sendPresenceHeartbeat('online');
+                    refreshPartnerPresenceAndLocation();
+                }
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(initPresenceAndGps, 1200);
         });

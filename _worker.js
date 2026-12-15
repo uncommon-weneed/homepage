@@ -1330,6 +1330,184 @@ export default {
       }
     }
 
+
+    // 5.7 [실시간 접속 상태(Presence) & GPS 위치 공유 · 이동/도착 자동 알림 API (v5.5)]
+    const haversineMeters = (lat1, lon1, lat2, lon2) => {
+      const toRad = (v) => (Number(v) * Math.PI) / 180;
+      const R = 6371000;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    };
+
+    const _getPresenceJson = async (key, fallback = {}) => {
+      try {
+        const row = await env.DB.prepare("SELECT value FROM site_settings WHERE key = ?").bind(key).first();
+        return row?.value ? JSON.parse(row.value) : fallback;
+      } catch (_) { return fallback; }
+    };
+
+    const _savePresenceJson = async (key, obj) => {
+      const s = JSON.stringify(obj);
+      await env.DB.prepare("INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?")
+        .bind(key, s, s).run();
+    };
+
+    if (url.pathname === "/api/presence") {
+      if (request.method === "GET") {
+        const [presence, location, destination] = await Promise.all([
+          _getPresenceJson("partner_presence", {}),
+          _getPresenceJson("partner_location", {}),
+          _getPresenceJson("partner_destination", null),
+        ]);
+        return jsonResponse({ presence, location, destination, serverNow: Date.now() });
+      }
+      if (request.method === "POST") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const role = normalizePushRole(body.userName || body.role || "");
+          if (role !== "hyoni" && role !== "hini") return jsonResponse({ success: true, skipped: true });
+          const cur = await _getPresenceJson("partner_presence", {});
+          cur[role] = {
+            ts: Date.now(),
+            status: body.status === "away" ? "away" : "online",
+            view: String(body.view || "home").slice(0, 30),
+            action: String(body.action || "앱 보는 중").slice(0, 60),
+            detail: String(body.detail || "").slice(0, 80),
+            isPwa: Boolean(body.isPwa),
+          };
+          await _savePresenceJson("partner_presence", cur);
+          return jsonResponse({ success: true, presence: cur });
+        } catch (e) { return jsonResponse({ error: e.message }, 500); }
+      }
+    }
+
+    if (url.pathname === "/api/location" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const role = normalizePushRole(body.userName || body.role || "");
+        if (role !== "hyoni" && role !== "hini") return jsonResponse({ error: "사용자 선택이 필요합니다." }, 400);
+        const curLoc = await _getPresenceJson("partner_location", {});
+        const now = Date.now();
+
+        if (body.enabled === false) {
+          if (curLoc[role]) curLoc[role].enabled = false;
+          await _savePresenceJson("partner_location", curLoc);
+          return jsonResponse({ success: true, location: curLoc });
+        }
+
+        const lat = Number(body.lat);
+        const lng = Number(body.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return jsonResponse({ error: "유효한 GPS 좌표가 아닙니다." }, 400);
+
+        const prev = curLoc[role] || {};
+        const movedFromAnchor = (prev.anchorLat && prev.anchorLng) ? haversineMeters(prev.anchorLat, prev.anchorLng, lat, lng) : 0;
+        const speedKmh = Number.isFinite(Number(body.speedKmh)) ? Math.max(0, Math.round(Number(body.speedKmh))) : 0;
+        const isMoving = speedKmh >= 4 || movedFromAnchor >= 150;
+        const senderLabel = role === "hyoni" ? "효니" : "히니";
+
+        let lastMovePushTs = Number(prev.lastMovePushTs || 0);
+        let lastArrivePushTs = Number(prev.lastArrivePushTs || 0);
+        let anchorLat = prev.anchorLat || lat;
+        let anchorLng = prev.anchorLng || lng;
+
+        // 1) 정지 상태에서 150m 이상 이동 시작 시 자동 푸시 (20분 쿨다운)
+        if (isMoving && movedFromAnchor >= 150 && (now - lastMovePushTs) > 20 * 60 * 1000) {
+          lastMovePushTs = now;
+          anchorLat = lat;
+          anchorLng = lng;
+          const dest = await _getPresenceJson("partner_destination", null);
+          let destHint = "";
+          if (dest && Number.isFinite(Number(dest.lat)) && Number.isFinite(Number(dest.lng))) {
+            const distM = haversineMeters(lat, lng, Number(dest.lat), Number(dest.lng));
+            destHint = ` (${dest.name}까지 ${distM >= 1000 ? (distM / 1000).toFixed(1) + "km" : distM + "m"})`;
+          }
+          sendMobilePush(env, ctx, {
+            title: `🚗 ${senderLabel}님이 이동 중이에요`,
+            body: `${senderLabel}님이 출발했습니다!${destHint}`,
+            clickUrl: "/",
+            sender: senderLabel,
+          });
+        } else if (!isMoving && (now - Number(prev.ts || 0)) > 10 * 60 * 1000) {
+          anchorLat = lat;
+          anchorLng = lng;
+        }
+
+        // 2) 설정한 목적지 반경 250m 이내 근접/도착 자동 푸시 (20분 쿨다운)
+        const dest = await _getPresenceJson("partner_destination", null);
+        if (dest && Number.isFinite(Number(dest.lat)) && Number.isFinite(Number(dest.lng))) {
+          const distToDest = haversineMeters(lat, lng, Number(dest.lat), Number(dest.lng));
+          if (distToDest <= 250 && (now - lastArrivePushTs) > 20 * 60 * 1000) {
+            lastArrivePushTs = now;
+            sendMobilePush(env, ctx, {
+              title: `📍 ${senderLabel}님 거의 도착!`,
+              body: `[${dest.name}] 반경 ${distToDest}m 이내에 도착했어요 💕`,
+              clickUrl: "/",
+              sender: senderLabel,
+            });
+          }
+        }
+
+        curLoc[role] = {
+          enabled: true,
+          lat,
+          lng,
+          accuracy: Math.round(Number(body.accuracy || 0)),
+          speedKmh,
+          moving: isMoving,
+          mode: body.mode === "precise" ? "precise" : "eco",
+          ts: now,
+          anchorLat,
+          anchorLng,
+          lastMovePushTs,
+          lastArrivePushTs,
+        };
+        await _savePresenceJson("partner_location", curLoc);
+        return jsonResponse({ success: true, location: curLoc });
+      } catch (e) { return jsonResponse({ error: e.message }, 500); }
+    }
+
+    if (url.pathname === "/api/location/destination" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        if (body.clear) {
+          await _savePresenceJson("partner_destination", null);
+          return jsonResponse({ success: true, destination: null });
+        }
+        const name = String(body.name || "").trim().slice(0, 40);
+        const lat = Number(body.lat);
+        const lng = Number(body.lng);
+        if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+          return jsonResponse({ error: "목적지 이름과 위치 좌표가 필요합니다." }, 400);
+        }
+        const dest = { name, lat, lng, setBy: String(body.userName || "우리"), ts: Date.now() };
+        await _savePresenceJson("partner_destination", dest);
+        return jsonResponse({ success: true, destination: dest });
+      } catch (e) { return jsonResponse({ error: e.message }, 500); }
+    }
+
+    if (url.pathname === "/api/location/ping" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const role = normalizePushRole(body.userName || "");
+        const senderLabel = role === "hyoni" ? "효니" : (role === "hini" ? "히니" : "우리");
+        const text = String(body.text || "지금 출발해요 🚗").trim().slice(0, 80);
+        const cur = await _getPresenceJson("partner_presence", {});
+        if (role === "hyoni" || role === "hini") {
+          cur[role] = { ...(cur[role] || {}), ts: Date.now(), status: "online", action: text, detail: "원터치 알림" };
+          await _savePresenceJson("partner_presence", cur);
+        }
+        sendMobilePush(env, ctx, {
+          title: `${senderLabel}님의 상태 알림 💌`,
+          body: text,
+          clickUrl: "/",
+          sender: senderLabel,
+        });
+        return jsonResponse({ success: true });
+      } catch (e) { return jsonResponse({ error: e.message }, 500); }
+    }
+
     if (url.pathname === "/api/push/subscriptions" && request.method === "GET") {
       try {
         const r = await env.DB.prepare(

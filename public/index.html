@@ -243,6 +243,46 @@
         <!-- [VIEW 1] 홈 화면 -->
         <main class="view-section active" id="view-home">
             <div class="home-container">
+                <!-- v5.5 실시간 상대방 접속 상태 · 마지막 활동 · GPS 위치/도착 공유 카드 -->
+                <section id="partnerLiveCard" class="partner-live-card">
+                    <div class="partner-live-top">
+                        <div class="partner-presence-info">
+                            <span id="partnerOnlineDot" class="presence-dot offline"></span>
+                            <div style="min-width:0;">
+                                <div id="partnerPresenceTitle" class="partner-presence-title">상대방 접속 상태 확인 중...</div>
+                                <div id="partnerPresenceSub" class="partner-presence-sub">최근 활동 내역을 불러오고 있어요</div>
+                            </div>
+                        </div>
+                        <div class="partner-gps-ctrl">
+                            <select id="gpsModeSelect" class="gps-mode-select" onchange="onGpsModeChange(this.value)" title="내 GPS 공유 모드">
+                                <option value="off">📍 위치 공유 OFF (배터리 0%)</option>
+                                <option value="eco">🔋 저전력 공유 (60초 · 시간당 ~1~2%)</option>
+                                <option value="precise">🚗 정밀 이동 공유 (15초 · 시간당 ~4~7%)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 상대방 실시간 위치 & 목적지 ETA 표시 영역 -->
+                    <div id="partnerLocBox" class="partner-loc-box" style="display:none;">
+                        <div id="partnerLocSummary" class="partner-loc-summary"></div>
+                        <div id="partnerDestEta" class="partner-dest-eta" style="display:none;"></div>
+                        <div class="partner-loc-actions">
+                            <a id="btnPartnerNaverMap" class="loc-map-btn" target="_blank" rel="noopener">네이버 지도</a>
+                            <a id="btnPartnerKakaoMap" class="loc-map-btn" target="_blank" rel="noopener">카카오맵</a>
+                            <button type="button" class="loc-map-btn" onclick="openDestPrompt()">🎯 목적지 설정</button>
+                            <button type="button" id="btnClearDest" class="loc-map-btn" style="display:none;" onclick="clearSharedDestination()">목적지 해제</button>
+                        </div>
+                    </div>
+
+                    <!-- 배터리 0% 원터치 이동·도착 알림 칩 -->
+                    <div class="partner-quick-pings">
+                        <button type="button" class="quick-ping-chip" onclick="sendQuickStatusPing('🚗 지금 출발해요!')">🚗 지금 출발해</button>
+                        <button type="button" class="quick-ping-chip" onclick="sendQuickStatusPing('📍 거의 다 왔어요!')">📍 거의 다 왔어</button>
+                        <button type="button" class="quick-ping-chip" onclick="sendQuickStatusPing('🏠 안전하게 도착했어요!')">🏠 안전 도착</button>
+                        <button type="button" class="quick-ping-chip" onclick="openDestPrompt()">🎯 만날 위치 지정</button>
+                    </div>
+                </section>
+
                 <!-- 감성 배너 영역 (네모 비율 및 다중 사진 슬라이더 & 일시정지 지원) -->
                 <div class="banner-wrap" id="bannerWrap">
                     <div id="slideTrack">
@@ -1165,7 +1205,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v5.4</span></h3>
+                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v5.5</span></h3>
                 <button class="btn-close" onclick="hideModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">

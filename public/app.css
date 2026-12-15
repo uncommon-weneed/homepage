@@ -8838,8 +8838,10 @@ body.dark-mode .admin-pref-group { background: #1E293B; }
 #writeModal .modal-content,
 #editModal .modal-content,
 #detailModal .modal-content {
-    height: min(82dvh, 700px) !important;
-    max-height: min(82dvh, 700px) !important;
+    height: auto !important;
+    min-height: min(380px, 52dvh) !important;
+    max-height: min(84dvh, 760px) !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease !important;
     display: flex !important;
     flex-direction: column !important;
 }
@@ -9239,3 +9241,156 @@ body.dark-mode .cal-slide-content {
         gap: 8px !important;
     }
 }
+
+/* ==========================================================================
+   [v5.5 유기적 댓글 애니메이션 + 실시간 상대방 접속·활동·GPS 위치 공유 카드]
+   ========================================================================== */
+@keyframes commentPopIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.comment-item {
+    animation: commentPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.partner-live-card {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--luxury-hairline, rgba(15, 23, 42, 0.07));
+    border-radius: 18px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    box-shadow: var(--luxury-shadow, 0 8px 26px rgba(15, 23, 42, 0.045));
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+}
+body.dark-mode .partner-live-card {
+    background: rgba(24, 31, 45, 0.9);
+}
+.partner-live-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.partner-presence-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 200px;
+}
+.presence-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+.presence-dot.online {
+    background: #38A169;
+    box-shadow: 0 0 0 4px rgba(56, 161, 105, 0.22);
+    animation: presencePulse 2s infinite;
+}
+.presence-dot.offline {
+    background: #CBD5E0;
+}
+@keyframes presencePulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(56, 161, 105, 0.24); }
+    50% { box-shadow: 0 0 0 7px rgba(56, 161, 105, 0.08); }
+}
+.partner-presence-title {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--text-main);
+    line-height: 1.3;
+}
+.partner-presence-sub {
+    font-size: 0.77rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.gps-mode-select {
+    font-size: 0.76rem !important;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: #F8FAFC;
+    color: var(--text-main);
+    max-width: 100%;
+    cursor: pointer;
+}
+body.dark-mode .gps-mode-select {
+    background: #1E293B;
+    color: #F1F5F9;
+}
+.partner-loc-box {
+    margin-top: 10px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    background: rgba(255, 117, 130, 0.07);
+    border: 1px solid rgba(255, 117, 130, 0.2);
+}
+.partner-loc-summary {
+    font-size: 0.83rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.45;
+}
+.partner-dest-eta {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--primary-dark);
+}
+.partner-loc-actions {
+    margin-top: 8px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.loc-map-btn {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: #fff;
+    color: var(--text-main);
+    border: 1px solid var(--border-light);
+    text-decoration: none;
+    cursor: pointer;
+}
+body.dark-mode .loc-map-btn { background: #1E293B; color: #F1F5F9; }
+.partner-quick-pings {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--luxury-hairline, rgba(15, 23, 42, 0.06));
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.partner-quick-pings::-webkit-scrollbar { display: none; }
+.quick-ping-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--luxury-hairline, rgba(15, 23, 42, 0.08));
+    background: rgba(248, 250, 252, 0.9);
+    color: var(--text-sub);
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+.quick-ping-chip:hover {
+    background: var(--primary-light);
+    color: var(--primary-dark);
+}
+body.dark-mode .quick-ping-chip { background: #1E293B; color: #E2E8F0; }
