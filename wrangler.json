@@ -1,3 +1,8 @@
+
+
+
+JSON 아이콘
+wrangler
 {
   "name": "homepage",
   "main": "_worker.js",
@@ -21,5 +26,10 @@
       "binding": "BUCKET",
       "bucket_name": "church-bucket"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": [
+      "0 0 * * *"
+    ]
+  }
 }

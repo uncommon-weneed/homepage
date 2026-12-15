@@ -1,5 +1,5 @@
 /**
- * Our Secret Space - Cloudflare Workers Backend API (v2: High-Speed, Chat, Phone Push, In-Place Image Optimizer)
+ * Our Secret Space - Cloudflare Workers Backend API (v4.0: Cron Anniversary Push, Time Capsules, Mood Sync, Typing Indicator, D1 Indexes)
  * Domain: https://uncommonweneed.shop
  *
  * 필수 Secret:
@@ -119,6 +119,22 @@ async function ensureTablesOnce(env) {
           created_at TEXT
         )
       `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS time_capsules (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          sender TEXT NOT NULL,
+          receiver TEXT NOT NULL,
+          unlock_date TEXT NOT NULL,
+          is_opened INTEGER DEFAULT 0,
+          created_at TEXT
+        )
+      `),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_comments_post_id ON comments(post_id)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_couple_chat_created ON couple_chat(created_at)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_daily_planner_date ON daily_planner(plan_date)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_time_capsules_unlock ON time_capsules(unlock_date)"),
     ]);
     // 기존 couple_chat 테이블이 있을 경우 신규 컬럼만 안전하게 점진 마이그레이션
     const chatMigrations = [
@@ -522,6 +538,97 @@ async function sendMobilePush(env, ctx, { title, body, clickUrl, sender = "", te
   return await run();
 }
 
+function getKstDateString(offsetDays = 0) {
+  const now = new Date(Date.now() + 9 * 3600 * 1000 + offsetDays * 86400 * 1000);
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(now.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function sanitizeCapsuleForClient(c, todayKst) {
+  const unlock = String(c.unlock_date || "");
+  const locked = unlock > todayKst;
+  return {
+    id: c.id,
+    title: c.title || "",
+    content: locked ? "" : (c.content || ""),
+    sender: c.sender || "우리",
+    receiver: c.receiver || "우리",
+    unlock_date: unlock,
+    is_opened: Number(c.is_opened || 0),
+    created_at: c.created_at || "",
+    locked,
+  };
+}
+
+async function runDailyAnniversaryCheck(env, ctx, baseOrigin, isManualTest = false) {
+  await ensureTablesOnce(env);
+  const todayKst = getKstDateString(0);
+  const tomorrowKst = getKstDateString(1);
+  const alerts = [];
+
+  // 1) D-Day 기념일 (100일 단위, 1~10주년) 체크
+  try {
+    const row = await env.DB.prepare("SELECT value FROM site_settings WHERE key = 'dday_date'").first();
+    if (row && row.value) {
+      const startMs = Date.parse(`${row.value}T00:00:00Z`);
+      const todayMs = Date.parse(`${todayKst}T00:00:00Z`);
+      if (!Number.isNaN(startMs) && !Number.isNaN(todayMs)) {
+        const days = Math.round((todayMs - startMs) / 86400000) + 1;
+        const milestones = [100, 200, 300, 365, 500, 730, 1000, 1095, 1460, 1825];
+        if (milestones.includes(days)) {
+          alerts.push({ title: `🎉 오늘은 우리 만난 지 ${days}일!`, body: "소중한 기념일을 축하해요 💖", url: baseOrigin });
+        } else if (milestones.includes(days + 1)) {
+          alerts.push({ title: `✨ 내일은 우리 만난 지 ${days + 1}일!`, body: "다가오는 기념일을 준비해보세요 💕", url: baseOrigin });
+        }
+      }
+    }
+  } catch (_) {}
+
+  // 2) 오늘/내일 캘린더 일정 체크
+  try {
+    const { results } = await env.DB.prepare("SELECT id, author FROM posts ORDER BY id DESC LIMIT 200").all();
+    for (const p of (results || [])) {
+      const prts = String(p.author || "").split("|");
+      const title = prts[2] || "일정";
+      const cat = prts[3] || "";
+      const dateStr = prts[4] || "";
+      if (cat !== "일정") continue;
+      if (dateStr === todayKst) {
+        alerts.push({ title: `📅 오늘 일정: ${title}`, body: "오늘 예정된 우리들의 약속이에요!", url: `${baseOrigin}/?open=post&id=${p.id}` });
+      } else if (dateStr === tomorrowKst) {
+        alerts.push({ title: `⏰ 내일 일정: ${title}`, body: "내일 데이트 준비물을 플래너에서 확인해보세요!", url: `${baseOrigin}/?open=post&id=${p.id}` });
+      }
+    }
+  } catch (_) {}
+
+  // 3) 오늘 개봉되는 타임캡슐 편지 체크
+  try {
+    const { results } = await env.DB.prepare("SELECT id, title, sender FROM time_capsules WHERE unlock_date = ? AND COALESCE(is_opened, 0) = 0")
+      .bind(todayKst)
+      .all();
+    for (const c of (results || [])) {
+      alerts.push({
+        title: `⏳ 타임캡슐이 열렸어요!`,
+        body: `${c.sender}님이 남긴 "${c.title}" 편지를 지금 확인해보세요 💌`,
+        url: `${baseOrigin}/?open=capsules`,
+      });
+    }
+  } catch (_) {}
+
+  for (const a of alerts.slice(0, 5)) {
+    await sendMobilePush(env, ctx, {
+      title: a.title,
+      body: a.body,
+      clickUrl: a.url,
+      testAll: true,
+      mode: "webpush",
+    });
+  }
+  return { todayKst, alertCount: alerts.length, alerts, isManualTest };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -569,6 +676,10 @@ export default {
           // 배포 즉시 모바일/PC 브라우저에 새 버전이 바로 반영되도록 HTML 캐시 차단
           newHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate");
           newHeaders.set("Pragma", "no-cache");
+        } else if (url.pathname === "/icon-192.png" || url.pathname === "/icon-512.png") {
+          newHeaders.set("Cache-Control", "public, max-age=86400");
+        } else if ((url.pathname === "/app.css" || url.pathname === "/app.js") && url.searchParams.has("v")) {
+          newHeaders.set("Cache-Control", "public, max-age=31536000, immutable");
         }
         return new Response(assetRes.body, {
           status: assetRes.status,
@@ -644,6 +755,8 @@ export default {
       "daily_planner_json",
       "couple_coupons_json",
       "chat_read_state",
+      "chat_typing_state",
+      "time_capsules_json",
       "webpush_vapid_keys",
     ]);
 
@@ -691,6 +804,7 @@ export default {
           env.DB.prepare("SELECT * FROM couple_questions ORDER BY id DESC"),
           env.DB.prepare("SELECT * FROM couple_coupons ORDER BY id DESC"),
           env.DB.prepare("SELECT * FROM couple_chat ORDER BY id DESC LIMIT 60"),
+          env.DB.prepare("SELECT * FROM time_capsules ORDER BY unlock_date ASC, id DESC"),
         ]);
 
         const rawSettings = batchResults[0]?.results || [];
@@ -717,6 +831,9 @@ export default {
         const chatReadState = (fallbackMap.chat_read_state && typeof fallbackMap.chat_read_state === "object")
           ? fallbackMap.chat_read_state
           : {};
+        const todayKst = getKstDateString();
+        const rawCapsules = (batchResults[8]?.results?.length ? batchResults[8].results : fallbackMap.time_capsules_json) || [];
+        const capsules = rawCapsules.map((c) => sanitizeCapsuleForClient(c, todayKst));
         return jsonResponse({
           settings,
           posts,
@@ -727,6 +844,7 @@ export default {
           coupons,
           chats,
           chatReadState,
+          capsules,
         });
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
@@ -740,16 +858,17 @@ export default {
           env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM posts"),
           env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt FROM comments"),
           env.DB.prepare("SELECT MAX(id) AS maxId, COUNT(*) AS cnt, MAX(updated_at) AS maxUpd FROM couple_chat"),
-          env.DB.prepare("SELECT value FROM site_settings WHERE key = 'chat_read_state'"),
+          env.DB.prepare("SELECT key, value FROM site_settings WHERE key IN ('chat_read_state', 'chat_typing_state', 'mood_hyoni', 'mood_hini')"),
         ]);
         const postMeta = res[0]?.results?.[0] || {};
         const commMeta = res[1]?.results?.[0] || {};
         const chatMeta = res[2]?.results?.[0] || {};
+        const kv = {};
+        for (const row of (res[3]?.results || [])) kv[row.key] = row.value;
         let chatReadState = {};
-        try {
-          const rawRead = res[3]?.results?.[0]?.value;
-          if (rawRead) chatReadState = JSON.parse(rawRead);
-        } catch (_) {}
+        let chatTypingState = {};
+        try { if (kv.chat_read_state) chatReadState = JSON.parse(kv.chat_read_state); } catch (_) {}
+        try { if (kv.chat_typing_state) chatTypingState = JSON.parse(kv.chat_typing_state); } catch (_) {}
         return jsonResponse({
           latestPostId: Number(postMeta.maxId || 0),
           postCount: Number(postMeta.cnt || 0),
@@ -759,6 +878,9 @@ export default {
           chatCount: Number(chatMeta.cnt || 0),
           chatUpdatedAt: String(chatMeta.maxUpd || ""),
           chatReadState,
+          chatTypingState,
+          mood_hyoni: kv.mood_hyoni || "",
+          mood_hini: kv.mood_hini || "",
         });
       } catch (e) {
         return jsonResponse({
@@ -772,10 +894,14 @@ export default {
     if (url.pathname === "/api/chat" && request.method === "GET") {
       try {
         const afterId = parseInt(url.searchParams.get("afterId") || "0", 10);
+        const beforeId = parseInt(url.searchParams.get("beforeId") || "0", 10);
         let results = [];
         if (afterId > 0) {
           const r = await env.DB.prepare("SELECT * FROM couple_chat WHERE id > ? ORDER BY id ASC LIMIT 100").bind(afterId).all();
           results = r.results || [];
+        } else if (beforeId > 0) {
+          const r = await env.DB.prepare("SELECT * FROM couple_chat WHERE id < ? ORDER BY id DESC LIMIT 40").bind(beforeId).all();
+          results = (r.results || []).reverse();
         } else {
           const r = await env.DB.prepare("SELECT * FROM couple_chat ORDER BY id DESC LIMIT 80").all();
           results = (r.results || []).reverse();
@@ -840,7 +966,7 @@ export default {
         await sendMobilePush(env, ctx, {
           title: `💬 ${sender}님의 새 메시지`,
           body: message || "사진을 보냈습니다 📸",
-          clickUrl: url.origin,
+          clickUrl: `${url.origin}/?open=chat`,
           sender,
         });
 
@@ -868,6 +994,18 @@ export default {
         const body = await request.json().catch(() => ({}));
         const action = String(body.action || "").trim();
         const nowIso = new Date().toISOString();
+
+        if (action === "typing") {
+          const sender = String(body.sender || "").trim();
+          const isTyping = body.isTyping !== false;
+          if (!sender) return jsonResponse({ success: true });
+          const typingState = await getSettingJson("chat_typing_state", {});
+          const safeTyping = (typingState && typeof typingState === "object" && !Array.isArray(typingState)) ? typingState : {};
+          if (isTyping) safeTyping[sender] = Date.now();
+          else delete safeTyping[sender];
+          await saveSettingJson("chat_typing_state", safeTyping);
+          return jsonResponse({ success: true });
+        }
 
         if (action === "read") {
           const reader = String(body.reader || "").trim();
@@ -1135,6 +1273,14 @@ export default {
     // 9. [게시글 & 캘린더 다이어리 API]
     if (url.pathname === "/api/posts" && request.method === "GET") {
       try {
+        const limit = parseInt(url.searchParams.get("limit") || "0", 10);
+        const offset = parseInt(url.searchParams.get("offset") || "0", 10);
+        if (limit > 0) {
+          const { results } = await env.DB.prepare("SELECT * FROM posts ORDER BY id DESC LIMIT ? OFFSET ?")
+            .bind(Math.min(limit, 200), Math.max(offset, 0))
+            .all();
+          return jsonResponse(results || []);
+        }
         const { results } = await env.DB.prepare("SELECT * FROM posts ORDER BY id DESC").all();
         return jsonResponse(results || []);
       } catch (e) {
@@ -1170,17 +1316,19 @@ export default {
 
         const finalImageUrl = fileUrls.length === 1 ? fileUrls[0] : fileUrls.length > 1 ? JSON.stringify(fileUrls) : "";
         const authorMeta = `${author}|${username}|${title}|${category}|${dateStr}|${exactTime}|${createdAt}`;
-        await env.DB.prepare("INSERT INTO posts (author, content, image_url) VALUES (?, ?, ?)")
+        const postInsertRes = await env.DB.prepare("INSERT INTO posts (author, content, image_url) VALUES (?, ?, ?)")
           .bind(authorMeta, content, finalImageUrl)
           .run();
+        const newPostId = postInsertRes?.meta?.last_row_id || 0;
 
         await sendMobilePush(env, ctx, {
           title: `💌 ${author}님의 새 ${category}`,
           body: String(title),
-          clickUrl: url.origin,
+          clickUrl: newPostId ? `${url.origin}/?open=post&id=${newPostId}` : url.origin,
+          sender: String(author),
         });
 
-        return jsonResponse({ success: true, imageUrl: finalImageUrl }, 200);
+        return jsonResponse({ success: true, id: newPostId, imageUrl: finalImageUrl }, 200);
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
       }
@@ -1311,7 +1459,7 @@ export default {
         await sendMobilePush(env, ctx, {
           title: `💬 ${author}님의 새 댓글`,
           body: content,
-          clickUrl: url.origin,
+          clickUrl: `${url.origin}/?open=post&id=${pId}`,
           sender: author,
         });
 
@@ -1705,6 +1853,109 @@ export default {
       }
     }
 
+    // 14.5 [타임캡슐 편지 API] /api/capsules (개봉일 전까지 서버에서 내용 잠금)
+    if (url.pathname === "/api/capsules" && request.method === "GET") {
+      try {
+        const todayKst = getKstDateString();
+        let rows = [];
+        try {
+          const r = await env.DB.prepare("SELECT * FROM time_capsules ORDER BY unlock_date ASC, id DESC").all();
+          rows = r.results || [];
+        } catch (_) {}
+        if (!rows.length) rows = await getSettingJson("time_capsules_json", []);
+        return jsonResponse(rows.map((c) => sanitizeCapsuleForClient(c, todayKst)));
+      } catch (e) {
+        return jsonResponse([]);
+      }
+    }
+
+    if (url.pathname === "/api/capsules" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const action = String(body.action || "create").trim();
+        const todayKst = getKstDateString();
+
+        if (action === "open") {
+          const cId = parseInt(body.id, 10);
+          let target = null;
+          try {
+            target = await env.DB.prepare("SELECT * FROM time_capsules WHERE id = ?").bind(cId).first();
+          } catch (_) {}
+          const list = await getSettingJson("time_capsules_json", []);
+          if (!target) target = list.find((x) => Number(x.id) === cId);
+          if (!target) return jsonResponse({ error: "타임캡슐을 찾을 수 없습니다." }, 404);
+          if (String(target.unlock_date || "") > todayKst) {
+            return jsonResponse({ error: `${target.unlock_date} 자정부터 개봉할 수 있어요 🔒` }, 403);
+          }
+          try {
+            await env.DB.prepare("UPDATE time_capsules SET is_opened = 1 WHERE id = ?").bind(cId).run();
+          } catch (_) {}
+          const item = list.find((x) => Number(x.id) === cId);
+          if (item) {
+            item.is_opened = 1;
+            await saveSettingJson("time_capsules_json", list);
+          }
+          return jsonResponse({ success: true, capsule: { ...target, is_opened: 1, locked: false } });
+        }
+
+        const title = String(body.title || "").trim();
+        const content = String(body.content || "").trim();
+        const sender = String(body.sender || "우리").trim();
+        const receiver = String(body.receiver || (sender.includes("효") ? "히니" : "효니")).trim();
+        const unlockDate = String(body.unlock_date || "").trim();
+        if (!title || !content || !/^\d{4}-\d{2}-\d{2}$/.test(unlockDate)) {
+          return jsonResponse({ error: "제목, 편지 내용, 개봉 날짜를 모두 입력해주세요." }, 400);
+        }
+        const nowIso = new Date().toISOString();
+        let newId = Date.now();
+        try {
+          const res = await env.DB.prepare(
+            "INSERT INTO time_capsules (title, content, sender, receiver, unlock_date, is_opened, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)"
+          )
+            .bind(title, content, sender, receiver, unlockDate, nowIso)
+            .run();
+          if (res?.meta?.last_row_id) newId = res.meta.last_row_id;
+        } catch (_) {}
+        const record = { id: newId, title, content, sender, receiver, unlock_date: unlockDate, is_opened: 0, created_at: nowIso };
+        const list = await getSettingJson("time_capsules_json", []);
+        list.unshift(record);
+        await saveSettingJson("time_capsules_json", list);
+
+        await sendMobilePush(env, ctx, {
+          title: `⏳ ${sender}님이 타임캡슐 편지를 봉인했어요`,
+          body: `"${title}" · ${unlockDate}에 열립니다 💌`,
+          clickUrl: `${url.origin}/?open=capsules`,
+          sender,
+        });
+        return jsonResponse({ success: true, capsule: sanitizeCapsuleForClient(record, todayKst) });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/capsules" && request.method === "DELETE") {
+      try {
+        const { id } = await request.json();
+        const cId = parseInt(id, 10);
+        try { await env.DB.prepare("DELETE FROM time_capsules WHERE id = ?").bind(cId).run(); } catch (_) {}
+        const list = await getSettingJson("time_capsules_json", []);
+        await saveSettingJson("time_capsules_json", list.filter((x) => Number(x.id) !== cId));
+        return jsonResponse({ success: true });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
+    // 14.6 [기념일 자동 알림 미리보기 / 수동 실행 API]
+    if (url.pathname === "/api/push/cron-preview" && request.method === "POST") {
+      try {
+        const summary = await runDailyAnniversaryCheck(env, ctx, url.origin, true);
+        return jsonResponse({ success: true, ...summary });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
     // 15. [R2 미디어 서빙 - Cloudflare Edge Cache + ETag/304]
     if (url.pathname.startsWith("/api/images/") && request.method === "GET") {
       const fileName = decodeURIComponent(url.pathname.replace("/api/images/", ""));
@@ -1750,5 +2001,10 @@ export default {
     }
 
     return jsonResponse({ error: "Not found" }, 404);
+  },
+
+  async scheduled(event, env, ctx) {
+    const origin = String(env.ALLOWED_ORIGIN || "https://uncommonweneed.shop").replace(/\/+$/, "");
+    ctx.waitUntil(runDailyAnniversaryCheck(env, ctx, origin, false));
   },
 };

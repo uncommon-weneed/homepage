@@ -1,0 +1,6080 @@
+// 전역 상태 관리
+        let user = null;
+        let postsData = [];
+        let commentsData = [];
+        let siteSettings = {};
+        let timelineData = [];
+        let bucketData = [];
+        
+        let currentView = 'home';
+        let currentBoardTab = '전체';
+        let boardCurrentPage = 1;
+        const postsPerPage = 10;
+        let isEditMode = false;
+                let activePost = null;
+        let currentCalDate = new Date();
+        let currentSelectedCalDate = '';
+
+        // 양력 주요 공휴일 (월-일)
+        const krHolidays = ["01-01", "03-01", "05-05", "06-06", "08-15", "10-03", "10-09", "12-25"];
+
+        // ================= [보안 유틸리티: XSS 방지 & 안전 URL] =================
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeUrl(url, fallback = '') {
+            if (!url) return fallback;
+            const trimmed = String(url).trim();
+            if (
+                trimmed.startsWith('/api/images/') ||
+                trimmed.startsWith('https://') ||
+                trimmed.startsWith('http://') ||
+                trimmed.startsWith('blob:') ||
+                trimmed.startsWith('data:image/')
+            ) {
+                return trimmed;
+            }
+            return fallback;
+        }
+
+        // ================= [이미지 고속 최적화: 클라이언트 자동 리사이징 & WebP 압축] =================
+        async function compressImageFile(file, { maxSize = 1440, quality = 0.82 } = {}) {
+            if (!file || !file.type || !file.type.startsWith('image/')) return file;
+            // 작은 GIF 애니메이션은 원본 유지
+            if (file.type === 'image/gif' && file.size < 3 * 1024 * 1024) return file;
+            // 이미 충분히 작은 WebP는 재압축 생략
+            if (file.type === 'image/webp' && file.size < 180 * 1024) return file;
+
+            try {
+                const bitmap = typeof createImageBitmap === 'function'
+                    ? await createImageBitmap(file)
+                    : await new Promise((resolve, reject) => {
+                        const img = new Image();
+                        const objUrl = URL.createObjectURL(file);
+                        img.onload = () => { URL.revokeObjectURL(objUrl); resolve(img); };
+                        img.onerror = (err) => { URL.revokeObjectURL(objUrl); reject(err); };
+                        img.src = objUrl;
+                    });
+
+                let w = bitmap.width;
+                let h = bitmap.height;
+                if (w > maxSize || h > maxSize) {
+                    const ratio = Math.min(maxSize / w, maxSize / h);
+                    w = Math.max(1, Math.round(w * ratio));
+                    h = Math.max(1, Math.round(h * ratio));
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(bitmap, 0, 0, w, h);
+                if (typeof bitmap.close === 'function') bitmap.close();
+
+                const toBlobAsync = (type, q) => new Promise((resolve) => canvas.toBlob(resolve, type, q));
+                let blob = await toBlobAsync('image/webp', quality);
+                let outMime = 'image/webp';
+                let outExt = 'webp';
+
+                if (!blob || blob.type !== 'image/webp') {
+                    blob = await toBlobAsync('image/jpeg', quality);
+                    outMime = 'image/jpeg';
+                    outExt = 'jpg';
+                }
+                if (!blob || blob.size >= file.size) return file;
+
+                const baseName = (file.name || 'photo').replace(/\.[^.]+$/, '');
+                return new File([blob], `${baseName}.${outExt}`, { type: outMime, lastModified: Date.now() });
+            } catch (err) {
+                return file;
+            }
+        }
+
+        // ================= [PC / 모바일 화면 모드 제어] =================
+        (function syncViewModeFromUrl() {
+            try {
+                const m = new URLSearchParams(location.search).get('mode');
+                if (m === 'auto' || m === 'mobile' || m === 'pc') {
+                    localStorage.setItem('couple_view_mode', m);
+                }
+            } catch (e) {}
+        })();
+        let currentViewMode = localStorage.getItem('couple_view_mode') || 'auto';
+
+        function applyViewMode(mode) {
+            currentViewMode = mode;
+            document.body.classList.remove('force-pc', 'force-mobile');
+            if (mode === 'pc') document.body.classList.add('force-pc');
+            if (mode === 'mobile') document.body.classList.add('force-mobile');
+
+            const quickBtn = document.getElementById('quickViewModeBtn');
+            if (quickBtn) {
+                if (mode === 'mobile') {
+                    quickBtn.innerHTML = '<i class="fa-solid fa-desktop"></i>';
+                    quickBtn.title = 'PC 버전으로 전환';
+                } else if (mode === 'pc') {
+                    quickBtn.innerHTML = '<i class="fa-solid fa-mobile-screen-button"></i>';
+                    quickBtn.title = '모바일 버전으로 전환';
+                } else {
+                    const isCurrentlyMobile = window.innerWidth < 992;
+                    quickBtn.innerHTML = isCurrentlyMobile
+                        ? '<i class="fa-solid fa-desktop"></i>'
+                        : '<i class="fa-solid fa-mobile-screen-button"></i>';
+                    quickBtn.title = isCurrentlyMobile ? 'PC 버전으로 전환' : '모바일 버전으로 전환';
+                }
+            }
+
+            ['Auto', 'Pc', 'Mobile'].forEach((k) => {
+                const btn = document.getElementById(`modeBtn${k}`);
+                if (btn) btn.classList.toggle('active', mode === k.toLowerCase());
+            });
+        }
+
+        function setViewMode(mode) {
+            localStorage.setItem('couple_view_mode', mode);
+            applyViewMode(mode);
+            const label = mode === 'pc' ? 'PC 버전' : mode === 'mobile' ? '모바일 버전' : '자동 반응형 모드';
+            showToast(`${label}으로 전환되었습니다.`);
+        }
+
+        function toggleViewModeQuick() {
+            const isMobileNow = document.body.classList.contains('force-mobile') ||
+                (!document.body.classList.contains('force-pc') && window.innerWidth < 992);
+            setViewMode(isMobileNow ? 'pc' : 'mobile');
+        }
+
+        // 확인 모달 핸들러 (삭제 / 쿠폰 사용 등 동적 텍스트·아이콘·색상 완벽 지원)
+        let confirmAction = null;
+        function showConfirm(
+            action,
+            title = '정말 삭제하시겠습니까?',
+            desc = '이 작업은 되돌릴 수 없습니다.',
+            btnText = '삭제하기',
+            btnColor = '#FC8181',
+            iconClass = 'fa-circle-exclamation'
+        ) {
+            confirmAction = action;
+            const titleEl = document.getElementById('confirmTitle');
+            const descEl = document.getElementById('confirmDesc');
+            const btnEl = document.getElementById('confirmBtn');
+            const iconEl = document.getElementById('confirmIcon');
+            if (titleEl) titleEl.innerText = title;
+            if (descEl) descEl.innerText = desc;
+            if (btnEl) {
+                btnEl.innerText = btnText;
+                btnEl.style.background = btnColor;
+            }
+            if (iconEl) {
+                iconEl.className = `fa-solid ${iconClass}`;
+                iconEl.style.color = btnColor;
+            }
+            showModal('confirmModal');
+        }
+        document.getElementById('confirmBtn').addEventListener('click', () => {
+            if (confirmAction) confirmAction();
+            hideModal('confirmModal');
+        });
+
+        function showAuthWall() {
+            const app = document.getElementById('app-container');
+            if (app) {
+                app.classList.remove('app-ready');
+                app.style.display = 'none';
+            }
+            const wall = document.getElementById('auth-wall');
+            if (wall) {
+                wall.style.display = 'flex';
+                wall.style.opacity = '1';
+            }
+        }
+
+        function showAppShell() {
+            const wall = document.getElementById('auth-wall');
+            if (wall) wall.style.display = 'none';
+            const app = document.getElementById('app-container');
+            if (app) {
+                app.style.display = '';
+                app.classList.add('app-ready');
+            }
+        }
+
+        // 초기화 진입점 (서버 HttpOnly 세션 쿠키 검증)
+        document.addEventListener('DOMContentLoaded', async () => {
+            // 테마, 다크모드, 화면 모드, PC 레이아웃 복원
+            const savedTheme = localStorage.getItem('couple_theme') || 'default';
+            if (savedTheme !== 'default') document.body.classList.add(`theme-${savedTheme}`);
+            applyDarkMode(localStorage.getItem('couple_dark_mode') === 'true', false);
+            applyViewMode(currentViewMode);
+            applyPcLayout(localStorage.getItem('couple_pc_layout') || 'default', false);
+            initLightboxSwipe();
+            initMobileSheetSwipeDismiss();
+
+            try {
+                user = JSON.parse(localStorage.getItem('couple_user') || 'null');
+            } catch (e) {
+                user = null;
+            }
+
+            // 서버 세션 유효성 확인 (/api/me)
+            let serverAuthenticated = false;
+            try {
+                const meRes = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
+                serverAuthenticated = meRes.ok;
+            } catch (e) {
+                serverAuthenticated = false;
+            }
+
+            if (!serverAuthenticated) {
+                localStorage.removeItem('couple_user');
+                user = null;
+                showAuthWall();
+                return;
+            }
+
+            if (user && user.fullName && user.fullName !== "우리") {
+                showAppShell();
+                initApp();
+            } else {
+                user = user || { username: 'ourlove', fullName: '우리' };
+                const wall = document.getElementById('auth-wall');
+                if (wall) wall.style.display = 'none';
+                showModal('authorSelectModal');
+            }
+        });
+
+        // 토스트 알림 헬퍼
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // ================= [인증 및 로그인 엔진] =================
+        async function submitLogin() {
+            const pwInput = document.getElementById('l_pw');
+            const pw = pwInput ? pwInput.value.trim() : '';
+            if (!pw) return showToast("비밀번호를 입력해주세요.");
+
+            showToast("암호 확인 중...");
+            try {
+                const res = await fetch('/api/login', { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify({ password: pw, pw: pw }) 
+                });
+                
+                if (res.ok) {
+                    user = await res.json(); 
+                    document.getElementById('auth-wall').style.opacity = '0';
+                    setTimeout(() => { 
+                        document.getElementById('auth-wall').style.display = 'none'; 
+                        showModal('authorSelectModal'); 
+                    }, 400);
+                } else { 
+                    let errMsg = "비밀번호가 올바르지 않습니다.";
+                    try {
+                        const d = await res.json(); 
+                        if (d && d.error) errMsg = d.error;
+                    } catch(e) {}
+                    showToast(errMsg); 
+                }
+            } catch(netErr) {
+                showToast("서버 연결에 실패했습니다. 네트워크 상태를 확인해주세요.");
+            }
+        }
+
+        function setAuthorName(name) {
+            user = user || { username: 'ourlove' };
+            user.fullName = name;
+            localStorage.setItem('couple_user', JSON.stringify(user));
+            hideModal('authorSelectModal');
+            showAppShell();
+            initApp();
+            updateSidebarProfile();
+            initFloatingHeartDrag();
+            showToast(`${name}님 환영합니다! 💖`);
+        }
+
+        async function handleLogout() {
+            try {
+                await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+            } catch (e) {}
+            localStorage.removeItem('couple_user');
+            location.reload();
+        }
+
+        // ================= [앱 초기화 및 타이머] =================
+
+        // ================= [PC 사이드바: 남자친구/여자친구 진입 시 상대방 애칭 및 사진 동적 전환] =================
+        function updateSidebarProfile() {
+            if (!user || !user.fullName) return;
+            const sideName = document.getElementById('sidebarUserName');
+            const sideAvatar = document.getElementById('sidebarAvatar');
+            const sideDday = document.getElementById('sidebarDdayText');
+            const sideCard = document.getElementById('sidebarProfileCard');
+
+            // 접속자 확인: 남자친구(효니/정효재) or 여자친구(히니/정희원)
+            const full = String(user.fullName || '').trim();
+            const isBoyfriend = (full === '효니' || full === '남자친구' || full.includes('효') || full.toLowerCase() === 'hyoni');
+            const isGirlfriend = (full === '히니' || full === '여자친구' || full.includes('히') || full.includes('희') || full.includes('여') || full.toLowerCase() === 'hini');
+
+            let partnerName = '우리와 함께';
+            let partnerPhoto = '';
+            let partnerDesc = '함께 만나는 중';
+            let targetPhotoKey = 'profile_1';
+
+            const defaultHiniImg = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop';
+            const defaultHyoniImg = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop';
+
+            if (isBoyfriend) {
+                // 남자친구로 접속 시 -> 여자친구의 애칭(히니)과 사진이 표시됨!
+                partnerName = '히니와 함께 💖';
+                partnerPhoto = siteSettings.profile_1 || defaultHiniImg;
+                partnerDesc = '소중한 내 여자친구 💕';
+                targetPhotoKey = 'profile_1'; // 클릭 시 여자친구 사진 변경
+            } else if (isGirlfriend) {
+                // 여자친구로 접속 시 -> 남자친구의 애칭(효니)과 사진이 표시됨!
+                partnerName = '효니와 함께 💖';
+                partnerPhoto = siteSettings.profile_2 || defaultHyoniImg;
+                partnerDesc = '든든한 내 남자친구 💖';
+                targetPhotoKey = 'profile_2'; // 클릭 시 남자친구 사진 변경
+            } else {
+                partnerName = `${full}와 함께 💖`;
+                partnerPhoto = siteSettings.profile_1 || siteSettings.profile_2 || defaultHiniImg;
+                partnerDesc = '함께 사랑하는 중 💕';
+                targetPhotoKey = 'profile_1';
+            }
+
+            if (sideName) sideName.innerText = partnerName;
+            if (sideAvatar && partnerPhoto) {
+                sideAvatar.onerror = () => {
+                    sideAvatar.onerror = null;
+                    sideAvatar.src = isGirlfriend ? defaultHyoniImg : defaultHiniImg;
+                };
+                sideAvatar.src = partnerPhoto;
+            }
+
+            if (sideDday) {
+                if (siteSettings.dday_date) {
+                    const start = new Date(siteSettings.dday_date);
+                    const now = new Date();
+                    start.setHours(0,0,0,0);
+                    now.setHours(0,0,0,0);
+                    const diffDays = Math.ceil((now - start) / (1000 * 60 * 60 * 24)) + 1;
+                    const ddayStr = diffDays > 0 ? `D+${diffDays}` : `D${diffDays}`;
+                    sideDday.innerText = `${ddayStr}일 · ${partnerDesc}`;
+                } else {
+                    sideDday.innerText = partnerDesc;
+                }
+            }
+
+            // 사이드바 카드를 클릭하면 상대방의 프로필 사진을 즉시 변경할 수 있도록 연결
+            if (sideCard) {
+                sideCard.onclick = () => triggerSiteImgUpload(targetPhotoKey);
+                sideCard.title = `클릭하여 ${partnerName} 사진 교체하기`;
+            }
+
+            // 상단 헤더 & 채팅창 헤더에 현재 로그인한 본인 프로필 표시
+            const myAvatarUrl = isBoyfriend
+                ? (siteSettings.profile_2 || defaultHyoniImg)
+                : (siteSettings.profile_1 || defaultHiniImg);
+            const myDisplayLabel = isBoyfriend ? '효니' : (isGirlfriend ? '히니' : full);
+            const hdrAvatar = document.getElementById('headerUserAvatar');
+            const hdrLabel = document.getElementById('headerUserLabel');
+            const chatMePill = document.getElementById('chatHeaderMePill');
+            if (hdrAvatar) {
+                hdrAvatar.onerror = () => {
+                    hdrAvatar.onerror = null;
+                    hdrAvatar.src = isBoyfriend ? defaultHyoniImg : defaultHiniImg;
+                };
+                hdrAvatar.src = myAvatarUrl;
+            }
+            if (hdrLabel) hdrLabel.innerText = myDisplayLabel;
+            if (chatMePill) chatMePill.innerText = `나: ${myDisplayLabel}`;
+        }
+
+        function initApp() {
+            startClock();
+            initPlannerDate();
+            registerServiceWorker();
+            updateNotifPermStatusUI();
+            loadBootstrapData();
+            startBannerSlider();
+            startNotificationPolling();
+            updateSidebarProfile();
+            
+            if (siteSettings.floating_heart_emoji) {
+                currentHeartEmoji = siteSettings.floating_heart_emoji;
+                const hIcon = document.getElementById('floatingHeartIcon');
+                if (hIcon) hIcon.innerText = currentHeartEmoji;
+            }
+            if (siteSettings.floating_heart_text) {
+                currentHeartText = siteSettings.floating_heart_text;
+                const hText = document.getElementById('floatingHeartText');
+                const hInput = document.getElementById('settingHeartText');
+                if (hText) hText.innerText = currentHeartText;
+                if (hInput) hInput.value = currentHeartText;
+            }
+
+            // 이전에 보고 있던 탭으로 자동 복원
+            const lastView = sessionStorage.getItem('couple_active_view') || 'home';
+            if (lastView !== 'home') {
+                const navLabelMap = {
+                    'home': '홈',
+                    'calendar': '캘린더',
+                    'planner': '플래너',
+                    'places': '장소·지도',
+                    'couple': '커플존',
+                    'board': '스토리'
+                };
+                const label = navLabelMap[lastView] || '홈';
+                const navBtn = Array.from(document.querySelectorAll('.nav-item')).find(n => n.innerText.includes(label));
+                switchView(lastView, navBtn);
+            }
+        }
+
+        function startClock() {
+            const updateClock = () => {
+                const now = new Date();
+                const days = ['일', '월', '화', '수', '목', '금', '토'];
+                const isNarrow = window.innerWidth < 430 || document.body.classList.contains('force-mobile');
+                const formatted = isNarrow
+                    ? `${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}(${days[now.getDay()]})`
+                    : `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')} (${days[now.getDay()]})`;
+                const clockEl = document.getElementById('top-clock');
+                if (clockEl) clockEl.innerText = formatted;
+            };
+            updateClock();
+            setInterval(updateClock, 30000);
+            window.addEventListener('resize', updateClock);
+        }
+
+        // 뷰 전환 (홈 / 캘린더 / 스토리)
+        function switchView(viewId, btnElement) {
+            currentView = viewId;
+            sessionStorage.setItem('couple_active_view', viewId);
+
+            document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('active'));
+            if (btnElement) {
+                btnElement.classList.add('active');
+            } else {
+                const navLabelMap = {
+                    'home': '홈',
+                    'calendar': '캘린더',
+                    'planner': '플래너',
+                    'places': '장소·지도',
+                    'couple': '커플존',
+                    'board': '스토리'
+                };
+                const label = navLabelMap[viewId] || '홈';
+                const targetNav = Array.from(document.querySelectorAll('.nav-item')).find(n => n.innerText.includes(label));
+                if (targetNav) targetNav.classList.add('active');
+            }
+            
+            const target = document.getElementById(`view-${viewId}`);
+            const currentActive = document.querySelector('.view-section.active');
+            if (currentActive && currentActive !== target) {
+                currentActive.classList.add('view-leaving');
+                setTimeout(() => {
+                    currentActive.classList.remove('active', 'view-leaving');
+                    if (target) {
+                        target.classList.add('active', 'view-entering');
+                        requestAnimationFrame(() => {
+                            void target.offsetWidth;
+                            target.classList.remove('view-entering');
+                        });
+                    }
+                }, 130);
+            } else if (target) {
+                document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active', 'view-leaving'));
+                target.classList.add('active', 'view-entering');
+                requestAnimationFrame(() => {
+                    void target.offsetWidth;
+                    target.classList.remove('view-entering');
+                });
+            }
+
+            if (viewId === 'home') {
+                renderHomeUpcomingSchedule();
+                renderHomePlannerSummary();
+                renderHomePlacesSummary();
+                renderHomeQaSummary();
+                renderHomeCouponSummary();
+            }
+            if (viewId === 'calendar') renderCalendar();
+            if (viewId === 'board') renderBoardList();
+            if (viewId === 'planner') renderPlannerView();
+            if (viewId === 'places') renderPlacesList();
+            if (viewId === 'couple') renderCoupleView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // FAB 클릭 시 분기 (요구사항: 캘린더에선 해당 날짜, 그 외엔 오늘 날짜)
+        function handleFabClick() {
+            if (currentView === 'calendar' && currentSelectedCalDate) {
+                openWriteModal('일정', currentSelectedCalDate);
+            } else {
+                const todayStr = new Date().toISOString().split('T')[0];
+                openWriteModal('일상', todayStr);
+            }
+        }
+
+        // 사생활 보호 모드 제거 (통합 단일 메뉴 시스템 적용)
+
+        // 화면 편집 모드 토글
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            const btn = document.getElementById('editToggleBtn');
+            document.body.classList.toggle('edit-mode', isEditMode);
+            if (btn) btn.classList.toggle('active', isEditMode);
+            showToast(isEditMode ? "편집 모드가 활성화되었습니다." : "편집 모드가 종료되었습니다.");
+        }
+
+        // 테마 컬러 변경
+        function setTheme(themeName, el) {
+            document.body.classList.remove('theme-green', 'theme-lavender', 'theme-blue');
+            if (themeName !== 'default') {
+                document.body.classList.add(`theme-${themeName}`);
+            }
+            localStorage.setItem('couple_theme', themeName);
+            document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+            if (el) el.classList.add('active');
+            showToast("테마 색상이 변경되었습니다. ✨");
+        }
+
+        // ================= [배너 슬라이더 & 다중 사진 & 일시정지 & 네모 비율 제어] =================
+        let currentSlide = 0;
+        let isBannerPaused = false;
+        let bannerIntervalTimer = null;
+        let bannerImagesList = [];
+        let currentBannerRatio = localStorage.getItem('couple_banner_ratio') || 'rect';
+
+        function initBannerSlider() {
+            // 1. 배너 이미지 목록 로드
+            try {
+                if (siteSettings.banner_images) {
+                    bannerImagesList = JSON.parse(siteSettings.banner_images);
+                }
+            } catch(e) {}
+
+            if (!Array.isArray(bannerImagesList) || bannerImagesList.length === 0) {
+                bannerImagesList = [
+                    siteSettings.banner_1 || 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?q=80&w=1000&auto=format&fit=crop',
+                    siteSettings.banner_2 || 'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?q=80&w=1000&auto=format&fit=crop'
+                ].filter(Boolean);
+            }
+
+            // 2. 배너 비율 복원 (네모 or 직사각형)
+            applyBannerRatioClass(currentBannerRatio);
+
+            renderBannerImages();
+            startBannerSlider();
+            renderSettingBannerThumbs();
+        }
+
+        function applyBannerRatioClass(ratio) {
+            const wrap = document.getElementById('bannerWrap');
+            if (!wrap) return;
+            wrap.classList.remove('banner-square', 'banner-rect');
+            if (ratio === 'square') {
+                wrap.classList.add('banner-square');
+            } else {
+                wrap.classList.add('banner-rect');
+            }
+
+            const btnRect = document.getElementById('btnBannerRatioRect');
+            const btnSquare = document.getElementById('btnBannerRatioSquare');
+            if (btnRect && btnSquare) {
+                if (ratio === 'square') {
+                    btnSquare.style.background = 'var(--primary-light)';
+                    btnSquare.style.color = 'var(--primary)';
+                    btnSquare.style.borderColor = 'var(--primary)';
+                    btnRect.style.background = '#F8FAFD';
+                    btnRect.style.color = 'var(--text-main)';
+                    btnRect.style.borderColor = 'var(--border-light)';
+                } else {
+                    btnRect.style.background = 'var(--primary-light)';
+                    btnRect.style.color = 'var(--primary)';
+                    btnRect.style.borderColor = 'var(--primary)';
+                    btnSquare.style.background = '#F8FAFD';
+                    btnSquare.style.color = 'var(--text-main)';
+                    btnSquare.style.borderColor = 'var(--border-light)';
+                }
+            }
+        }
+
+        function setBannerRatio(ratio) {
+            currentBannerRatio = ratio;
+            localStorage.setItem('couple_banner_ratio', ratio);
+            applyBannerRatioClass(ratio);
+            showToast(ratio === 'square' ? "배너가 정사각 네모(1:1) 비율로 설정되었습니다." : "배너가 와이드 직사각형 비율로 설정되었습니다.");
+        }
+
+        function renderBannerImages() {
+            const track = document.getElementById('slideTrack');
+            const counter = document.getElementById('bannerCounterChip');
+            if (!track) return;
+
+            if (currentSlide >= bannerImagesList.length) currentSlide = 0;
+
+            track.innerHTML = bannerImagesList.map((url, idx) => `
+                <img src="${safeUrl(url)}" class="banner-img ${idx === currentSlide ? 'active' : ''}" alt="메인 배경 사진 ${idx + 1}" decoding="async" ${idx === currentSlide ? 'fetchpriority="high"' : 'loading="lazy"'}>
+            `).join('');
+
+            if (counter) {
+                counter.innerText = `${currentSlide + 1} / ${bannerImagesList.length}`;
+            }
+        }
+
+        function nextBannerSlide(e) {
+            if (e) e.stopPropagation();
+            if (bannerImagesList.length <= 1) return;
+            currentSlide = (currentSlide + 1) % bannerImagesList.length;
+            updateBannerSlideView();
+        }
+
+        function prevBannerSlide(e) {
+            if (e) e.stopPropagation();
+            if (bannerImagesList.length <= 1) return;
+            currentSlide = (currentSlide - 1 + bannerImagesList.length) % bannerImagesList.length;
+            updateBannerSlideView();
+        }
+
+        function updateBannerSlideView() {
+            const banners = document.querySelectorAll('#slideTrack .banner-img');
+            banners.forEach((b, idx) => b.classList.toggle('active', idx === currentSlide));
+            const counter = document.getElementById('bannerCounterChip');
+            if (counter) counter.innerText = `${currentSlide + 1} / ${bannerImagesList.length}`;
+        }
+
+        function toggleBannerAutoSlide() {
+            isBannerPaused = !isBannerPaused;
+            const btn = document.getElementById('bannerPlayPauseBtn');
+            if (btn) {
+                btn.innerHTML = isBannerPaused ? '<i class="fa-solid fa-play"></i>' : '<i class="fa-solid fa-pause"></i>';
+                btn.title = isBannerPaused ? '자동 슬라이드 재생' : '자동 슬라이드 일시정지';
+            }
+            showToast(isBannerPaused ? "배너 넘어가기가 일시정지되었습니다." : "배너 자동 넘어가기가 시작되었습니다.");
+        }
+
+        function startBannerSlider() {
+            if (bannerIntervalTimer) clearInterval(bannerIntervalTimer);
+            bannerIntervalTimer = setInterval(() => {
+                if (!isBannerPaused && bannerImagesList.length > 1) {
+                    nextBannerSlide();
+                }
+            }, 6500);
+        }
+
+        // 새 배너 사진 추가 업로드 창 열기
+        function openBannerUploadDialog() {
+            currentImgKey = 'banner_add';
+            const input = document.getElementById('siteImgFileInput');
+            if (input) input.click();
+        }
+
+        function renderSettingBannerThumbs() {
+            const listEl = document.getElementById('settingBannerThumbsList');
+            const countEl = document.getElementById('settingBannerCount');
+            if (countEl) countEl.innerText = bannerImagesList.length;
+            if (!listEl) return;
+
+            if (bannerImagesList.length === 0) {
+                listEl.innerHTML = `<span style="font-size:0.85rem; color:var(--text-muted);">등록된 배너 사진이 없습니다.</span>`;
+                return;
+            }
+
+            listEl.innerHTML = bannerImagesList.map((url, idx) => `
+                <div style="position:relative; width:72px; height:72px; border-radius:10px; overflow:hidden; border:2px solid var(--border-light); flex-shrink:0;">
+                    <img src="${url}" style="width:100%; height:100%; object-fit:cover;">
+                    <button type="button" onclick="deleteBannerImage(${idx})" title="이 사진 삭제" style="position:absolute; top:2px; right:2px; background:rgba(0,0,0,0.6); color:white; border:none; border-radius:50%; width:20px; height:20px; display:flex; align-items:center; justify-content:center; font-size:0.7rem; cursor:pointer;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                    <span style="position:absolute; bottom:2px; left:2px; background:rgba(0,0,0,0.6); color:white; font-size:0.65rem; padding:1px 5px; border-radius:4px; font-weight:800;">${idx+1}</span>
+                </div>
+            `).join('');
+        }
+
+        async function deleteBannerImage(idx) {
+            if (bannerImagesList.length <= 1) {
+                return showToast("배너 사진은 최소 1장 이상 유지되어야 합니다.");
+            }
+            showConfirm(async () => {
+                bannerImagesList.splice(idx, 1);
+                if (currentSlide >= bannerImagesList.length) currentSlide = 0;
+                renderBannerImages();
+                renderSettingBannerThumbs();
+                await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ key: 'banner_images', value: JSON.stringify(bannerImagesList) })
+                });
+                showToast("배너 사진이 삭제되었습니다.");
+            });
+        }
+
+        // ================= [Z-Stack Layer Dismiss Engine] =================
+        // 요구사항: 빈 공간 클릭 시 최상위 팝업만 닫혀야 하며, 아래 캘린더 슬라이드가 전부 닫히지 않도록 엄격 분리!
+        const _modalHideTimers = {};
+        function showModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (_modalHideTimers[id]) { clearTimeout(_modalHideTimers[id]); delete _modalHideTimers[id]; }
+            el.classList.remove('is-leaving');
+            const sheet = el.querySelector('.modal-content');
+            if (sheet) { sheet.style.transform = ''; sheet.style.transition = ''; }
+            el.style.display = 'flex';
+            requestAnimationFrame(() => {
+                void el.offsetWidth;
+                el.classList.add('active');
+            });
+        }
+
+        function hideModal(id) {
+            const el = document.getElementById(id);
+            if (!el || el.style.display === 'none') return;
+            if (_modalHideTimers[id]) clearTimeout(_modalHideTimers[id]);
+            el.classList.add('is-leaving');
+            el.classList.remove('active');
+            const finish = () => {
+                if (!el.classList.contains('active')) {
+                    el.style.display = 'none';
+                    el.classList.remove('is-leaving');
+                    const sheet = el.querySelector('.modal-content');
+                    if (sheet) { sheet.style.transform = ''; sheet.style.transition = ''; }
+                }
+                delete _modalHideTimers[id];
+            };
+            _modalHideTimers[id] = setTimeout(finish, 260);
+        }
+
+        let lightboxImages = [];
+        let lightboxIdx = 0;
+
+        function updateLightboxView() {
+            const img = document.getElementById('lightboxImg');
+            const counter = document.getElementById('lightboxCounter');
+            const prevBtn = document.getElementById('lightboxPrev');
+            const nextBtn = document.getElementById('lightboxNext');
+            const currentUrl = lightboxImages[lightboxIdx] || '';
+            if (img && currentUrl) img.src = safeUrl(currentUrl);
+            const multi = lightboxImages.length > 1;
+            if (counter) {
+                counter.style.display = multi ? 'inline-flex' : 'none';
+                counter.innerText = `${lightboxIdx + 1} / ${lightboxImages.length}`;
+            }
+            if (prevBtn) prevBtn.style.display = multi ? 'flex' : 'none';
+            if (nextBtn) nextBtn.style.display = multi ? 'flex' : 'none';
+        }
+
+        function openLightbox(url, list = null, idx = 0) {
+            lightboxImages = Array.isArray(list) && list.length > 0 ? list : (url ? [url] : []);
+            lightboxIdx = Math.max(0, Math.min(idx, lightboxImages.length - 1));
+            updateLightboxView();
+            const box = document.getElementById('lightbox');
+            if (!box) return;
+            box.style.display = 'flex';
+            box.classList.add('active');
+            setTimeout(() => box.style.opacity = '1', 10);
+        }
+
+        function openPostLightbox(postId, idx = 0) {
+            const p = (postsData || []).find(item => Number(item.id) === Number(postId));
+            const list = p ? parseImageUrls(p.image_url) : [];
+            if (list.length > 0) openLightbox(list[idx] || list[0], list, idx);
+        }
+
+        function moveLightbox(dir, e) {
+            if (e) e.stopPropagation();
+            if (lightboxImages.length <= 1) return;
+            lightboxIdx = (lightboxIdx + dir + lightboxImages.length) % lightboxImages.length;
+            updateLightboxView();
+        }
+
+        function downloadLightboxImage(e) {
+            if (e) e.stopPropagation();
+            const url = lightboxImages[lightboxIdx];
+            if (!url) return;
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `our-story-photo-${Date.now()}.webp`;
+            a.target = '_blank';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast('사진 다운로드를 시작합니다 📸');
+        }
+
+        function closeLightbox() {
+            const box = document.getElementById('lightbox');
+            if (!box) return;
+            box.style.opacity = '0';
+            box.classList.remove('active');
+            setTimeout(() => { if (!box.classList.contains('active')) box.style.display = 'none'; }, 300);
+        }
+
+        // 글로벌 클릭 이벤트 핸들러: 정밀 독립 레이어 디스미스 엔진
+        // [해결]: 게시글 상세 모달(detailModal) 등 팝업의 바깥 빈 영역을 눌렀을 때
+        // 오직 해당 모달만 닫히고, 아래에 열려있는 캘린더 슬라이드 패널(그 날의 일정 목록)은 절대 닫히지 않고 그대로 유지됩니다.
+        document.addEventListener('click', (e) => {
+            // 1. 클릭한 대상이 활성화된 모달의 어두운 배경(.modal-overlay)인 경우
+            if (e.target && e.target.classList.contains('modal-overlay') && e.target.classList.contains('active')) {
+                // authorSelectModal은 프로필 필수 선택창이므로 바깥 클릭 닫기 제외
+                if (e.target.id !== 'authorSelectModal') {
+                    hideModal(e.target.id);
+                    // 상세 모달만 닫고 이벤트 전파를 즉시 중단하여 아래 캘린더 패널 보존!
+                    e.stopPropagation();
+                    return;
+                }
+            }
+
+            // 2. 모달 내부(.modal-content)를 클릭한 경우에도 외부로 이벤트 전파 차단
+            if (e.target && e.target.closest('.modal-content')) {
+                return;
+            }
+
+            // 3. 캘린더 슬라이드 패널은 빈 공간 터치로 제멋대로 닫히지 않고,
+            // 오직 슬라이드 상단의 접기 버튼(^), 동일 날짜 셀 재클릭(토글), 또는 다른 날짜 탭 시에만 단정하게 제어됩니다.
+        });
+
+        // 전역 단축키: Ctrl+K (커맨드 팔레트), 라이트박스 ←/→, ESC 순차 닫기
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                const cmdEl = document.getElementById('cmdPaletteModal');
+                if (cmdEl && cmdEl.classList.contains('active')) closeCmdPalette();
+                else openCmdPalette();
+                return;
+            }
+            const lb = document.getElementById('lightbox');
+            if (lb && lb.classList.contains('active')) {
+                if (e.key === 'ArrowLeft') { e.preventDefault(); moveLightbox(-1); return; }
+                if (e.key === 'ArrowRight') { e.preventDefault(); moveLightbox(1); return; }
+                if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); return; }
+            }
+            if (e.key === 'Escape') {
+                const activeModals = Array.from(document.querySelectorAll('.modal-overlay.active')).filter(
+                    m => !(m.id === 'chatModal' && document.body.classList.contains('pc-layout-split'))
+                );
+                if (activeModals.length > 0) {
+                    const topModal = activeModals[activeModals.length - 1];
+                    if (topModal.id !== 'authorSelectModal') {
+                        if (topModal.id === 'chatModal') closeChatModal();
+                        else hideModal(topModal.id);
+                    }
+                } else {
+                    closeCalSlidePanel();
+                }
+            }
+        });
+
+        // ================= [설정 로드 & D-Day 기념일 계산] =================
+        function applySettingsToUI() {
+            initBannerSlider();
+            if (siteSettings.profile_1) document.getElementById('profile1').src = siteSettings.profile_1;
+            if (siteSettings.profile_2) document.getElementById('profile2').src = siteSettings.profile_2;
+
+            const names = siteSettings.couple_names || "정희원 & 정효재";
+            document.getElementById('coupleNamesText').innerText = names;
+            document.getElementById('settingNames').value = names;
+
+            if (siteSettings.dday_date) {
+                document.getElementById('settingDday').value = siteSettings.dday_date;
+                calculateDday(siteSettings.dday_date);
+            }
+
+            const ntfyInput = document.getElementById('settingNtfyTopic');
+            if (ntfyInput) ntfyInput.value = siteSettings.push_ntfy_topic || '';
+            const ntfyHyoni = document.getElementById('settingNtfyTopicHyoni');
+            if (ntfyHyoni) ntfyHyoni.value = siteSettings.push_ntfy_topic_hyoni || '';
+            const ntfyHini = document.getElementById('settingNtfyTopicHini');
+            if (ntfyHini) ntfyHini.value = siteSettings.push_ntfy_topic_hini || '';
+
+            try { timelineData = siteSettings.timeline_data ? JSON.parse(siteSettings.timeline_data) : []; } catch(e){}
+            try { bucketData = siteSettings.bucket_list ? JSON.parse(siteSettings.bucket_list) : []; } catch(e){}
+            renderTimeline();
+            renderBucketList();
+            previewAnniversaries();
+            updateSidebarProfile();
+            if (siteSettings.floating_heart_emoji) {
+                currentHeartEmoji = siteSettings.floating_heart_emoji;
+                const hIcon = document.getElementById('floatingHeartIcon');
+                if (hIcon) hIcon.innerText = currentHeartEmoji;
+            }
+            if (siteSettings.floating_heart_text) {
+                currentHeartText = siteSettings.floating_heart_text;
+                const hText = document.getElementById('floatingHeartText');
+                const hInput = document.getElementById('settingHeartText');
+                if (hText) hText.innerText = currentHeartText;
+                if (hInput) hInput.value = currentHeartText;
+            }
+        }
+
+        async function loadSettings() {
+            try {
+                const res = await fetch('/api/settings', { cache: 'no-store' });
+                if (!res.ok) return;
+                siteSettings = await res.json();
+                applySettingsToUI();
+            } catch(e) {}
+        }
+
+        // [v2 성능 최적화] 초기 7개 API 호출을 단 1회 /api/bootstrap 배치 요청으로 통합
+        async function loadBootstrapData() {
+            const targetDate = currentPlannerDate || getFormattedDate(new Date());
+            try {
+                const res = await fetch(`/api/bootstrap?date=${encodeURIComponent(targetDate)}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error('bootstrap_failed');
+                const data = await res.json();
+
+                if (data.settings && typeof data.settings === 'object') {
+                    siteSettings = data.settings;
+                    applySettingsToUI();
+                }
+                if (Array.isArray(data.posts)) postsData = data.posts;
+                if (Array.isArray(data.comments)) commentsData = data.comments;
+                if (document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
+                if (document.getElementById('view-board').classList.contains('active')) renderBoardList();
+                renderHomeUpcomingSchedule();
+                if (postsData.length > 0) localStorage.setItem('last_post_id', postsData[0].id);
+                checkUpcomingSchedule();
+
+                if (data.todayPlan && data.todayPlan.plan_date) {
+                    plannerData[targetDate] = {
+                        plan_date: data.todayPlan.plan_date,
+                        title: data.todayPlan.title || `${targetDate} 데이트 계획`,
+                        timetable: typeof data.todayPlan.timetable_json === 'string' ? JSON.parse(data.todayPlan.timetable_json || '[]') : (data.todayPlan.timetable || []),
+                        packing_items: typeof data.todayPlan.packing_items_json === 'string' ? JSON.parse(data.todayPlan.packing_items_json || '[]') : (data.todayPlan.packing_items || []),
+                        notes: data.todayPlan.notes || ''
+                    };
+                }
+                renderPlannerView();
+
+                if (Array.isArray(data.places)) placesData = data.places;
+                renderPlacesList();
+                renderHomePlacesSummary();
+
+                if (Array.isArray(data.questions)) questionsData = data.questions;
+                renderQuestionsList();
+                renderHomeQaSummary();
+
+                if (Array.isArray(data.coupons)) couponsData = data.coupons;
+                renderCouponsList();
+                renderHomeCouponSummary();
+
+                if (Array.isArray(data.capsules)) capsulesData = data.capsules;
+                renderCapsulesList();
+                renderMoodWidgets();
+
+                if (data.chatReadState && typeof data.chatReadState === 'object') {
+                    chatReadState = data.chatReadState;
+                }
+                if (Array.isArray(data.chats)) {
+                    chatMessages = data.chats;
+                    const lastChat = chatMessages[chatMessages.length - 1];
+                    const lastReadId = parseInt(localStorage.getItem('last_read_chat_id') || '0', 10);
+                    if (lastChat && lastReadId > 0) {
+                        const myName = (user && user.fullName) ? user.fullName : '';
+                        unreadChatCount = chatMessages.filter(m => m.id > lastReadId && m.sender !== myName && !m.is_deleted).length;
+                    } else if (lastChat) {
+                        localStorage.setItem('last_read_chat_id', String(lastChat.id));
+                        unreadChatCount = 0;
+                    }
+                    updateChatUnreadBadge();
+                }
+                if (document.body.classList.contains('pc-layout-split') && window.innerWidth >= 1024 && !document.body.classList.contains('force-mobile')) {
+                    renderChatMessages();
+                }
+                handleDeepLinkUrl(window.location.href);
+            } catch (e) {
+                // 구버전 서버 호환용 폴백
+                loadSettings();
+                loadPosts();
+                loadPlannerData();
+                loadPlacesData();
+                loadQuestionsData();
+                loadCouponsData();
+                loadChatMessages(0);
+            }
+        }
+
+        function calculateDday(dateStr) {
+            const start = new Date(dateStr);
+            const now = new Date();
+            start.setHours(0,0,0,0);
+            now.setHours(0,0,0,0);
+            const diffDays = Math.ceil((now - start) / (1000 * 60 * 60 * 24)) + 1;
+            const text = diffDays > 0 ? `D+${diffDays}` : `D${diffDays}`;
+            document.getElementById('ddayText').innerText = text;
+            const sideDday = document.getElementById('sidebarDdayText');
+            if (sideDday) sideDday.innerText = `${text} 만나는 중`;
+        }
+
+        // 다가오는 기념일 자동 계산 함수
+        function previewAnniversaries() {
+            const dateStr = document.getElementById('settingDday').value;
+            if (!dateStr) return;
+            const start = new Date(dateStr);
+            const now = new Date();
+            start.setHours(0,0,0,0);
+            now.setHours(0,0,0,0);
+
+            const targets = [
+                { title: '100일', days: 100 },
+                { title: '200일', days: 200 },
+                { title: '300일', days: 300 },
+                { title: '1주년 (365일)', days: 365 },
+                { title: '500일', days: 500 },
+                { title: '2주년 (730일)', days: 730 },
+                { title: '1000일', days: 1000 }
+            ];
+
+            const wrap = document.getElementById('anniversaryListWrap');
+            if (!wrap) return;
+
+            wrap.innerHTML = targets.map(item => {
+                const targetDate = new Date(start.getTime() + (item.days - 1) * 24 * 60 * 60 * 1000);
+                const diff = Math.ceil((targetDate - now) / (1000 * 60 * 60 * 24));
+                const dateFmt = `${targetDate.getFullYear()}.${String(targetDate.getMonth()+1).padStart(2,'0')}.${String(targetDate.getDate()).padStart(2,'0')}`;
+                const diffTxt = diff === 0 ? '오늘!' : (diff > 0 ? `D-${diff}` : `D+${Math.abs(diff)}`);
+                const color = diff >= 0 && diff <= 30 ? 'var(--primary)' : 'var(--text-muted)';
+                return `
+                    <div class="anniversary-item">
+                        <span><b style="color:var(--text-main);">${item.title}</b> (${dateFmt})</span>
+                        <span class="anniversary-days" style="color:${color};">${diffTxt}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function saveSettings() {
+            const dday = document.getElementById('settingDday').value;
+            const names = document.getElementById('settingNames').value.trim();
+            await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key:'dday_date', value:dday}) });
+            await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key:'couple_names', value:names}) });
+            hideModal('settingsModal');
+            loadSettings();
+            showToast("설정이 저장되었습니다. ✨");
+        }
+
+        // 백업 데이터 내보내기 (JSON 파일 다운로드)
+        function exportDataBackup() {
+            const backupPayload = {
+                siteSettings,
+                postsData,
+                commentsData,
+                exportedAt: new Date().toISOString()
+            };
+            const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Our_Story_Backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("백업 파일이 생성되어 다운로드되었습니다.");
+        }
+
+        // ================= [타임라인(역사) 로직] =================
+        function renderTimeline() {
+            timelineData.sort((a,b) => new Date(b.date) - new Date(a.date));
+            document.getElementById('timelineList').innerHTML = timelineData.map((t, idx) => `
+                <div class="tl-item">
+                    <div class="tl-line"></div>
+                    <div class="tl-dot"></div>
+                    <div class="tl-content">
+                        <div class="tl-date">
+                            <span>${t.date}</span>
+                            <button class="edit-mode-only-inline btn-close" style="font-size: 0.95rem; width: 24px; height: 24px;" onclick="deleteTimelineItem(${idx})" title="삭제"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="tl-desc">${escapeHtml(t.desc)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function addTimelineItem() {
+            const date = document.getElementById('tlDate').value;
+            const desc = document.getElementById('tlDesc').value.trim();
+            if (!date || !desc) return showToast('날짜와 내용을 모두 입력해주세요.');
+            timelineData.push({date, desc});
+            await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key:'timeline_data', value:JSON.stringify(timelineData)}) });
+            hideModal('addTimelineModal');
+            document.getElementById('tlDate').value = '';
+            document.getElementById('tlDesc').value = '';
+            renderTimeline();
+            showToast("우리의 새로운 역사가 추가되었습니다! 🎈");
+        }
+
+        function deleteTimelineItem(idx) {
+            showConfirm(async () => {
+                timelineData.splice(idx, 1);
+                await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key:'timeline_data', value:JSON.stringify(timelineData)}) });
+                renderTimeline();
+                showToast("삭제되었습니다.");
+            });
+        }
+
+        // ================= [버킷리스트 로직 (미니멀 체크 & 숨김 액션)] =================
+        function renderBucketList() {
+            const wrap = document.getElementById('bucketListWrap');
+            if (bucketData.length === 0) {
+                wrap.innerHTML = '<div style="color:var(--text-muted); text-align:center; padding:20px 0; font-weight:600;">함께 하고 싶은 버킷리스트를 추가해보세요! 🌟</div>';
+                updateBucketProgress(0, 0);
+                return;
+            }
+
+            const doneCount = bucketData.filter(b => b.done).length;
+            updateBucketProgress(doneCount, bucketData.length);
+
+            wrap.innerHTML = bucketData.map((b, idx) => `
+                <div class="bucket-item ${b.done ? 'done' : ''}">
+                    <div class="bucket-left" onclick="toggleBucket(${idx})">
+                        <div class="bucket-custom-check">
+                            ${b.done ? '<i class="fa-solid fa-check"></i>' : ''}
+                        </div>
+                        <span class="bucket-text">${escapeHtml(b.title)}</span>
+                    </div>
+                    <div class="bucket-actions">
+                        <button class="bucket-del-btn" onclick="deleteBucket(${idx})" title="삭제"><i class="fa-regular fa-trash-can"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateBucketProgress(done, total) {
+            const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+            const pBar = document.getElementById('bucketProgressBar');
+            const pTxt = document.getElementById('bucketPercent');
+            const sTxt = document.getElementById('bucketStatsText');
+            if (pBar) pBar.style.width = `${percent}%`;
+            if (pTxt) pTxt.innerText = `${percent}%`;
+            if (sTxt) sTxt.innerText = `${done}개 완료 / 총 ${total}개`;
+        }
+
+        async function addBucketItem() {
+            const input = document.getElementById('bucketTitle');
+            const title = input.value.trim();
+            if (!title) return;
+            bucketData.push({ title, done: false });
+            await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key:'bucket_list', value:JSON.stringify(bucketData)}) });
+            hideModal('addBucketModal');
+            input.value = '';
+            renderBucketList();
+            showToast("버킷리스트에 추가되었습니다! 🎉");
+        }
+
+        async function toggleBucket(idx) {
+            bucketData[idx].done = !bucketData[idx].done;
+            await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key:'bucket_list', value:JSON.stringify(bucketData)}) });
+            renderBucketList();
+            if (bucketData[idx].done) showToast("소중한 목표를 달성했어요! 축하해요! 🥳");
+        }
+
+        function deleteBucket(idx) {
+            showConfirm(async () => {
+                bucketData.splice(idx, 1);
+                await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key:'bucket_list', value:JSON.stringify(bucketData)}) });
+                renderBucketList();
+                showToast("버킷리스트가 삭제되었습니다.");
+            });
+        }
+
+        // ================= [관리자 사진 업로드 (R2)] =================
+        let currentImgKey = '';
+        function triggerSiteImgUpload(key) {
+            currentImgKey = key;
+            document.getElementById('siteImgFileInput').click();
+        }
+        async function handleSiteImgSelected(e) {
+            const rawFile = e.target.files[0];
+            if (!rawFile || !currentImgKey) return;
+            const targetKey = currentImgKey;
+
+            showToast("사진 최적화 및 업로드 중...");
+            const isBanner = targetKey === 'banner_add' || targetKey.startsWith('banner');
+            const compressed = await compressImageFile(rawFile, {
+                maxSize: isBanner ? 1600 : 512,
+                quality: isBanner ? 0.85 : 0.84
+            });
+
+            // 0ms 즉시 미리보기 (Optimistic UI)
+            const previewUrl = URL.createObjectURL(compressed);
+            const targetImgEl = targetKey === 'profile_1'
+                ? document.getElementById('profile1')
+                : targetKey === 'profile_2'
+                    ? document.getElementById('profile2')
+                    : null;
+            if (targetImgEl) {
+                targetImgEl.src = previewUrl;
+                targetImgEl.classList.add('img-uploading');
+            }
+
+            const fd = new FormData();
+            fd.append('key', targetKey);
+            fd.append('image', compressed);
+            try {
+                const res = await fetch('/api/admin/site-image', { method: 'POST', body: fd });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (targetKey === 'banner_add' && data && data.imageUrl) {
+                        bannerImagesList.push(data.imageUrl);
+                        currentSlide = bannerImagesList.length - 1;
+                        renderBannerImages();
+                        renderSettingBannerThumbs();
+                        await fetch('/api/settings', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ key: 'banner_images', value: JSON.stringify(bannerImagesList) })
+                        });
+                        showToast("새로운 배너 사진이 빠르게 등록되었습니다! 🖼️");
+                    } else if (data && data.imageUrl) {
+                        siteSettings[targetKey] = data.imageUrl;
+                        if (targetImgEl) targetImgEl.src = data.imageUrl;
+                        updateSidebarProfile();
+                        showToast("사진이 즉시 변경되었습니다! ✨");
+                    }
+                } else {
+                    const errData = await res.json().catch(() => ({}));
+                    showToast(errData.error || '업로드에 실패했습니다.');
+                    if (targetImgEl && siteSettings[targetKey]) targetImgEl.src = siteSettings[targetKey];
+                }
+            } catch (err) {
+                showToast('네트워크 오류로 업로드에 실패했습니다.');
+                if (targetImgEl && siteSettings[targetKey]) targetImgEl.src = siteSettings[targetKey];
+            } finally {
+                if (targetImgEl) targetImgEl.classList.remove('img-uploading');
+                URL.revokeObjectURL(previewUrl);
+                e.target.value = ''; // 동일 파일 재선택 가능하도록 초기화
+            }
+        }
+
+        // ================= [캘린더 렌더링 & 슬라이드 인라인 패널] =================
+        function renderCalendar() {
+            const year = currentCalDate.getFullYear();
+            const month = currentCalDate.getMonth();
+            document.getElementById('cal-month-year').innerText = `${year}. ${String(month + 1).padStart(2, '0')}`;
+            
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const grid = document.getElementById('calendar-days');
+            
+            const daysArr = ['일', '월', '화', '수', '목', '금', '토'];
+            let html = daysArr.map((d, i) => `<div class="cal-day-name" style="${i === 0 ? 'color:#FC8181' : (i === 6 ? 'color:#63B3ED' : '')}">${d}</div>`).join('');
+            const todayStr = new Date().toISOString().split('T')[0];
+
+            for (let i = 0; i < firstDay; i++) {
+                html += `<div class="cal-cell empty"></div>`;
+            }
+            
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dateMD = `${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dayOfWeek = new Date(year, month, d).getDay();
+                
+                const isHoliday = krHolidays.includes(dateMD) || dayOfWeek === 0;
+                // [요구사항 5]: 최신 등록된 글이 먼저 보이도록 역순 정렬
+                // [요청 반영]: 그날 일정을 상위(최우선)로 올리고, 동일 카테고리 내에서는 최신순 정렬
+                const dayPosts = postsData.filter(p => (p.author || '').split('|')[4] === dateStr).slice().sort((a, b) => {
+                    const catA = (a.author || '').split('|')[3] || '';
+                    const catB = (b.author || '').split('|')[3] || '';
+                    if (catA === '일정' && catB !== '일정') return -1;
+                    if (catA !== '일정' && catB === '일정') return 1;
+                    return b.id - a.id;
+                });
+                let previews = '';
+                
+                // [요청 반영]: 최대 2줄까지만 사용하고, 나머지는 더보기 (+N개)로 표시!
+                const maxPreviews = 2;
+                const visiblePosts = dayPosts.slice(0, maxPreviews);
+                visiblePosts.forEach(p => {
+                    const prts = (p.author || '').split('|');
+                    const postTitle = prts[2] || '기록';
+                    const cat = prts[3] || '일상';
+                    
+                    if (cat === '일정') {
+                        const customColor = prts[5] || 'var(--secondary)';
+                        previews += `<span class="cal-pill" title="${postTitle}" style="color:white; background:${customColor};">📅 ${postTitle}</span>`;
+                    } else if (cat === '다이어리') {
+                        previews += `<span class="cal-pill" title="${postTitle}" style="color:var(--primary-dark); background:var(--primary-light);">📝 ${postTitle}</span>`;
+                    } else if (cat === '갤러리') {
+                        previews += `<span class="cal-pill" title="${postTitle}" style="color:#7B341E; background:#FEEBC8;">📸 ${postTitle}</span>`;
+                    } else {
+                        // 일상 (자유)
+                        previews += `<span class="cal-pill" title="${postTitle}" style="color:#22543D; background:#C6F6D5;">🌿 ${postTitle}</span>`;
+                    }
+                });
+                
+                // [요청 반영]: 2줄을 초과하는 나머지는 몇 개인지만 (+N개) 간결하게 표시
+                if (dayPosts.length > maxPreviews) {
+                    previews += `<span class="cal-more-badge">+${dayPosts.length - maxPreviews}개</span>`;
+                }
+                
+                const isTodayClass = dateStr === todayStr ? 'today' : '';
+                const holidayClass = isHoliday ? 'holiday' : '';
+                const isSelectedClass = dateStr === currentSelectedCalDate ? 'selected' : '';
+                
+                html += `
+                    <div class="cal-cell ${isTodayClass} ${holidayClass} ${isSelectedClass}" data-date="${dateStr}" onclick="openDayView('${dateStr}')">
+                        <span style="margin-bottom:2px;">${d}</span>
+                        <div class="cal-preview">${previews}</div>
+                    </div>
+                `;
+            }
+            grid.innerHTML = html;
+
+            if (currentSelectedCalDate) {
+                updateCalSlideContent(currentSelectedCalDate);
+            }
+        }
+
+        function changeMonth(offset) {
+            currentCalDate.setMonth(currentCalDate.getMonth() + offset);
+            closeCalSlidePanel();
+            renderCalendar();
+        }
+
+        // 캘린더 날짜 클릭 시 슬라이드 다운 토글 (팝업 완벽 대체)
+        function openDayView(dateStr) {
+            const panel = document.getElementById('calDaySlidePanel');
+            
+            // 동일한 날짜 재클릭 시 접기 토글
+            if (currentSelectedCalDate === dateStr && panel.classList.contains('open')) {
+                closeCalSlidePanel();
+                return;
+            }
+
+            currentSelectedCalDate = dateStr;
+
+            // 셀 하이라이트 스타일 업데이트
+            document.querySelectorAll('.cal-cell').forEach(c => c.classList.remove('selected'));
+            const targetCell = document.querySelector(`.cal-cell[data-date="${dateStr}"]`);
+            if (targetCell) targetCell.classList.add('selected');
+
+            updateCalSlideContent(dateStr);
+
+            // 슬라이드 열기 (자동 스크롤 제거하여 날짜 클릭 시 화면 위치 그대로 유지!)
+            panel.classList.add('open');
+        }
+
+        function updateCalSlideContent(dateStr) {
+            const parts = dateStr.split('-');
+            const dayOfWeekName = ['일', '월', '화', '수', '목', '금', '토'][new Date(parts[0], parts[1] - 1, parts[2]).getDay()];
+            document.getElementById('calSlideTitle').innerText = `${parts[0]}년 ${parts[1]}월 ${parts[2]}일 (${dayOfWeekName})`;
+            
+            // [요청 반영]: 해당 일자의 모든 글 중 '일정'을 최우선으로 상단 배치하고 슬라이드에 표시
+            const dayPosts = postsData.filter(p => { 
+                const prts = (p.author || '').split('|'); 
+                return prts[4] === dateStr; 
+            }).slice().sort((a, b) => {
+                const catA = (a.author || '').split('|')[3] || '';
+                const catB = (b.author || '').split('|')[3] || '';
+                if (catA === '일정' && catB !== '일정') return -1;
+                if (catA !== '일정' && catB === '일정') return 1;
+                return b.id - a.id;
+            });
+
+            const subtitleEl = document.getElementById('calSlideSubtitle');
+            const listEl = document.getElementById('calSlideEntryList');
+
+            if (dayPosts.length === 0) {
+                subtitleEl.innerText = '등록된 기록 없음';
+                listEl.innerHTML = `
+                    <div style="text-align:center; padding:35px 20px; color:var(--text-muted);">
+                        <i class="fa-regular fa-calendar-xmark" style="font-size:2.4rem; margin-bottom:10px; opacity:0.4;"></i>
+                        <p style="font-size:1rem; font-weight:700;">등록된 일정이나 다이어리가 없습니다.</p>
+                        <p style="font-size:0.85rem; margin-top:5px;">아래 버튼을 눌러 오늘을 특별하게 기록해보세요!</p>
+                    </div>
+                `;
+            } else {
+                subtitleEl.innerText = `총 ${dayPosts.length}개의 기록`;
+                listEl.innerHTML = dayPosts.map(p => {
+                    const prts = (p.author || '').split('|');
+                    const author = prts[0] || '익명';
+                    const title = prts[2] || '무제';
+                    const cat = prts[3] || '일상';
+                    let color = 'var(--primary)';
+                    let badgeBg = 'var(--primary-light)';
+                    let badgeColor = 'var(--primary-dark)';
+                    let icon = 'fa-pen-nib';
+
+                    if (cat === '일정') {
+                        color = prts[5] || 'var(--secondary)';
+                        badgeBg = color;
+                        badgeColor = 'white';
+                        icon = 'fa-calendar-check';
+                    } else if (cat === '다이어리') {
+                        color = 'var(--primary)';
+                        badgeBg = 'var(--primary-light)';
+                        badgeColor = 'var(--primary-dark)';
+                        icon = 'fa-book-open';
+                    } else if (cat === '갤러리') {
+                        color = '#ED8936';
+                        badgeBg = '#FEEBC8';
+                        badgeColor = '#7B341E';
+                        icon = 'fa-camera-retro';
+                    } else {
+                        color = '#38A169';
+                        badgeBg = '#C6F6D5';
+                        badgeColor = '#22543D';
+                        icon = 'fa-seedling';
+                    }
+                    const timeDisplay = formatPostDateTime(prts[4], prts[6]);
+
+                    return `
+                        <div class="cal-slide-item" style="border-left-color:${color};" onclick="openDetail(${p.id})">
+                            <div class="cal-slide-item-left">
+                                <div class="cal-slide-badge-row">
+                                    <span class="cal-slide-badge" style="background:${badgeBg}; color:${badgeColor};">
+                                        <i class="fa-solid ${cat === '일정' ? 'fa-clock' : 'fa-pen-nib'}"></i> ${cat} · ${author}
+                                    </span>
+                                    ${timeDisplay ? `<span class="cal-slide-time"><i class="fa-regular fa-clock"></i> ${timeDisplay}</span>` : ''}
+                                </div>
+                                <div class="cal-slide-item-title">${escapeHtml(title)}</div>
+                                ${p.content ? `<div class="cal-slide-item-snippet">${escapeHtml(p.content)}</div>` : ''}
+                            </div>
+                            ${(() => {
+                        const imgList = parseImageUrls(p.image_url);
+                        if (imgList.length === 0) return '';
+                        return `
+                            <div style="position:relative; flex-shrink:0; margin-left:14px;">
+                                <img src="${imgList[0]}" class="cal-slide-item-thumb" style="margin-left:0;" alt="기록 사진">
+                                ${imgList.length > 1 ? `<span class="cal-multi-badge">${imgList.length}</span>` : ''}
+                            </div>
+                        `;
+                    })()}
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function closeCalSlidePanel() {
+            const panel = document.getElementById('calDaySlidePanel');
+            if (panel) panel.classList.remove('open');
+            currentSelectedCalDate = '';
+            document.querySelectorAll('.cal-cell').forEach(c => c.classList.remove('selected'));
+        }
+
+        function toggleScheduleColor(selectEl) {
+            const wrap = document.getElementById('colorSelectGroup');
+            if (selectEl.value === '일정') wrap.style.display = 'flex';
+            else wrap.style.display = 'none';
+        }
+
+        // ================= [글쓰기 모달 열기 & 날짜 분기 처리] =================
+        // 요구사항: 캘린더에서 작성 시 해당 날짜, 스토리/홈에서 작성 시 오늘 날짜로 자동 설정
+        // 글쓰기 입력 폼 완벽 초기화 (이전에 썼던 기록이나 잔여 텍스트 완전 제거)
+
+        // ================= [요구사항 1: 글작성 카테고리 칩 선택 & 드롭존 제어] =================
+        function selectWriteCategory(cat) {
+            const hiddenCat = document.getElementById('postCategory');
+            if (hiddenCat) hiddenCat.value = cat;
+
+            document.querySelectorAll('#writeCategoryChips .cat-chip-item').forEach(item => {
+                item.classList.toggle('active', item.getAttribute('data-cat') === cat);
+            });
+
+            const dateGroup = document.getElementById('writeDateGroup');
+            const colorGroup = document.getElementById('colorSelectGroup');
+            const dropzone = document.getElementById('writeDropzone');
+            const contentInput = document.getElementById('postContent');
+
+            if (cat === '다이어리' || cat === '일정') {
+                if (dateGroup) dateGroup.style.display = 'block';
+                if (colorGroup) colorGroup.style.display = cat === '일정' ? 'flex' : 'none';
+            } else {
+                if (dateGroup) dateGroup.style.display = 'none';
+                if (colorGroup) colorGroup.style.display = 'none';
+            }
+
+            // 카테고리별 특화 UI 및 감성 인터랙션
+            if (dropzone) {
+                if (cat === '갤러리') {
+                    dropzone.classList.add('gallery-dropzone-highlight');
+                } else {
+                    dropzone.classList.remove('gallery-dropzone-highlight');
+                }
+            }
+
+            if (contentInput) {
+                if (cat === '갤러리') {
+                    contentInput.placeholder = "사진에 덧붙일 감성 캡션을 적어보세요 (선택). 갤러리는 사진과 제목, 댓글 중심으로 기록됩니다 📸";
+                    contentInput.rows = 3;
+                } else if (cat === '다이어리') {
+                    contentInput.placeholder = "오늘 하루 둘만의 소중한 일기를 적어보세요. (캘린더에 표시됩니다 📝)";
+                    contentInput.rows = 6;
+                } else if (cat === '일정') {
+                    contentInput.placeholder = "데이트나 기념일 일정에 대한 메모를 남겨보세요. (캘린더와 홈 D-Day에 연동됩니다 📅)";
+                    contentInput.rows = 4;
+                } else {
+                    contentInput.placeholder = "오늘 어떤 행복한 일이 있었나요? 둘만의 이야기를 자유롭게 적어보세요 🌿";
+                    contentInput.rows = 6;
+                }
+            }
+        }
+
+        // ================= [요구사항 2: 게시글 수정 시 카테고리 선택 핸들러] =================
+        function selectEditCategory(cat) {
+            const hiddenCat = document.getElementById('editCategory');
+            if (hiddenCat) hiddenCat.value = cat;
+
+            document.querySelectorAll('#editCategoryChips .cat-chip-item').forEach(item => {
+                item.classList.toggle('active', item.getAttribute('data-cat') === cat);
+            });
+
+            const dateGroup = document.getElementById('editDateGroup');
+            const colorGroup = document.getElementById('editColorGroup');
+            if (cat === '다이어리' || cat === '일정') {
+                if (dateGroup) dateGroup.style.display = 'block';
+                if (colorGroup) colorGroup.style.display = cat === '일정' ? 'flex' : 'none';
+            } else {
+                if (dateGroup) dateGroup.style.display = 'none';
+                if (colorGroup) colorGroup.style.display = 'none';
+            }
+        }
+
+        // [다중 사진 첨부]: 선택된 파일 배열 보관 및 실시간 프리뷰 렌더링
+        let writeSelectedFiles = [];
+
+        function handleWriteImagePreview(e) {
+            const files = Array.from(e.target.files || []);
+            if (files.length === 0) return;
+            writeSelectedFiles = files;
+            renderWriteImagePreviews();
+        }
+
+        function renderWriteImagePreviews() {
+            const idleEl = document.getElementById('writeDropzoneIdle');
+            const previewWrap = document.getElementById('writeDropzonePreview');
+            const previewTitle = document.getElementById('writePreviewTitle');
+            const previewList = document.getElementById('writePreviewList');
+
+            if (!writeSelectedFiles || writeSelectedFiles.length === 0) {
+                if (idleEl) idleEl.style.display = 'block';
+                if (previewWrap) previewWrap.style.display = 'none';
+                return;
+            }
+
+            if (idleEl) idleEl.style.display = 'none';
+            if (previewWrap) previewWrap.style.display = 'flex';
+            if (previewTitle) previewTitle.innerHTML = `<i class="fa-solid fa-circle-check"></i> 총 <b>${writeSelectedFiles.length}</b>장의 사진이 선택되었습니다.`;
+
+            if (previewList) {
+                previewList.innerHTML = '';
+                writeSelectedFiles.forEach((file, idx) => {
+                    const reader = new FileReader();
+                    reader.onload = function(evt) {
+                        const thumbDiv = document.createElement('div');
+                        thumbDiv.className = 'write-preview-thumb-item';
+                        thumbDiv.innerHTML = `
+                            <img src="${evt.target.result}" alt="${file.name}">
+                            <span class="write-thumb-index">${idx + 1}</span>
+                        `;
+                        previewList.appendChild(thumbDiv);
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+        }
+
+        function clearWriteImage(e) {
+            if (e) e.stopPropagation();
+            writeSelectedFiles = [];
+            const input = document.getElementById('postImage');
+            if (input) input.value = '';
+            renderWriteImagePreviews();
+        }
+
+        function resetWriteForm() {
+            const titleEl = document.getElementById('postTitle');
+            const contentEl = document.getElementById('postContent');
+            const imgEl = document.getElementById('postImage');
+            if (titleEl) titleEl.value = '';
+            if (contentEl) contentEl.value = '';
+            if (imgEl) imgEl.value = '';
+            writeSelectedFiles = [];
+            clearWriteImage();
+        }
+
+        function openWriteModal(catDefault, targetDate) {
+            if (!targetDate) {
+                if (currentView === 'calendar' && currentSelectedCalDate) {
+                    targetDate = currentSelectedCalDate;
+                } else {
+                    targetDate = new Date().toISOString().split('T')[0];
+                }
+            }
+
+            const chosenCat = catDefault || (currentView === 'calendar' ? '일정' : '일상');
+            resetWriteForm();
+            selectWriteCategory(chosenCat);
+            const dateInput = document.getElementById('postDate');
+            if (dateInput) dateInput.value = targetDate;
+            showModal('writeModal');
+        }
+
+        function setBoardCategory(cat, btnEl) {
+            currentBoardTab = cat;
+            boardCurrentPage = 1; // 탭 변경 시 1페이지로 리셋
+            document.querySelectorAll('.board-tab').forEach(b => b.classList.remove('active'));
+            btnEl.classList.add('active');
+            renderBoardList();
+        }
+
+        function changeBoardPage(newPage) {
+            boardCurrentPage = newPage;
+            renderBoardList();
+            const boardEl = document.getElementById('view-board');
+            if (boardEl) {
+                boardEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+
+        // ================= [다중 사진 파싱 & 인스타그램 감성 캐러셀 슬라이더] =================
+        function parseImageUrls(urlStr) {
+            if (!urlStr) return [];
+            const trimmed = String(urlStr).trim();
+            if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) return parsed.map(s => String(s).trim()).filter(Boolean);
+                } catch(e) {}
+            }
+            return [trimmed].filter(Boolean);
+        }
+
+        let detailSlideIndex = 0;
+        let detailSlideMax = 0;
+
+        function initDetailSlider(count) {
+            detailSlideIndex = 0;
+            detailSlideMax = count;
+            updateDetailSliderView();
+        }
+
+        function moveDetailSlide(dir) {
+            detailSlideIndex += dir;
+            if (detailSlideIndex < 0) detailSlideIndex = detailSlideMax - 1;
+            if (detailSlideIndex >= detailSlideMax) detailSlideIndex = 0;
+            updateDetailSliderView();
+        }
+
+        function goToDetailSlide(idx) {
+            detailSlideIndex = idx;
+            updateDetailSliderView();
+        }
+
+        function updateDetailSliderView() {
+            const track = document.getElementById('sliderTrack');
+            const badge = document.getElementById('sliderBadge');
+            const dots = document.querySelectorAll('#sliderDots .insta-dot');
+            
+            if (track) {
+                track.style.transform = `translateX(-${detailSlideIndex * 100}%)`;
+            }
+            if (badge) {
+                badge.innerText = `${detailSlideIndex + 1} / ${detailSlideMax}`;
+            }
+            dots.forEach((dot, i) => {
+                dot.classList.toggle('active', i === detailSlideIndex);
+            });
+        }
+
+        // 시간 포맷 헬퍼 함수
+        function formatPostDateTime(dateStr, timeStr) {
+            if (timeStr) {
+                try {
+                    const d = new Date(timeStr);
+                    if (!isNaN(d.getTime())) {
+                        const m = String(d.getMonth() + 1).padStart(2, '0');
+                        const day = String(d.getDate()).padStart(2, '0');
+                        const hours = d.getHours();
+                        const minutes = String(d.getMinutes()).padStart(2, '0');
+                        const ampm = hours >= 12 ? '오후' : '오전';
+                        const h12 = hours % 12 || 12;
+                        return `${m}.${day} ${ampm} ${h12}:${minutes}`;
+                    }
+                } catch(e) {}
+            }
+            return dateStr || '';
+        }
+
+        function formatPostDetailTime(dateStr, timeStr) {
+            let res = '';
+            if (dateStr) res += dateStr;
+            if (timeStr) {
+                try {
+                    const d = new Date(timeStr);
+                    if (!isNaN(d.getTime())) {
+                        const hours = d.getHours();
+                        const minutes = String(d.getMinutes()).padStart(2, '0');
+                        const ampm = hours >= 12 ? '오후' : '오전';
+                        const h12 = hours % 12 || 12;
+                        const timePart = `${ampm} ${h12}:${minutes}`;
+                        res = res ? `${res} ${timePart}` : timePart;
+                    }
+                } catch(e) {}
+            }
+            return res || dateStr || '';
+        }
+
+        function formatCommentTime(isoStr) {
+            if (!isoStr) return '';
+            try {
+                if (isoStr.includes('__time:')) {
+                    const match = isoStr.match(/__time:(.*?)__/);
+                    if (match) isoStr = match[1];
+                } else {
+                    const legStart = '<' + '!--time:';
+                    const legEnd = '-' + '->';
+                    if (isoStr.includes(legStart)) {
+                        const sIdx = isoStr.indexOf(legStart) + legStart.length;
+                        const eIdx = isoStr.indexOf(legEnd, sIdx);
+                        if (sIdx > 0 && eIdx > sIdx) isoStr = isoStr.substring(sIdx, eIdx);
+                    }
+                }
+                const d = new Date(isoStr);
+                if (isNaN(d.getTime())) return '';
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                const hours = d.getHours();
+                const minutes = String(d.getMinutes()).padStart(2, '0');
+                const ampm = hours >= 12 ? '오후' : '오전';
+                const h12 = hours % 12 || 12;
+                return `${m}.${day} ${ampm} ${h12}:${minutes}`;
+            } catch(e) { return ''; }
+        }
+
+        // ================= [게시글 저장 / 수정 / 삭제] =================
+        async function submitPost() {
+            const cat = document.getElementById('postCategory').value;
+            const title = document.getElementById('postTitle').value.trim();
+            const content = document.getElementById('postContent').value.trim();
+            const inputFiles = document.getElementById('postImage').files;
+            const filesToUpload = writeSelectedFiles.length > 0 ? writeSelectedFiles : Array.from(inputFiles || []);
+            const dateStr = document.getElementById('postDate').value || new Date().toISOString().split('T')[0];
+            const color = cat === '일정' ? document.getElementById('postColor').value : '';
+            const nowIso = new Date().toISOString();
+
+            if (!title) return showToast('제목을 입력하세요.');
+            if (cat === '갤러리' && filesToUpload.length === 0) return showToast('갤러리는 최소 1장 이상의 사진 첨부가 필수입니다!');
+
+            const fd = new FormData();
+            fd.append('author', user.fullName);
+            fd.append('username', user.username);
+            fd.append('title', title);
+            fd.append('category', cat);
+            fd.append('date', dateStr);
+            fd.append('exactTime', color);
+            fd.append('createdAt', nowIso);
+            fd.append('content', content);
+            
+            showToast(filesToUpload.length > 0 ? "사진 최적화 및 기록 저장 중..." : "기록 저장 중...");
+            // [다중 사진 고속 압축 전송]: WebP 리사이징 후 'images'로 append
+            if (filesToUpload.length > 0) {
+                const compressedList = await Promise.all(
+                    filesToUpload.map(f => compressImageFile(f, { maxSize: 1440, quality: 0.82 }))
+                );
+                compressedList.forEach(f => fd.append('images', f));
+            }
+            try {
+                const res = await fetch('/api/posts', { method: 'POST', body: fd });
+                if (res.ok) {
+                    // [해결]: 등록 성공 시 이전에 썼던 기록/입력값이 남지 않도록 폼 완벽 초기화
+                    resetWriteForm();
+                    hideModal('writeModal');
+                    loadPosts();
+                    showToast("둘만의 기록이 저장되었습니다! 💖");
+                } else {
+                    showToast('저장에 실패했습니다.');
+                }
+            } catch(err) {
+                showToast('네트워크 오류가 발생했습니다.');
+            }
+        }
+
+
+        // ================= [요구사항 5: 홈 화면에 임박한 일정 상시 렌더링] =================
+        function renderHomeUpcomingSchedule() {
+            const listEl = document.getElementById('homeUpcomingList');
+            const countEl = document.getElementById('homeUpcomingCount');
+            if (!listEl) return;
+
+            if (!Array.isArray(postsData)) postsData = [];
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+
+            // 카테고리가 '일정'이고 날짜가 있는 게시글 필터링
+            const upcomingList = postsData.map(p => {
+                const prts = (p.author || '').split('|');
+                return {
+                    id: p.id,
+                    author: prts[0] || '익명',
+                    title: prts[2] || '무제 일정',
+                    category: prts[3] || '일정',
+                    dateStr: prts[4] || '',
+                    color: prts[5] || 'var(--secondary)',
+                    content: p.content || '',
+                    imageUrl: p.image_url || ''
+                };
+            }).filter(item => {
+                if (item.category === '일정' && item.dateStr) {
+                    const diffDays = getDaysDiffFromToday(item.dateStr);
+                    // 오늘부터 30일 이내의 다가오는 일정 표시
+                    return diffDays >= 0 && diffDays <= 30;
+                }
+                return false;
+            }).sort((a, b) => {
+                return parseLocalDate(a.dateStr) - parseLocalDate(b.dateStr);
+            });
+
+            if (countEl) countEl.innerText = `${upcomingList.length}개`;
+
+            if (upcomingList.length === 0) {
+                listEl.innerHTML = `
+                    <div class="upcoming-empty-box">
+                        <i class="fa-regular fa-calendar-check" style="font-size: 2.2rem; color: var(--primary); opacity: 0.5; margin-bottom: 8px;"></i>
+                        <p style="font-size: 0.96rem; font-weight: 700;">다가오는 30일 이내 일정이 없습니다.</p>
+                        <p style="font-size: 0.82rem; margin-top: 4px;">새로운 데이트나 약속을 계획해 보세요 💖</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = upcomingList.map(item => {
+                const diffDays = getDaysDiffFromToday(item.dateStr);
+                
+                let chipClass = 'd-soon';
+                let chipText = `D-${diffDays}`;
+                if (diffDays === 0) {
+                    chipClass = 'd-today';
+                    chipText = '오늘 D-Day!';
+                } else if (diffDays === 1) {
+                    chipClass = 'd-tomorrow';
+                    chipText = '내일 D-1';
+                }
+
+                const parts = String(item.dateStr || '').split('-');
+                const targetDate = parseLocalDate(item.dateStr);
+                const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+                const dayOfWeek = dayNames[targetDate.getDay()];
+                const dateDisplay = parts.length === 3 ? `${parts[0]}.${parts[1]}.${parts[2]} (${dayOfWeek})` : escapeHtml(item.dateStr);
+
+                return `
+                    <div class="upcoming-item-card" style="border-left-color: ${escapeHtml(item.color)};" onclick="openDetail(${Number(item.id)})">
+                        <div class="upcoming-left">
+                            <span class="upcoming-dday-chip ${chipClass}">${chipText}</span>
+                            <div class="upcoming-info">
+                                <div class="upcoming-title">${escapeHtml(item.title)}</div>
+                                <div class="upcoming-date-sub">
+                                    <i class="fa-regular fa-calendar"></i> ${dateDisplay}
+                                    <span style="margin-left: 8px;"><i class="fa-solid fa-pen-nib"></i> ${escapeHtml(item.author)}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right" style="color: var(--text-muted); font-size: 0.9rem;"></i>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function loadPosts() {
+            try {
+                const [rp, rc] = await Promise.all([
+                    fetch('/api/posts', { cache: 'no-store' }),
+                    fetch('/api/comments', { cache: 'no-store' })
+                ]);
+                postsData = await rp.json();
+                commentsData = await rc.json();
+                
+                if (document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
+                if (document.getElementById('view-board').classList.contains('active')) renderBoardList();
+                renderHomeUpcomingSchedule(); // [요구사항 5] 홈 화면 임박 일정 상시 렌더링
+                if (postsData.length > 0) localStorage.setItem('last_post_id', postsData[0].id);
+                
+                checkUpcomingSchedule();
+            } catch(err) {}
+        }
+
+        // 로컬 자정 기준 날짜 파서 및 정확한 일수 차이 계산 헬퍼
+        function parseLocalDate(dateStr) {
+            if (!dateStr) return new Date();
+            const p = String(dateStr).split('-');
+            if (p.length !== 3) return new Date(dateStr);
+            const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        function getDaysDiffFromToday(dateStr) {
+            if (!dateStr) return 0;
+            const target = parseLocalDate(dateStr);
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            return Math.round((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        }
+
+        function checkUpcomingSchedule() {
+            const now = new Date();
+            now.setHours(0,0,0,0);
+            const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+            
+            const upcoming = postsData.map(p => (p.author||'').split('|')).filter(prts => {
+                if (prts[3] === '일정' && prts[4]) {
+                    const eDate = parseLocalDate(prts[4]);
+                    return eDate >= now && eDate <= nextWeek;
+                }
+                return false;
+            }).sort((a,b) => parseLocalDate(a[4]) - parseLocalDate(b[4]))[0];
+
+            if (upcoming) {
+                const diff = getDaysDiffFromToday(upcoming[4]);
+                let diffTxt = '';
+                if (diff === 0) diffTxt = "오늘 D-Day!";
+                else if (diff === 1) diffTxt = "내일 (1일 뒤)";
+                else if (diff > 1) diffTxt = `${diff}일 뒤`;
+                else diffTxt = `D+${Math.abs(diff)}`;
+                document.getElementById('scheduleAlertMsg').innerText = `[${diffTxt}] ${upcoming[2]}`;
+                document.getElementById('scheduleAlert').classList.add('show');
+            }
+        }
+
+        let galleryViewMode = localStorage.getItem('couple_gallery_view_mode') || 'grid'; // 'grid' | 'feed'
+        let dailyViewMode = localStorage.getItem('couple_daily_view_mode') || 'card'; // 'card' | 'list'
+
+        function setGalleryViewMode(mode) {
+            galleryViewMode = mode;
+            localStorage.setItem('couple_gallery_view_mode', mode);
+            renderBoardViewModeBar();
+            renderBoardList();
+        }
+
+        function setDailyViewMode(mode) {
+            dailyViewMode = mode;
+            localStorage.setItem('couple_daily_view_mode', mode);
+            renderBoardViewModeBar();
+            renderBoardList();
+        }
+
+        function renderBoardViewModeBar() {
+            const bar = document.getElementById('boardViewModeBar');
+            if (!bar) return;
+
+            if (currentBoardTab === '갤러리') {
+                bar.innerHTML = `
+                    <button type="button" class="btn-view-mode ${galleryViewMode === 'grid' ? 'active' : ''}" onclick="setGalleryViewMode('grid')" title="바둑판 그리드 뷰">
+                        <i class="fa-solid fa-table-cells"></i> 그리드
+                    </button>
+                    <button type="button" class="btn-view-mode ${galleryViewMode === 'feed' ? 'active' : ''}" onclick="setGalleryViewMode('feed')" title="큰 사진 피드 뷰">
+                        <i class="fa-regular fa-square"></i> 피드형
+                    </button>
+                `;
+            } else {
+                bar.innerHTML = `
+                    <button type="button" class="btn-view-mode ${dailyViewMode === 'card' ? 'active' : ''}" onclick="setDailyViewMode('card')" title="카드형 뷰">
+                        <i class="fa-solid fa-grip-lines"></i> 카드형
+                    </button>
+                    <button type="button" class="btn-view-mode ${dailyViewMode === 'list' ? 'active' : ''}" onclick="setDailyViewMode('list')" title="컴팩트 목록형 뷰">
+                        <i class="fa-solid fa-list-ul"></i> 목록형
+                    </button>
+                `;
+            }
+        }
+
+        function renderBoardList() {
+            renderBoardViewModeBar();
+
+            const list = document.getElementById('boardList');
+            if (!list) return;
+            list.innerHTML = '';
+            
+            if (!Array.isArray(postsData)) postsData = [];
+            const boardQ = (document.getElementById('boardSearchInput')?.value || '').trim().toLowerCase();
+            let filtered = postsData.filter(p => {
+                const prts = (p.author || '').split('|');
+                const cat = prts[3] || '일상';
+                if (currentBoardTab === '전체') {
+                    if (cat === '다이어리' || cat === '일정') return false;
+                } else if (cat !== currentBoardTab) {
+                    return false;
+                }
+                if (boardQ) {
+                    const hay = `${prts[0] || ''} ${prts[2] || ''} ${prts[4] || ''} ${p.content || ''}`.toLowerCase();
+                    if (!hay.includes(boardQ)) return false;
+                }
+                return true;
+            });
+            
+            if (filtered.length === 0) {
+                list.innerHTML = `<p style="text-align:center; color:var(--text-muted); padding:60px 0; font-size:1.05rem; font-weight:600;">작성된 기록이 없습니다. 새로운 추억을 남겨보세요! 💌</p>`;
+                list.className = '';
+                return;
+            }
+
+            const totalPosts = filtered.length;
+            const totalPages = Math.ceil(totalPosts / postsPerPage) || 1;
+            if (boardCurrentPage > totalPages) boardCurrentPage = totalPages;
+            if (boardCurrentPage < 1) boardCurrentPage = 1;
+
+            const startIndex = (boardCurrentPage - 1) * postsPerPage;
+            const endIndex = startIndex + postsPerPage;
+            const pagedPosts = filtered.slice(startIndex, endIndex);
+
+            let htmlContent = '';
+
+            // [사용자 요청 3]: 갤러리와 자유일상 각각 2가지 보기 모드 완벽 지원!
+            if (currentBoardTab === '갤러리') {
+                if (galleryViewMode === 'grid') {
+                    // 모드 1: 바둑판 그리드 뷰
+                    htmlContent += '<div class="gallery-grid-insta">';
+                    pagedPosts.forEach(p => {
+                        const parts = (p.author || '').split('|');
+                        const ccount = Array.isArray(commentsData) ? commentsData.filter(c => Number(c.post_id || c.postId) === Number(p.id)).length : 0;
+                        const timeDisplay = formatPostDateTime(parts[4], parts[6]);
+                        const authorName = parts[0] || '익명';
+                        const postTitle = parts[2] || '우리의 추억 📸';
+                        const imgList = parseImageUrls(p.image_url);
+                        const imgUrl = imgList[0] || 'https://images.unsplash.com/photo-1518621736915-f3b1c41bfd00?q=80&w=600&auto=format&fit=crop';
+                        const isMulti = imgList.length > 1;
+                        
+                        htmlContent += `
+                            <div class="gallery-card-insta" onclick="openDetail(${p.id})">
+                                <div class="gallery-media-frame">
+                                    <img id="galleryImg-${p.id}" src="${imgUrl}" alt="${postTitle}" loading="lazy">
+                                    ${isMulti ? `
+                                        <div class="gallery-multi-badge" id="galleryBadge-${p.id}" title="사진 ${imgList.length}장">
+                                            <i class="fa-solid fa-clone"></i> 1/${imgList.length}
+                                        </div>
+                                        <button type="button" class="thumb-nav-btn prev" onclick="slideGalleryCardThumb(${p.id}, -1, event)" title="이전 사진">
+                                            <i class="fa-solid fa-chevron-left"></i>
+                                        </button>
+                                        <button type="button" class="thumb-nav-btn next" onclick="slideGalleryCardThumb(${p.id}, 1, event)" title="다음 사진">
+                                            <i class="fa-solid fa-chevron-right"></i>
+                                        </button>
+                                        <div class="thumb-dots" id="galleryDots-${p.id}">
+                                            ${imgList.map((_, idx) => `<span class="thumb-dot ${idx === 0 ? 'active' : ''}"></span>`).join('')}
+                                        </div>
+                                    ` : ''}
+                                    <div class="gallery-overlay-zoom" id="galleryZoom-${p.id}" onclick="event.stopPropagation(); openLightbox('${imgUrl}')" title="사진 원본 확대">
+                                        <i class="fa-solid fa-magnifying-glass-plus"></i>
+                                    </div>
+                                </div>
+                                <div class="gallery-bottom-bar">
+                                    <div class="gallery-title-row">
+                                        <div class="gallery-insta-title" title="${postTitle}">${postTitle}</div>
+                                        <span class="gallery-comment-chip" title="댓글 ${ccount}개">
+                                            <i class="fa-regular fa-comment-dots"></i> ${ccount}
+                                        </span>
+                                    </div>
+                                    <div class="gallery-meta-row">
+                                        <span class="gallery-author-tag">
+                                            <i class="fa-solid fa-heart" style="font-size:0.65rem;"></i> ${authorName}
+                                        </span>
+                                        <span><i class="fa-regular fa-clock"></i> ${timeDisplay}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    htmlContent += '</div>';
+                } else {
+                    // 모드 2: 큰 피드 뷰 (인스타그램 타임라인 피드 스타일)
+                    htmlContent += '<div class="gallery-feed-wrap">';
+                    pagedPosts.forEach(p => {
+                        const parts = (p.author || '').split('|');
+                        const ccount = Array.isArray(commentsData) ? commentsData.filter(c => Number(c.post_id || c.postId) === Number(p.id)).length : 0;
+                        const timeDisplay = formatPostDateTime(parts[4], parts[6]);
+                        const authorName = parts[0] || '익명';
+                        const postTitle = parts[2] || '우리의 추억 📸';
+                        const imgList = parseImageUrls(p.image_url);
+                        const imgUrl = imgList[0] || 'https://images.unsplash.com/photo-1518621736915-f3b1c41bfd00?q=80&w=1000&auto=format&fit=crop';
+                        const isMulti = imgList.length > 1;
+
+                        htmlContent += `
+                            <div class="gallery-feed-card" onclick="openDetail(${p.id})">
+                                <div class="gallery-feed-header">
+                                    <div style="display:flex; align-items:center; gap:10px;">
+                                        <div style="width:36px; height:36px; border-radius:50%; background:var(--primary-light); color:var(--primary); display:flex; align-items:center; justify-content:center; font-weight:800;">
+                                            ${authorName.slice(0, 1)}
+                                        </div>
+                                        <div>
+                                            <div style="font-size:0.95rem; font-weight:800; color:var(--text-main);">${authorName}</div>
+                                            <div style="font-size:0.78rem; color:var(--text-muted);"><i class="fa-regular fa-clock"></i> ${timeDisplay}</div>
+                                        </div>
+                                    </div>
+                                    <span class="post-cat-badge">📸 갤러리</span>
+                                </div>
+                                <div class="gallery-feed-img-wrap">
+                                    <img src="${imgUrl}" alt="${postTitle}" loading="lazy">
+                                    ${isMulti ? `<div class="gallery-multi-badge"><i class="fa-solid fa-clone"></i> 사진 ${imgList.length}장</div>` : ''}
+                                </div>
+                                <div class="gallery-feed-body">
+                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                        <h4 style="font-size:1.2rem; font-weight:800; color:var(--text-main);">${postTitle}</h4>
+                                        <span class="gallery-comment-chip"><i class="fa-regular fa-comment-dots"></i> 댓글 ${ccount}</span>
+                                    </div>
+                                    ${p.content ? `<p style="font-size:0.96rem; color:var(--text-sub); line-height:1.6; margin-bottom:8px;">${p.content}</p>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    htmlContent += '</div>';
+                }
+            } else {
+                // 자유 일상 및 전체보기
+                if (dailyViewMode === 'card') {
+                    // 모드 1: 카드형 뷰 (리치 카드)
+                    htmlContent += '<div class="posts-list-wrap">';
+                    pagedPosts.forEach(p => {
+                        const parts = (p.author||'').split('|');
+                        const ccount = Array.isArray(commentsData) ? commentsData.filter(c => Number(c.post_id || c.postId) === Number(p.id)).length : 0;
+                        const timeDisplay = formatPostDateTime(parts[4], parts[6]);
+                        htmlContent += `
+                            <div class="post-card" onclick="openDetail(${p.id})">
+                                <div class="post-content-flex">
+                                    <div>
+                                        <div class="post-top-meta">
+                                            <span class="post-cat-badge">${parts[3] || '일상'}</span>
+                                            <span class="post-date"><i class="fa-regular fa-clock"></i> ${timeDisplay}</span>
+                                        </div>
+                                        <div class="post-title">${escapeHtml(parts[2] || '무제')}</div>
+                                        <div class="post-preview">${escapeHtml(p.content)}</div>
+                                    </div>
+                                    <div class="post-footer-meta">
+                                        <span><i class="fa-solid fa-pen-nib"></i> ${parts[0]}</span>
+                                        <span><i class="fa-regular fa-comment-dots"></i> 댓글 ${ccount}개</span>
+                                    </div>
+                                </div>
+                                ${(() => {
+                            const imgList = parseImageUrls(p.image_url);
+                            if (imgList.length === 0) return '';
+                            return `
+                                <div style="position:relative; flex-shrink:0;">
+                                    <img src="${imgList[0]}" class="post-thumb" alt="썸네일">
+                                    ${imgList.length > 1 ? `<span class="post-multi-badge"><i class="fa-solid fa-clone"></i> ${imgList.length}</span>` : ''}
+                                </div>
+                            `;
+                        })()}
+                            </div>
+                        `;
+                    });
+                    htmlContent += '</div>';
+                } else {
+                    // 모드 2: 컴팩트 목록형 뷰 (단정하고 깔끔한 아티클 타임라인)
+                    htmlContent += '<div class="posts-compact-wrap">';
+                    pagedPosts.forEach(p => {
+                        const parts = (p.author||'').split('|');
+                        const ccount = Array.isArray(commentsData) ? commentsData.filter(c => Number(c.post_id || c.postId) === Number(p.id)).length : 0;
+                        const timeDisplay = formatPostDateTime(parts[4], parts[6]);
+                        const imgList = parseImageUrls(p.image_url);
+
+                        htmlContent += `
+                            <div class="post-compact-item" onclick="openDetail(${p.id})">
+                                <div class="post-compact-left">
+                                    <span style="font-size:0.75rem; font-weight:800; background:var(--primary-light); color:var(--primary-dark); padding:3px 9px; border-radius:var(--radius-full); white-space:nowrap;">
+                                        ${parts[3] || '일상'}
+                                    </span>
+                                    <span class="post-compact-title">${parts[2] || '무제'}</span>
+                                    <span style="font-size:0.8rem; color:var(--text-muted); white-space:nowrap;">· ${parts[0]}</span>
+                                </div>
+                                <div style="display:flex; align-items:center; gap:12px; flex-shrink:0;">
+                                    <span style="font-size:0.82rem; color:var(--text-muted);"><i class="fa-regular fa-clock"></i> ${timeDisplay}</span>
+                                    <span style="font-size:0.82rem; color:var(--text-muted);"><i class="fa-regular fa-comment-dots"></i> ${ccount}</span>
+                                    ${imgList.length > 0 ? `<img src="${imgList[0]}" style="width:38px; height:38px; border-radius:8px; object-fit:cover; border:1px solid var(--border-light);" alt="썸네일">` : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    htmlContent += '</div>';
+                }
+            }
+
+            // 페이지네이션 바
+            if (totalPages > 1) {
+                let paginationHtml = '<div class="board-pagination">';
+                paginationHtml += `
+                    <button class="page-nav-btn" onclick="changeBoardPage(${boardCurrentPage - 1})" ${boardCurrentPage === 1 ? 'disabled' : ''} title="이전 페이지">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                `;
+
+                for (let i = 1; i <= totalPages; i++) {
+                    paginationHtml += `
+                        <button class="page-btn ${i === boardCurrentPage ? 'active' : ''}" onclick="changeBoardPage(${i})">
+                            ${i}
+                        </button>
+                    `;
+                }
+
+                paginationHtml += `
+                    <button class="page-nav-btn" onclick="changeBoardPage(${boardCurrentPage + 1})" ${boardCurrentPage === totalPages ? 'disabled' : ''} title="다음 페이지">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                `;
+                paginationHtml += '</div>';
+                htmlContent += paginationHtml;
+            }
+
+            list.className = '';
+            list.innerHTML = htmlContent;
+        }
+
+        function openDetail(id) {
+            activePost = postsData.find(p => p.id === id);
+            if (!activePost) return;
+            const parts = (activePost.author||'').split('|');
+            document.getElementById('modalCategory').innerText = parts[3] || '기록';
+            const detailTime = formatPostDetailTime(parts[4], parts[6]);
+            document.getElementById('modalDateMeta').innerHTML = `<i class="fa-regular fa-clock"></i> ${detailTime}`;
+            document.getElementById('modalAuthor').innerHTML = `<i class="fa-solid fa-user-pen"></i> ${parts[0]}`;
+            document.getElementById('modalTitle').innerText = parts[2] || '무제';
+            document.getElementById('modalContent').innerText = activePost.content;
+            // [다중 사진 슬라이더 연동]: 1장이면 단일 이미지, 2장 이상이면 인스타그램 슬라이더
+            const imgList = parseImageUrls(activePost.image_url);
+            const imgWrap = document.getElementById('modalImageWrap');
+            if (imgList.length === 0) {
+                imgWrap.innerHTML = '';
+            } else if (imgList.length === 1) {
+                imgWrap.innerHTML = `<img src="${safeUrl(imgList[0])}" class="detail-image" alt="상세 사진" onclick="openPostLightbox(${Number(activePost.id)}, 0)">`;
+            } else {
+                imgWrap.innerHTML = `
+                    <div class="insta-slider-container" id="detailSliderContainer">
+                        <div class="insta-slider-badge" id="sliderBadge">1 / ${imgList.length}</div>
+                        <button type="button" class="insta-slider-arrow prev" onclick="moveDetailSlide(-1)" title="이전 사진"><i class="fa-solid fa-chevron-left"></i></button>
+                        <button type="button" class="insta-slider-arrow next" onclick="moveDetailSlide(1)" title="다음 사진"><i class="fa-solid fa-chevron-right"></i></button>
+                        <div class="insta-slider-track" id="sliderTrack">
+                            ${imgList.map((url, idx) => `
+                                <div class="insta-slider-slide">
+                                    <img src="${safeUrl(url)}" alt="사진 ${idx + 1}" onclick="openPostLightbox(${Number(activePost.id)}, ${idx})">
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="insta-slider-dots" id="sliderDots">
+                            ${imgList.map((_, idx) => `<span class="insta-dot ${idx === 0 ? 'active' : ''}" onclick="goToDetailSlide(${idx})"></span>`).join('')}
+                        </div>
+                    </div>
+                `;
+                initDetailSlider(imgList.length);
+            }
+            renderComments();
+            showModal('detailModal');
+        }
+
+        function openEditFromDetail() {
+            hideModal('detailModal');
+            if (!activePost) return;
+            const parts = (activePost.author || '').split('|');
+            document.getElementById('editPostId').value = activePost.id;
+            document.getElementById('editAuthorMeta').value = `${parts[0]}|${parts[1]}`;
+            const cat = parts[3] || '일상';
+            selectEditCategory(cat); // [요구사항 2] 수정 모달에서 기존 카테고리 칩 활성화
+            document.getElementById('editDate').value = parts[4] || '';
+            document.getElementById('editColor').value = parts[5] || '#FF7582';
+            document.getElementById('editKeepImage').value = activePost.image_url || '';
+            document.getElementById('editTitle').value = parts[2] || '';
+            document.getElementById('editContent').value = activePost.content || '';
+            document.getElementById('editImage').value = '';
+            showModal('editModal');
+        }
+
+        async function submitEdit() {
+            const fd = new FormData();
+            fd.append('id', document.getElementById('editPostId').value);
+            fd.append('authorMeta', document.getElementById('editAuthorMeta').value);
+            fd.append('category', document.getElementById('editCategory').value);
+            fd.append('date', document.getElementById('editDate').value);
+            fd.append('exactTime', document.getElementById('editColor').value);
+            fd.append('createdAt', new Date().toISOString());
+            fd.append('keepImage', document.getElementById('editKeepImage').value);
+            fd.append('title', document.getElementById('editTitle').value.trim());
+            fd.append('content', document.getElementById('editContent').value.trim());
+            const editFiles = Array.from(document.getElementById('editImage').files || []);
+            showToast(editFiles.length > 0 ? "사진 최적화 및 수정 중..." : "수정 중...");
+            if (editFiles.length > 0) {
+                const compressedEditFiles = await Promise.all(
+                    editFiles.map(f => compressImageFile(f, { maxSize: 1440, quality: 0.82 }))
+                );
+                compressedEditFiles.forEach(f => fd.append('images', f));
+            }
+            try {
+                const res = await fetch('/api/posts', { method:'PUT', body: fd });
+                if (res.ok) {
+                    hideModal('editModal');
+                    loadPosts();
+                    showToast("수정이 완료되었습니다!");
+                }
+            } catch(e) {
+                showToast('수정에 실패했습니다.');
+            }
+        }
+
+        function deleteFromDetail() {
+            showConfirm(async () => {
+                await fetch('/api/posts', { method:'DELETE', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:activePost.id}) });
+                hideModal('detailModal');
+                loadPosts();
+                showToast("기록이 삭제되었습니다.");
+            });
+        }
+
+        // ================= [댓글 시스템 & 시간 표시] =================
+
+        // 모바일 키보드가 올라올 때 댓글 입력창이 가려지지 않도록 뷰포트 보정
+        function handleCommentInputFocus(inputEl) {
+            setTimeout(() => {
+                inputEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 300);
+        }
+
+        function renderComments() {
+            if (!activePost) return;
+            if (!Array.isArray(commentsData)) commentsData = [];
+            // [해결]: post_id와 activePost.id의 문자열/숫자 타입 불일치 버그를 Number()로 완벽 방지
+            const postComments = commentsData.filter(c => Number(c.post_id || c.postId) === Number(activePost.id));
+            
+            const headerEl = document.getElementById('modalCommentsHeader');
+            if (headerEl) {
+                headerEl.innerHTML = `댓글 <span style="color:var(--primary); font-weight:800;">${postComments.length}</span>`;
+            }
+
+            const listEl = document.getElementById('modalCommentsList');
+            if (!listEl) return;
+
+            if (postComments.length === 0) {
+                listEl.innerHTML = `<div style="text-align:center; padding:18px 10px; color:var(--text-muted); font-size:0.92rem; font-weight:600;"><i class="fa-regular fa-comment-dots" style="font-size:1.4rem; opacity:0.5; margin-bottom:6px; display:block;"></i>아직 작성된 댓글이 없습니다. 첫 댓글을 남겨보세요! 💌</div>`;
+            } else {
+                listEl.innerHTML = postComments.map(c => {
+                    let pureContent = c.content || '';
+                    let timeStr = formatCommentTime(c.created_at);
+                    if (!timeStr && pureContent.includes('__time:')) {
+                        const match = pureContent.match(/__time:(.*?)__/);
+                        if (match) timeStr = formatCommentTime(match[1]);
+                    } else if (!timeStr) {
+                        const legStart = '<' + '!--time:';
+                        const legEnd = '-' + '->';
+                        if (pureContent.includes(legStart)) {
+                            const sIdx = pureContent.indexOf(legStart) + legStart.length;
+                            const eIdx = pureContent.indexOf(legEnd, sIdx);
+                            if (sIdx > 0 && eIdx > sIdx) timeStr = formatCommentTime(pureContent.substring(sIdx, eIdx));
+                        }
+                    }
+                    pureContent = pureContent.replace(/__time:.*?__/g, '');
+                    const legStart = '<' + '!--time:';
+                    if (pureContent.includes(legStart)) {
+                        pureContent = pureContent.split(legStart)[0];
+                    }
+
+                    return `
+                        <div class="comment-box">
+                            <div style="flex-grow: 1;">
+                                <div class="comment-top-row">
+                                    <span class="comment-author">${escapeHtml(c.author || '익명')}</span>
+                                    ${timeStr ? `<span class="comment-time"><i class="fa-regular fa-clock"></i> ${escapeHtml(timeStr)}</span>` : ''}
+                                </div>
+                                <div class="comment-text">${escapeHtml(pureContent)}</div>
+                            </div>
+                            <button class="comment-del-btn edit-mode-only-inline" onclick="deleteComment(${Number(c.id)})" title="삭제"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        let isSubmittingComment = false;
+        async function submitComment() {
+            if (isSubmittingComment) return;
+            if (!activePost) {
+                showToast("게시글 정보를 찾을 수 없습니다.");
+                return;
+            }
+            const input = document.getElementById('modal-comment-input');
+            const content = input ? input.value.trim() : '';
+            if (!content) {
+                showToast("댓글 내용을 입력해 주세요.");
+                return;
+            }
+
+            // 작성자 및 사용자 아이디 결정 (comments.username NOT NULL 완벽 대응)
+            let authorName = '우리';
+            let userLoginId = 'ourlove';
+            if (user && user.fullName) {
+                authorName = user.fullName;
+                if (user.username) userLoginId = user.username;
+            } else {
+                try {
+                    const saved = JSON.parse(localStorage.getItem('couple_user') || '{}');
+                    if (saved.fullName) authorName = saved.fullName;
+                    if (saved.username) userLoginId = saved.username;
+                } catch(e) {}
+            }
+            if (authorName === '효니') userLoginId = 'hyoni';
+            else if (authorName === '히니') userLoginId = 'hini';
+
+            const nowIso = new Date().toISOString();
+            const postIdNum = Number(activePost.id);
+            const tempId = -Date.now();
+            if (!Array.isArray(commentsData)) commentsData = [];
+
+            // 0ms 낙관적 UI: 누르자마자 댓글 즉시 표시
+            isSubmittingComment = true;
+            if (input) input.value = '';
+            commentsData.push({
+                id: tempId,
+                post_id: postIdNum,
+                author: authorName,
+                username: userLoginId,
+                content: content,
+                created_at: nowIso
+            });
+            renderComments();
+
+            try {
+                const res = await fetch('/api/comments', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        postId: postIdNum,
+                        post_id: postIdNum,
+                        author: authorName,
+                        username: userLoginId,
+                        content: content,
+                        exactTime: nowIso
+                    })
+                });
+
+                if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    if (data && data.comment) {
+                        const idx = commentsData.findIndex(c => c.id === tempId);
+                        if (idx !== -1) commentsData[idx] = data.comment;
+                        renderComments();
+                    } else {
+                        const resJson = await (await fetch('/api/comments', { credentials: 'same-origin', cache: 'no-store' })).json();
+                        commentsData = Array.isArray(resJson) ? resJson : [];
+                        renderComments();
+                    }
+                    if (document.getElementById('view-board') && document.getElementById('view-board').classList.contains('active')) {
+                        renderBoardList();
+                    }
+                    showToast("댓글이 소중히 등록되었습니다! 💬");
+                } else {
+                    commentsData = commentsData.filter(c => c.id !== tempId);
+                    renderComments();
+                    if (input && !input.value) input.value = content;
+                    let errMsg = "댓글 등록에 실패했습니다.";
+                    try {
+                        const errData = await res.json();
+                        if (errData && errData.error) errMsg = errData.error;
+                    } catch(errParse) {}
+                    showToast(errMsg);
+                }
+            } catch(e) {
+                commentsData = commentsData.filter(c => c.id !== tempId);
+                renderComments();
+                if (input && !input.value) input.value = content;
+                showToast("서버 연결 실패로 댓글을 남기지 못했습니다.");
+            } finally {
+                isSubmittingComment = false;
+            }
+        }
+
+        function deleteComment(id) {
+            showConfirm(async () => {
+                const res = await fetch('/api/comments', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+                if (res.ok) {
+                    commentsData = await (await fetch('/api/comments', { cache: 'no-store' })).json();
+                    renderComments();
+                    if (document.getElementById('view-board').classList.contains('active')) renderBoardList();
+                    showToast('댓글이 삭제되었습니다.');
+                }
+            });
+        }
+
+
+        // ================= [갤러리 피드 썸네일 슬라이더 제어] =================
+        const galleryThumbIndexes = {};
+
+        function slideGalleryCardThumb(postId, dir, e) {
+            if (e) e.stopPropagation();
+            const post = postsData.find(p => p.id === postId);
+            if (!post) return;
+            const imgList = parseImageUrls(post.image_url);
+            if (imgList.length <= 1) return;
+            
+            let curr = galleryThumbIndexes[postId] || 0;
+            curr = (curr + dir + imgList.length) % imgList.length;
+            galleryThumbIndexes[postId] = curr;
+            
+            const imgEl = document.getElementById(`galleryImg-${postId}`);
+            const badgeEl = document.getElementById(`galleryBadge-${postId}`);
+            const dotsWrap = document.getElementById(`galleryDots-${postId}`);
+            const zoomBtn = document.getElementById(`galleryZoom-${postId}`);
+            
+            if (imgEl) imgEl.src = imgList[curr];
+            if (badgeEl) badgeEl.innerHTML = `<i class="fa-solid fa-clone"></i> ${curr + 1}/${imgList.length}`;
+            if (zoomBtn) zoomBtn.setAttribute('onclick', `event.stopPropagation(); openLightbox('${imgList[curr]}')`);
+            
+            if (dotsWrap) {
+                const dots = dotsWrap.querySelectorAll('.thumb-dot');
+                dots.forEach((dot, idx) => dot.classList.toggle('active', idx === curr));
+            }
+        }
+
+        // ================= [브라우저 옆 플로팅 하트 위젯 & 설정] =================
+        let currentHeartEmoji = '💖';
+        let currentHeartText = '효니 ♥ 히니';
+
+                function selectHeartEmojiInSettings(emoji) {
+            currentHeartEmoji = emoji;
+            const iconEl = document.getElementById('floatingHeartIcon');
+            if (iconEl) iconEl.innerText = emoji;
+            localStorage.setItem('couple_heart_emoji', emoji);
+            fetch('/api/settings', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ key: 'floating_heart_emoji', value: emoji })
+            }).catch(() => {});
+            showToast(`${emoji} 하트 이모티콘으로 변경되었습니다! ✨`);
+        }
+
+        function selectHeartEmoji(emoji) {
+            currentHeartEmoji = emoji;
+            const iconEl = document.getElementById('floatingHeartIcon');
+            if (iconEl) iconEl.innerText = emoji;
+            showToast(`${emoji} 이모지가 선택되었습니다.`);
+        }
+
+
+        // ================= [플로팅 하트 위젯 자유 드래그 & 이동 엔진] =================
+        let heartIsDragging = false;
+        let heartStartX = 0;
+        let heartStartY = 0;
+        let heartInitialLeft = 0;
+        let heartInitialTop = 0;
+        let heartHasMoved = false;
+
+        function initFloatingHeartDrag() {
+            const badge = document.getElementById('floatingHeartBadge');
+            if (!badge) return;
+
+            // 로컬에 저장된 드래그 위치 복원
+            const savedPos = localStorage.getItem('couple_heart_pos');
+            if (savedPos) {
+                try {
+                    const pos = JSON.parse(savedPos);
+                    badge.style.left = `${pos.x}px`;
+                    badge.style.top = `${pos.y}px`;
+                    badge.style.right = 'auto';
+                    badge.style.transform = 'none';
+                } catch(e) {}
+            }
+
+            const isMinimized = localStorage.getItem('couple_heart_minimized') === 'true';
+            if (isMinimized) badge.classList.add('minimized');
+
+            const startDrag = (clientX, clientY) => {
+                heartIsDragging = true;
+                heartHasMoved = false;
+                heartStartX = clientX;
+                heartStartY = clientY;
+                const rect = badge.getBoundingClientRect();
+                heartInitialLeft = rect.left;
+                heartInitialTop = rect.top;
+                badge.classList.add('dragging');
+            };
+
+            const doDrag = (clientX, clientY) => {
+                if (!heartIsDragging) return;
+                const dx = clientX - heartStartX;
+                const dy = clientY - heartStartY;
+                if (Math.hypot(dx, dy) > 5) {
+                    heartHasMoved = true;
+                }
+                let newX = heartInitialLeft + dx;
+                let newY = heartInitialTop + dy;
+
+                // 화면 밖으로 나가지 않도록 경계 제한
+                const maxW = window.innerWidth - badge.offsetWidth - 4;
+                const maxH = window.innerHeight - badge.offsetHeight - 4;
+                newX = Math.max(4, Math.min(newX, maxW));
+                newY = Math.max(4, Math.min(newY, maxH));
+
+                badge.style.left = `${newX}px`;
+                badge.style.top = `${newY}px`;
+                badge.style.right = 'auto';
+                badge.style.transform = 'none';
+            };
+
+            const endDrag = () => {
+                if (!heartIsDragging) return;
+                heartIsDragging = false;
+                badge.classList.remove('dragging');
+                if (heartHasMoved) {
+                    const rect = badge.getBoundingClientRect();
+                    localStorage.setItem('couple_heart_pos', JSON.stringify({ x: rect.left, y: rect.top }));
+                }
+            };
+
+            // 마우스 이벤트 (PC)
+            badge.addEventListener('mousedown', (e) => {
+                if (e.target.closest('.floating-heart-edit-trigger')) return;
+                startDrag(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (heartIsDragging) doDrag(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', endDrag);
+
+            // 모바일 터치 이벤트 (스마트폰)
+            badge.addEventListener('touchstart', (e) => {
+                if (e.target.closest('.floating-heart-edit-trigger')) return;
+                const t = e.touches[0];
+                startDrag(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (heartIsDragging && e.touches.length > 0) {
+                    const t = e.touches[0];
+                    doDrag(t.clientX, t.clientY);
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', endDrag);
+
+            // 더블 클릭(더블 탭) 시 미니멀 접기/펼치기 토글
+            badge.addEventListener('dblclick', toggleHeartMinimize);
+        }
+
+        function toggleHeartMinimize() {
+            const badge = document.getElementById('floatingHeartBadge');
+            if (!badge) return;
+            badge.classList.toggle('minimized');
+            const isMin = badge.classList.contains('minimized');
+            localStorage.setItem('couple_heart_minimized', isMin);
+            showToast(isMin ? "하트 위젯이 미니멀하게 접혔습니다 (더블탭 시 펼침)" : "하트 위젯이 펼쳐졌습니다 💕");
+        }
+
+        function resetHeartPosition() {
+            const badge = document.getElementById('floatingHeartBadge');
+            if (!badge) return;
+            localStorage.removeItem('couple_heart_pos');
+            badge.style.left = 'auto';
+            badge.style.right = '18px';
+            badge.style.top = '50%';
+            badge.style.transform = 'translateY(-50%)';
+            showToast("하트 위젯 위치가 기본 우측 중앙으로 초기화되었습니다.");
+        }
+
+        
+        // ================= [감성 로맨틱 사랑 문구 라이브러리] =================
+        const romanticMessages = [
+            "오늘도 너와 함께라 세상에서 제일 행복해 💖",
+            "내 하루의 시작과 끝은 항상 너야 ✨",
+            "어제보다 오늘 더, 내일 더 사랑해 💕",
+            "세상에서 가장 소중하고 예쁜 사람 🌸",
+            "너와 함께하는 매 순간이 내겐 기적이야 💘",
+            "둘만의 작은 우주 속에서 영원히 함께 💓",
+            "우리만의 특별하고 따뜻한 이야기 🧸",
+            "너의 웃는 얼굴이 내 삶의 가장 큰 선물이야 💝",
+            "변함없이 언제나 네 곁에 있을게 ✨"
+        ];
+
+        let romanticCardTimer = null;
+
+        // [요청 반영 1]: 하트를 간단히 '톡' 터치하면 화면의 안전한 랜덤 위치로 스무스하게 슝~ 이동!
+        function moveFloatingHeartRandomly() {
+            const badge = document.getElementById('floatingHeartBadge');
+            if (!badge) return;
+
+            const winW = window.innerWidth;
+            const winH = window.innerHeight;
+            const badgeW = badge.offsetWidth || 130;
+            const badgeH = badge.offsetHeight || 44;
+
+            // 화면 경계 안전 영역 (헤더 아래, 네비게이션 위)
+            const minX = 16;
+            const maxX = Math.max(16, winW - badgeW - 16);
+            const minY = 80;
+            const maxY = Math.max(80, winH - badgeH - 95);
+
+            // 좌우 모서리 중 하나를 우선 선택하여 본문 글 가림 원천 방지
+            const preferLeft = Math.random() > 0.5;
+            const randX = preferLeft ? minX : maxX;
+            const randY = Math.floor(minY + Math.random() * (maxY - minY));
+
+            // 스무스 비행 애니메이션
+            badge.style.transition = 'left 0.45s cubic-bezier(0.16, 1, 0.3, 1), top 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s ease';
+            badge.style.right = 'auto';
+            badge.style.left = `${randX}px`;
+            badge.style.top = `${randY}px`;
+            badge.style.transform = `scale(1.12) rotate(${Math.random() > 0.5 ? 4 : -4}deg)`;
+
+            setTimeout(() => {
+                badge.style.transform = 'scale(1) rotate(0deg)';
+                localStorage.setItem('couple_heart_pos', JSON.stringify({ x: randX, y: randY }));
+            }, 300);
+        }
+
+        // [요청 반영 2 & 3]: 탭 시 하트 이동 + 세련된 미니멀 사랑 팝업이 화면의 랜덤 위치에 퐁! 등장
+        function handleFloatingHeartClick(e) {
+            if (e) e.stopPropagation();
+
+            // 1. 하트 위젯을 가벼운 터치로 다른 위치로 이동시켜 화면 가림 완전 해소
+            moveFloatingHeartRandomly();
+
+            // 2. 하트 파티클 폭죽 발사
+            spawnHeartParticles(e.clientX, e.clientY);
+
+            // 3. 설명/가이드 없이 극도로 세련된 감성 사랑 팝업을 화면의 랜덤한 위치에 띄움
+            showRandomRomanticCard();
+        }
+
+        function showRandomRomanticCard() {
+            const card = document.getElementById('romanticLoveCard');
+            const iconEl = document.getElementById('loveCardIcon');
+            const ddayEl = document.getElementById('loveCardDday');
+            const msgEl = document.getElementById('loveCardMessage');
+            const namesEl = document.getElementById('loveCardNames');
+
+            if (!card) return;
+
+            // 랜덤 감성 문구 선택
+            const randomMsg = romanticMessages[Math.floor(Math.random() * romanticMessages.length)];
+            if (msgEl) msgEl.innerText = randomMsg;
+            if (iconEl) iconEl.innerText = currentHeartEmoji;
+            if (namesEl) namesEl.innerText = currentHeartText;
+
+            // D-Day 연동
+            const ddayText = document.getElementById('ddayText');
+            if (ddayEl && ddayText) ddayEl.innerText = ddayText.innerText || 'D+♥';
+
+            // 화면 크기 기준 안전한 랜덤 X, Y 위치 계산 (화면 밖 잘림 100% 방지)
+            const winW = window.innerWidth;
+            const winH = window.innerHeight;
+            const cardW = 250;
+            const cardH = 120;
+
+            const minX = 16;
+            const maxX = Math.max(16, winW - cardW - 16);
+            const minY = 85;
+            const maxY = Math.max(85, winH - cardH - 95);
+
+            const randX = Math.floor(minX + Math.random() * (maxX - minX));
+            const randY = Math.floor(minY + Math.random() * (maxY - minY));
+            const randRot = (Math.random() * 6 - 3).toFixed(1); // -3도 ~ +3도 감성 틸트
+
+            card.style.left = `${randX}px`;
+            card.style.top = `${randY}px`;
+            card.style.setProperty('--card-rot', `${randRot}deg`);
+
+            card.classList.add('active');
+
+            if (romanticCardTimer) clearTimeout(romanticCardTimer);
+            romanticCardTimer = setTimeout(() => {
+                card.classList.remove('active');
+            }, 3800);
+        }
+
+        function dismissRomanticCard(e) {
+            if (e) e.stopPropagation();
+            const card = document.getElementById('romanticLoveCard');
+            if (card) {
+                card.classList.remove('active');
+                spawnHeartParticles();
+            }
+        }
+
+        function spawnHeartParticles(x, y) {
+            const emojis = [currentHeartEmoji, '💕', '❤️', '✨', '🌸', '💘'];
+            for (let i = 0; i < 7; i++) {
+                const p = document.createElement('div');
+                p.className = 'heart-particle';
+                p.innerText = emojis[Math.floor(Math.random() * emojis.length)];
+                p.style.left = `${(x || window.innerWidth - 60) + (Math.random() * 40 - 20)}px`;
+                p.style.top = `${(y || window.innerHeight / 2) + (Math.random() * 40 - 20)}px`;
+                p.style.setProperty('--tx', `${(Math.random() - 0.5) * 120}px`);
+                p.style.setProperty('--ty', `${-40 - Math.random() * 100}px`);
+                document.body.appendChild(p);
+                setTimeout(() => p.remove(), 1400);
+            }
+        }
+
+
+
+        // ================= [유니클로/자라 감성 인터랙티브 토스트 엔진] =================
+        let zaraToastTimeout = null;
+        let zaraToastCallback = null;
+
+        function showInteractiveToast({ icon = 'fa-solid fa-bell', title = '새로운 소식', desc = '확인하세요', actionText = '확인 ❯', onClick = null }) {
+            const toast = document.getElementById('zaraToast');
+            const iconEl = document.getElementById('zaraToastIcon');
+            const titleEl = document.getElementById('zaraToastTitle');
+            const descEl = document.getElementById('zaraToastDesc');
+            const actionBtn = document.getElementById('zaraToastActionBtn');
+
+            if (!toast) return;
+
+            if (iconEl) iconEl.innerHTML = `<i class="${icon}"></i>`;
+            if (titleEl) titleEl.innerText = title;
+            if (descEl) descEl.innerText = desc;
+            if (actionBtn) actionBtn.innerText = actionText;
+
+            zaraToastCallback = onClick;
+
+            toast.classList.add('show');
+
+            if (zaraToastTimeout) clearTimeout(zaraToastTimeout);
+            zaraToastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 5500);
+        }
+
+        function handleZaraToastClick() {
+            const toast = document.getElementById('zaraToast');
+            if (toast) toast.classList.remove('show');
+
+            if (typeof zaraToastCallback === 'function') {
+                zaraToastCallback();
+            } else {
+                spawnHeartParticles();
+            }
+        }
+
+
+        // ================= [유니클로/자라 알림 임의 시뮬레이션 동작 트리거] =================
+        function triggerZaraStyleNotification(type) {
+            if (type === 'new_post') {
+                const firstPost = postsData[0];
+                const pTitle = firstPost ? ((firstPost.author || '').split('|')[2] || '우리의 소중한 추억') : '첫 번째 데이트 사진';
+                showInteractiveToast({
+                    icon: 'fa-regular fa-image',
+                    title: '새로운 추억이 등록되었습니다 💌',
+                    desc: `"${pTitle}" 탭하여 바로 읽어보세요!`,
+                    actionText: '보러가기 ❯',
+                    onClick: () => {
+                        if (firstPost) openDetail(firstPost.id);
+                        else switchView('board', document.querySelectorAll('.nav-item')[2]);
+                    }
+                });
+            } else if (type === 'upcoming') {
+                showInteractiveToast({
+                    icon: 'fa-regular fa-calendar-check',
+                    title: '다가오는 우리들의 약속 📅',
+                    desc: '곧 다가오는 기념일 일정을 캘린더에서 확인해보세요!',
+                    actionText: '캘린더 보기 ❯',
+                    onClick: () => {
+                        switchView('calendar', document.querySelectorAll('.nav-item')[1]);
+                        const todayStr = new Date().toISOString().split('T')[0];
+                        openDayView(todayStr);
+                    }
+                });
+            }
+        }
+
+        // ================= [PWA 서비스 워커 & 휴대폰/브라우저 알림] =================
+        let swRegistration = null;
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const rawData = atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+            return outputArray;
+        }
+
+        async function registerServiceWorker() {
+            if (!('serviceWorker' in navigator)) return;
+            try {
+                swRegistration = await navigator.serviceWorker.register('/sw.js');
+                await updateNotifPermStatusUI();
+                // 이미 알림 권한이 허용되어 있다면 백그라운드에서 구독 상태 자동 동기화
+                if ('Notification' in window && Notification.permission === 'granted' && 'PushManager' in window) {
+                    const reg = await navigator.serviceWorker.ready;
+                    const existingSub = await reg.pushManager.getSubscription();
+                    if (existingSub && user && user.fullName) {
+                        fetch('/api/push/subscribe', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ subscription: existingSub.toJSON(), userName: user.fullName })
+                        }).catch(() => {});
+                    }
+                }
+            } catch (e) {}
+        }
+
+        async function updateNotifPermStatusUI() {
+            const el = document.getElementById('notifPermStatus');
+            if (!el) return;
+            if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+                el.innerText = '이 브라우저는 백그라운드 웹 푸시 미지원 (아이폰은 홈 화면에 추가 후 실행)';
+                el.style.color = 'var(--text-muted)';
+                return;
+            }
+            if (Notification.permission === 'denied') {
+                el.innerText = '⛔ 차단됨 (주소창 자물쇠 → 알림 허용으로 변경)';
+                el.style.color = '#E53E3E';
+                return;
+            }
+            if (Notification.permission === 'granted') {
+                try {
+                    const reg = await navigator.serviceWorker.ready;
+                    const sub = await reg.pushManager.getSubscription();
+                    if (sub) {
+                        const who = (user && user.fullName) ? user.fullName : '현재 기기';
+                        el.innerText = `✅ 웹 푸시 연결됨 (${who} 기기로 백그라운드 수신 중)`;
+                        el.style.color = '#2F855A';
+                        return;
+                    }
+                } catch (e) {}
+                el.innerText = '알림 권한은 허용됨 · 오른쪽 버튼으로 기기 등록 완료하세요';
+                el.style.color = '#D69E2E';
+                return;
+            }
+            el.innerText = '미등록 (오른쪽 버튼으로 이 기기 푸시 켜기)';
+            el.style.color = 'var(--text-muted)';
+        }
+
+        async function enableWebPushSubscription() {
+            if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+                showToast('이 브라우저는 웹 푸시를 지원하지 않습니다. 아이폰은 사파리에서 "홈 화면에 추가" 후 열어주세요.');
+                return;
+            }
+            const btn = document.getElementById('btnEnableWebPush');
+            if (btn) btn.disabled = true;
+            try {
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') {
+                    showToast('알림 권한이 거부되었습니다. 브라우저 사이트 설정에서 알림을 허용해 주세요.');
+                    await updateNotifPermStatusUI();
+                    return;
+                }
+                const reg = await navigator.serviceWorker.ready;
+                const keyRes = await fetch('/api/push/vapid-public-key', { credentials: 'same-origin', cache: 'no-store' });
+                const keyData = await keyRes.json().catch(() => ({}));
+                if (!keyRes.ok || !keyData.publicKey) {
+                    showToast(keyData.error || '푸시 키를 불러오지 못했습니다.');
+                    return;
+                }
+
+                let sub = await reg.pushManager.getSubscription();
+                if (!sub) {
+                    sub = await reg.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+                    });
+                }
+
+                const who = (user && user.fullName) ? user.fullName : '우리';
+                const saveRes = await fetch('/api/push/subscribe', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ subscription: sub.toJSON(), userName: who })
+                });
+                if (!saveRes.ok) {
+                    const err = await saveRes.json().catch(() => ({}));
+                    showToast(err.error || '기기 구독 저장에 실패했습니다.');
+                    return;
+                }
+                await updateNotifPermStatusUI();
+                showToast(`이 기기가 ${who} 푸시 수신 기기로 등록되었습니다! 🔔`);
+            } catch (e) {
+                showToast('웹 푸시 등록 중 오류: ' + (e?.message || '다시 시도해 주세요.'));
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function requestNotificationPermission(interactive = false) {
+            if (!('Notification' in window)) {
+                if (interactive) showToast('이 브라우저는 알림을 지원하지 않습니다. 아래 ntfy 토픽을 이용해주세요.');
+                updateNotifPermStatusUI();
+                return;
+            }
+            if (Notification.permission === 'granted') {
+                updateNotifPermStatusUI();
+                if (interactive) {
+                    sendLocalDeviceNotification('Our Secret Space 💖', '기기 알림이 정상적으로 활성화되어 있습니다!');
+                    showToast('알림이 이미 켜져 있습니다! 테스트 알림을 보냈어요 🔔');
+                }
+                return;
+            }
+            if (Notification.permission === 'denied') {
+                updateNotifPermStatusUI();
+                if (interactive) showToast('브라우저 주소창 왼쪽 자물쇠 메뉴에서 알림을 "허용"으로 바꿔주세요.');
+                return;
+            }
+            try {
+                const perm = await Notification.requestPermission();
+                updateNotifPermStatusUI();
+                if (interactive) {
+                    if (perm === 'granted') {
+                        sendLocalDeviceNotification('Our Secret Space 💖', '알림이 켜졌습니다! 이제 새 소식을 바로 알려드릴게요.');
+                        showToast('알림이 허용되었습니다! 🔔');
+                    } else {
+                        showToast('알림 권한이 거부되었습니다.');
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function sendLocalDeviceNotification(title, body) {
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+            try {
+                if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                    navigator.serviceWorker.controller.postMessage({
+                        type: 'SHOW_NOTIFICATION',
+                        title,
+                        body,
+                        url: '/'
+                    });
+                    return;
+                }
+                if (swRegistration && swRegistration.showNotification) {
+                    swRegistration.showNotification(title, { body, tag: 'our-story-alert' });
+                    return;
+                }
+                new Notification(title, { body });
+            } catch (e) {}
+        }
+
+        // [최적화] 경량 /api/sync 폴링 (채팅 열림 시 5초, 평시 15초, 변경 시에만 해당 리소스 조회)
+        let lastPostCommSig = '';
+        let lastChatSig = '';
+        let syncPollTimer = null;
+        async function runSyncPollOnce() {
+            if (document.hidden) return;
+            try {
+                const syncRes = await fetch('/api/sync', { cache: 'no-store' });
+                if (syncRes.status === 401 || !syncRes.ok) return;
+                const meta = await syncRes.json();
+
+                // 1) 게시글·댓글 변경 감지
+                const postSig = `${meta.latestPostId || 0}:${meta.postCount || 0}:${meta.latestCommentId || 0}:${meta.commentCount || 0}`;
+                if (!lastPostCommSig) {
+                    lastPostCommSig = postSig;
+                    if (meta.latestPostId) localStorage.setItem('last_post_id', meta.latestPostId);
+                    if (meta.latestCommentId) localStorage.setItem('last_comm_id', meta.latestCommentId);
+                } else if (postSig !== lastPostCommSig) {
+                    lastPostCommSig = postSig;
+                    const [rp, rc] = await Promise.all([
+                        fetch('/api/posts', { cache: 'no-store' }),
+                        fetch('/api/comments', { cache: 'no-store' })
+                    ]);
+                    if (rp.ok && rc.ok) {
+                        const latestPosts = await rp.json();
+                        const latestComms = await rc.json();
+                        if (Array.isArray(latestPosts) && Array.isArray(latestComms)) {
+                            const lastSeenPostId = parseInt(localStorage.getItem('last_post_id') || '0', 10);
+                            let isPartnerPost = false;
+                            if (latestPosts.length > 0) {
+                                const topPost = latestPosts[0];
+                                if (lastSeenPostId && topPost.id > lastSeenPostId) {
+                                    if (user && !(topPost.author || '').includes(user.fullName)) isPartnerPost = true;
+                                }
+                                localStorage.setItem('last_post_id', topPost.id);
+                            }
+                            if (latestComms.length > 0) {
+                                localStorage.setItem('last_comm_id', latestComms[latestComms.length - 1].id);
+                            }
+                            postsData = latestPosts;
+                            commentsData = latestComms;
+                            if (currentView === 'home') renderHomeUpcomingSchedule();
+                            if (currentView === 'calendar') renderCalendar();
+                            if (currentView === 'board') renderBoardList();
+                            const detailModal = document.getElementById('detailModal');
+                            if (detailModal && detailModal.classList.contains('active') && activePost) {
+                                renderComments();
+                            }
+                            if (isPartnerPost) {
+                                const topPost = latestPosts[0];
+                                const postTitle = topPost ? ((topPost.author || '').split('|')[2] || '새로운 추억') : '새 글';
+                                showInteractiveToast({
+                                    icon: 'fa-solid fa-heart',
+                                    title: '상대방이 새로운 추억을 남겼어요! 💌',
+                                    desc: `"${postTitle}" 탭하여 바로 확인해보세요.`,
+                                    actionText: '지금 보기 ❯',
+                                    onClick: () => {
+                                        if (topPost) openDetail(topPost.id);
+                                        else switchView('board', document.querySelector('.nav-item[data-view="board"]'));
+                                    }
+                                });
+                                sendLocalDeviceNotification("Our Secret Space 💖", `상대방이 "${postTitle}"을(를) 남겼어요!`);
+                            }
+                        }
+                    }
+                }
+
+                // 2) 실시간 대화 변경 감지 (새 메시지 · 수정 · 소프트삭제 · 리액션 · 읽음 상태)
+                const incomingReadState = (meta.chatReadState && typeof meta.chatReadState === 'object') ? meta.chatReadState : {};
+                // 상대방 입력 중 상태 & 기분 위젯 실시간 반영
+                if (meta.chatTypingState && typeof meta.chatTypingState === 'object') {
+                    renderChatTypingIndicator(meta.chatTypingState);
+                }
+                let moodChanged = false;
+                if (typeof meta.mood_hyoni === 'string' && meta.mood_hyoni !== (siteSettings.mood_hyoni || '')) {
+                    siteSettings.mood_hyoni = meta.mood_hyoni;
+                    moodChanged = true;
+                }
+                if (typeof meta.mood_hini === 'string' && meta.mood_hini !== (siteSettings.mood_hini || '')) {
+                    siteSettings.mood_hini = meta.mood_hini;
+                    moodChanged = true;
+                }
+                if (moodChanged) renderMoodWidgets();
+
+                const prevReadJson = JSON.stringify(chatReadState || {});
+                const nextReadJson = JSON.stringify(incomingReadState);
+                if (prevReadJson !== nextReadJson) {
+                    chatReadState = incomingReadState;
+                    if (isChatModalOpen) renderChatMessages();
+                }
+                const chatSig = `${meta.latestChatId || 0}:${meta.chatCount || 0}:${meta.chatUpdatedAt || ''}`;
+                if (!lastChatSig) {
+                    lastChatSig = chatSig;
+                } else if (chatSig !== lastChatSig) {
+                    const prevLatestId = Number((lastChatSig.split(':')[0]) || 0);
+                    lastChatSig = chatSig;
+                    await syncIncomingChatMessages(Number(meta.latestChatId || 0) > prevLatestId);
+                }
+            } catch (e) {}
+        }
+
+        function startNotificationPolling() {
+            if (syncPollTimer) clearTimeout(syncPollTimer);
+            const scheduleNext = () => {
+                const isSplitChatActive = document.body.classList.contains('pc-layout-split') && window.innerWidth >= 1024 && !document.body.classList.contains('force-mobile');
+                const intervalMs = (isChatModalOpen || isSplitChatActive) ? 1500 : 8000;
+                syncPollTimer = setTimeout(async () => {
+                    await runSyncPollOnce();
+                    scheduleNext();
+                }, intervalMs);
+            };
+            scheduleNext();
+        }
+
+        // 백그라운드에서 앱/브라우저로 돌아오자마자 기다림 없이 즉시 동기화
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && user && user.fullName) runSyncPollOnce();
+        });
+        window.addEventListener('focus', () => {
+            if (!document.hidden && user && user.fullName) runSyncPollOnce();
+        });
+
+
+        // ==========================================================================
+        // [19. 데이트 플래너 & 오늘 챙겨야 할 물품 메모 비즈니스 로직]
+        // ==========================================================================
+        let plannerData = {};
+        let currentPlannerDate = '';
+        let currentPlannerTab = 'itinerary'; // 'itinerary' | 'packing' | 'notes'
+        let currentPackingAssigneeFilter = '전체'; // '전체' | '효니' | '히니' | '함께'
+
+        // 로컬 날짜(YYYY-MM-DD) 포맷 헬퍼 (타임존 오프셋 버그 원천 차단)
+        function getFormattedDate(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function formatDateKoreanWithDay(dateStr) {
+            if (!dateStr) return '';
+            const p = dateStr.split('-');
+            if (p.length !== 3) return dateStr;
+            const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            return `${p[0]}년 ${p[1]}월 ${p[2]}일 (${days[d.getDay()]})`;
+        }
+
+        function initPlannerDate() {
+            currentPlannerDate = getFormattedDate(new Date());
+            updatePlannerDateDisplay();
+        }
+
+        function updatePlannerDateDisplay() {
+            const txt = document.getElementById('plannerCurrentDateText');
+            const picker = document.getElementById('plannerDatePicker');
+            const badge = document.getElementById('plannerDdayBadge');
+
+            if (txt) txt.innerText = formatDateKoreanWithDay(currentPlannerDate);
+            if (picker) picker.value = currentPlannerDate;
+
+            if (badge) {
+                const todayStr = getFormattedDate(new Date());
+                if (currentPlannerDate === todayStr) {
+                    badge.innerText = '오늘 데이트 💕';
+                    badge.style.background = 'var(--primary-light)';
+                    badge.style.color = 'var(--primary-dark)';
+                } else {
+                    const now = new Date(); now.setHours(0,0,0,0);
+                    const p = currentPlannerDate.split('-');
+                    const target = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+                    target.setHours(0,0,0,0);
+                    const diff = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+                    if (diff > 0) {
+                        badge.innerText = `D-${diff} 설레는 계획 🌟`;
+                        badge.style.background = 'var(--secondary-light)';
+                        badge.style.color = 'var(--secondary)';
+                    } else {
+                        badge.innerText = `D+${Math.abs(diff)} 지난 추억 📸`;
+                        badge.style.background = '#EDF2F7';
+                        badge.style.color = 'var(--text-muted)';
+                    }
+                }
+            }
+        }
+
+        // 날짜 이동 시 메모 즉시 저장 후 이동 (내용 유실 100% 방지)
+        function changePlannerDate(offset) {
+            savePlannerNotesSilently();
+            const p = currentPlannerDate.split('-');
+            const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+            d.setDate(d.getDate() + offset);
+            currentPlannerDate = getFormattedDate(d);
+            updatePlannerDateDisplay();
+            loadPlannerData(currentPlannerDate);
+        }
+
+        function setPlannerToday() {
+            savePlannerNotesSilently();
+            currentPlannerDate = getFormattedDate(new Date());
+            updatePlannerDateDisplay();
+            loadPlannerData(currentPlannerDate);
+        }
+
+        function onPlannerDatePickerChange(e) {
+            if (e.target.value) {
+                savePlannerNotesSilently();
+                currentPlannerDate = e.target.value;
+                updatePlannerDateDisplay();
+                loadPlannerData(currentPlannerDate);
+            }
+        }
+
+        function openPlannerForDate(dateStr) {
+            if (dateStr) {
+                savePlannerNotesSilently();
+                currentPlannerDate = dateStr;
+                updatePlannerDateDisplay();
+            }
+            switchView('planner', document.querySelectorAll('.nav-item')[2]);
+            loadPlannerData(currentPlannerDate);
+        }
+
+        function switchPlannerTab(tabName, btnEl) {
+            currentPlannerTab = tabName;
+            document.querySelectorAll('.planner-tab-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+
+            const secItin = document.getElementById('plannerTabSectionItinerary');
+            const secPack = document.getElementById('plannerTabSectionPacking');
+            const secNotes = document.getElementById('plannerTabSectionNotes');
+
+            if (secItin) secItin.style.display = tabName === 'itinerary' ? 'block' : 'none';
+            if (secPack) secPack.style.display = tabName === 'packing' ? 'block' : 'none';
+            if (secNotes) secNotes.style.display = tabName === 'notes' ? 'block' : 'none';
+
+            if (tabName === 'itinerary') renderPlannerItinerary();
+            if (tabName === 'packing') renderPackingChecklist();
+            if (tabName === 'notes') {
+                const plan = getDailyPlan(currentPlannerDate);
+                const nEl = document.getElementById('plannerNotesTextarea');
+                if (nEl) nEl.value = plan.notes || '';
+            }
+        }
+
+        function getDailyPlan(dateStr) {
+            if (!plannerData[dateStr]) {
+                try {
+                    const localSaved = localStorage.getItem(`planner_${dateStr}`);
+                    if (localSaved) {
+                        plannerData[dateStr] = JSON.parse(localSaved);
+                    }
+                } catch(e) {}
+            }
+            if (!plannerData[dateStr]) {
+                plannerData[dateStr] = {
+                    plan_date: dateStr,
+                    title: `${dateStr} 데이트 계획`,
+                    timetable: [],
+                    packing_items: [],
+                    notes: ''
+                };
+            }
+            return plannerData[dateStr];
+        }
+
+        async function loadPlannerData(dateStr) {
+            const targetDate = dateStr || currentPlannerDate;
+            try {
+                const res = await fetch(`/api/planner?date=${targetDate}`, { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.plan_date) {
+                        plannerData[targetDate] = {
+                            plan_date: data.plan_date,
+                            title: data.title || `${targetDate} 데이트 계획`,
+                            timetable: typeof data.timetable_json === 'string' ? JSON.parse(data.timetable_json || '[]') : (data.timetable || []),
+                            packing_items: typeof data.packing_items_json === 'string' ? JSON.parse(data.packing_items_json || '[]') : (data.packing_items || []),
+                            notes: data.notes || ''
+                        };
+                    }
+                }
+            } catch(e) {}
+
+            renderPlannerView();
+        }
+
+        async function savePlannerData(dateStr) {
+            const targetDate = dateStr || currentPlannerDate;
+            const plan = getDailyPlan(targetDate);
+            try {
+                localStorage.setItem(`planner_${targetDate}`, JSON.stringify(plan));
+            } catch(e) {}
+
+            try {
+                await fetch('/api/planner', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        plan_date: targetDate,
+                        title: plan.title,
+                        timetable_json: JSON.stringify(plan.timetable || []),
+                        packing_items_json: JSON.stringify(plan.packing_items || []),
+                        notes: plan.notes || ''
+                    })
+                });
+            } catch(e) {}
+
+            renderHomePlannerSummary();
+        }
+
+        function renderPlannerView() {
+            updatePlannerDateDisplay();
+            if (currentPlannerTab === 'itinerary') renderPlannerItinerary();
+            if (currentPlannerTab === 'packing') renderPackingChecklist();
+            if (currentPlannerTab === 'notes') {
+                const plan = getDailyPlan(currentPlannerDate);
+                const nEl = document.getElementById('plannerNotesTextarea');
+                if (nEl) nEl.value = plan.notes || '';
+            }
+            renderHomePlannerSummary();
+        }
+
+        // ================= [플래너 타임라인 렌더링 & 제어] =================
+        function renderPlannerItinerary() {
+            const listEl = document.getElementById('itinerarySlotsList');
+            const countEl = document.getElementById('itineraryCourseCount');
+            const budgetEl = document.getElementById('itineraryTotalBudget');
+            if (!listEl) return;
+
+            const plan = getDailyPlan(currentPlannerDate);
+            const slots = plan.timetable || [];
+
+            slots.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+            if (countEl) countEl.innerText = `총 ${slots.length}개의 데이트 코스`;
+
+            let totalBudget = 0;
+            slots.forEach(s => {
+                if (s.cost) totalBudget += Number(s.cost) || 0;
+            });
+            if (budgetEl) budgetEl.innerText = `총 예상 비용: ${totalBudget.toLocaleString()}원`;
+
+            if (slots.length === 0) {
+                listEl.innerHTML = `
+                    <div style="text-align: center; padding: 45px 20px; background: white; border-radius: var(--radius-md); border: 1px dashed var(--border-light); color: var(--text-muted);">
+                        <i class="fa-solid fa-route" style="font-size: 2.6rem; color: var(--primary); opacity: 0.4; margin-bottom: 12px; display: block;"></i>
+                        <h4 style="font-size: 1.1rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">아직 등록된 일정 코스가 없습니다.</h4>
+                        <p style="font-size: 0.88rem; margin-bottom: 16px;">시간대별로 어디에 갈지, 무엇을 할지 등록해보세요!</p>
+                        <button class="btn-submit" style="width: auto; margin: 0 auto; padding: 10px 20px; font-size: 0.9rem;" onclick="openAddPlannerSlotModal()">
+                            <i class="fa-solid fa-plus"></i> 첫 코스 추가하기
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = slots.map((s, idx) => {
+                const searchQ = encodeURIComponent(s.place || s.title || '');
+                const mapSearchUrl = `https://map.naver.com/p/search/${searchQ}`;
+                const mapDirUrl = `https://map.naver.com/p/directions/-,,-,/${searchQ}`;
+                const costTxt = s.cost ? `${Number(s.cost).toLocaleString()}원` : '';
+
+                return `
+                    <div class="itinerary-slot-card ${s.done ? 'done' : ''}">
+                        <div class="itinerary-time-chip">
+                            <i class="fa-regular fa-clock"></i> ${s.time || '시간 미지정'}
+                        </div>
+                        <div class="itinerary-slot-content">
+                            <div class="itinerary-slot-title">${escapeHtml(s.title || '새 일정')}</div>
+                            ${s.place ? `
+                                <div class="itinerary-slot-place">
+                                    <i class="fa-solid fa-location-dot"></i> ${escapeHtml(s.place)}
+                                </div>
+                            ` : ''}
+                            ${s.memo ? `<div class="itinerary-slot-memo">${escapeHtml(s.memo)}</div>` : ''}
+                            
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px;">
+                                ${s.place ? `
+                                    <a href="${mapSearchUrl}" target="_blank" rel="noopener noreferrer" class="itinerary-btn-naver" style="background: var(--secondary); box-shadow: 0 2px 6px rgba(127, 169, 198, 0.25);">
+                                        <i class="fa-solid fa-map-location-dot"></i> 지도 보기
+                                    </a>
+                                    <a href="${mapDirUrl}" target="_blank" rel="noopener noreferrer" class="itinerary-btn-naver-dir" style="color: var(--secondary); border-color: var(--secondary);">
+                                        <i class="fa-solid fa-route"></i> 길찾기
+                                    </a>
+                                ` : ''}
+                                ${costTxt ? `<span style="font-size: 0.84rem; font-weight: 800; color: var(--text-muted); margin-left: 4px;">예상 ${costTxt}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="itinerary-slot-actions">
+                            <button class="icon-btn" onclick="togglePlannerSlotDone(${idx})" title="${s.done ? '미완료로 변경' : '완료 체크'}" style="width: 36px; height: 36px; ${s.done ? 'background:var(--primary); color:white;' : ''}">
+                                <i class="fa-solid fa-check"></i>
+                            </button>
+                            <button class="icon-btn" onclick="deletePlannerSlot(${idx})" title="삭제" style="width: 36px; height: 36px; color:#FC8181;">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openAddPlannerSlotModal() {
+            document.getElementById('slotTitle').value = '';
+            document.getElementById('slotPlace').value = '';
+            document.getElementById('slotCost').value = '';
+            document.getElementById('slotMemo').value = '';
+            showModal('addPlannerSlotModal');
+        }
+
+        function previewNaverSearchFromSlot() {
+            const place = document.getElementById('slotPlace').value.trim() || document.getElementById('slotTitle').value.trim();
+            if (!place) return showToast("장소명을 먼저 입력해주세요.");
+            openNaverSearch(place);
+        }
+
+        function submitPlannerSlot() {
+            const time = document.getElementById('slotTime').value || '12:00';
+            const title = document.getElementById('slotTitle').value.trim();
+            const place = document.getElementById('slotPlace').value.trim();
+            const cost = document.getElementById('slotCost').value.trim();
+            const memo = document.getElementById('slotMemo').value.trim();
+
+            if (!title) return showToast("일정 활동명을 입력해주세요.");
+
+            const plan = getDailyPlan(currentPlannerDate);
+            if (!plan.timetable) plan.timetable = [];
+            plan.timetable.push({
+                time,
+                title,
+                place,
+                cost: cost ? Number(cost) : 0,
+                memo,
+                done: false
+            });
+
+            hideModal('addPlannerSlotModal');
+            savePlannerData(currentPlannerDate);
+            renderPlannerItinerary();
+            showToast("새로운 데이트 코스가 등록되었습니다! ✨");
+        }
+
+        function deletePlannerSlot(idx) {
+            showConfirm(() => {
+                const plan = getDailyPlan(currentPlannerDate);
+                if (plan.timetable && plan.timetable[idx]) {
+                    plan.timetable.splice(idx, 1);
+                    savePlannerData(currentPlannerDate);
+                    renderPlannerItinerary();
+                    showToast("일정 코스가 삭제되었습니다.");
+                }
+            });
+        }
+
+        function togglePlannerSlotDone(idx) {
+            const plan = getDailyPlan(currentPlannerDate);
+            if (plan.timetable && plan.timetable[idx]) {
+                plan.timetable[idx].done = !plan.timetable[idx].done;
+                savePlannerData(currentPlannerDate);
+                renderPlannerItinerary();
+                showToast(plan.timetable[idx].done ? "코스 완료! 수고했어요 💕" : "미완료로 변경되었습니다.");
+            }
+        }
+
+        // ================= [오늘 챙겨야 할 물품 메모 렌더링 & 제어] =================
+        function filterPackingAssignee(assignee, btnEl) {
+            currentPackingAssigneeFilter = assignee;
+            document.querySelectorAll('.assignee-filter-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            renderPackingChecklist();
+        }
+
+        function renderPackingChecklist() {
+            const container = document.getElementById('packingListContainer');
+            const pBar = document.getElementById('packingProgressBar');
+            const pTxt = document.getElementById('packingPercent');
+            const sTxt = document.getElementById('packingStatsText');
+            if (!container) return;
+
+            const plan = getDailyPlan(currentPlannerDate);
+            const items = plan.packing_items || [];
+
+            const doneCount = items.filter(it => it.done).length;
+            const totalCount = items.length;
+            const percent = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
+
+            if (pBar) pBar.style.width = `${percent}%`;
+            if (pTxt) pTxt.innerText = `${percent}%`;
+            if (sTxt) sTxt.innerText = `${doneCount}개 준비완료 / 총 ${totalCount}개`;
+
+            if (items.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 45px 20px; background: white; border-radius: var(--radius-md); border: 1px dashed var(--border-light); color: var(--text-muted);">
+                        <i class="fa-solid fa-suitcase-rolling" style="font-size: 2.6rem; color: var(--primary); opacity: 0.4; margin-bottom: 12px; display: block;"></i>
+                        <h4 style="font-size: 1.1rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">아직 등록된 챙길 물품이 없습니다.</h4>
+                        <p style="font-size: 0.88rem; margin-bottom: 16px;">상단의 '물품 추가' 버튼을 눌러 오늘 챙겨야 할 소지품을 등록해보세요!</p>
+                        <button class="btn-submit" style="width: auto; margin: 0 auto; padding: 10px 20px; font-size: 0.9rem;" onclick="openAddPackingItemModal()">
+                            <i class="fa-solid fa-plus"></i> 물품 추가하기
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            let filtered = items;
+            if (currentPackingAssigneeFilter !== '전체') {
+                filtered = items.filter(it => it.assignee === currentPackingAssigneeFilter);
+            }
+
+            const categories = [
+                { key: '필수소지품', title: '📱 필수 소지품' },
+                { key: '의류코디', title: '👗 의류 & 코디' },
+                { key: '뷰티위생', title: '💄 뷰티 & 위생' },
+                { key: '데이트소품', title: '📸 데이트 소품' },
+                { key: '서프라이즈', title: '🎁 서프라이즈 & 특별 준비물' },
+                { key: '기타', title: '✨ 기타 소지품' }
+            ];
+
+            let html = '';
+            categories.forEach(cat => {
+                const groupItems = filtered.map((it, originalIdx) => ({ it, originalIdx })).filter(x => (x.it.category || '기타') === cat.key);
+                if (groupItems.length === 0) return;
+
+                html += `
+                    <div class="packing-group-card">
+                        <div class="packing-group-title">
+                            <span>${cat.title}</span>
+                            <span style="font-size: 0.82rem; color: var(--primary); font-weight: 800;">${groupItems.filter(x => x.it.done).length}/${groupItems.length}</span>
+                        </div>
+                        <div class="packing-items-list">
+                            ${groupItems.map(({ it, originalIdx }) => {
+                                let tagClass = 'tag-together';
+                                let tagText = '💖 함께';
+                                if (it.assignee === '효니') { tagClass = 'tag-hyoni'; tagText = '👦 효니'; }
+                                if (it.assignee === '히니') { tagClass = 'tag-hini'; tagText = '👧 히니'; }
+
+                                return `
+                                    <div class="packing-item-row ${it.done ? 'done' : ''}">
+                                        <div class="packing-item-left" onclick="togglePackingItemDone(${originalIdx})">
+                                            <div class="packing-check-box">
+                                                ${it.done ? '<i class="fa-solid fa-check"></i>' : ''}
+                                            </div>
+                                            <span class="packing-item-text">${escapeHtml(it.name)}</span>
+                                            <span class="packing-assignee-tag ${tagClass}">${tagText}</span>
+                                            ${it.memo ? `<span style="font-size: 0.8rem; color: var(--text-muted); margin-left: 6px;">(${escapeHtml(it.memo)})</span>` : ''}
+                                        </div>
+                                        <button class="bucket-del-btn" onclick="deletePackingItem(${originalIdx})" title="삭제">
+                                            <i class="fa-regular fa-trash-can"></i>
+                                        </button>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+
+            if (!html) {
+                html = `<div style="text-align: center; color: var(--text-muted); padding: 30px;">'${currentPackingAssigneeFilter}' 담당으로 등록된 챙길 물품이 없습니다.</div>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function openAddPackingItemModal() {
+            document.getElementById('packingNameInput').value = '';
+            document.getElementById('packingMemoInput').value = '';
+            setPackingAssignee('함께');
+            showModal('addPackingItemModal');
+        }
+
+        function setPackingAssignee(val) {
+            document.getElementById('packingAssigneeInput').value = val;
+            const bTogether = document.getElementById('packAssigneeTogether');
+            const bHyoni = document.getElementById('packAssigneeHyoni');
+            const bHini = document.getElementById('packAssigneeHini');
+
+            if (bTogether) {
+                bTogether.style.background = val === '함께' ? 'var(--primary-light)' : '#F8FAFD';
+                bTogether.style.borderColor = val === '함께' ? 'var(--primary)' : 'var(--border-light)';
+                bTogether.style.color = val === '함께' ? 'var(--primary)' : 'inherit';
+            }
+            if (bHyoni) {
+                bHyoni.style.background = val === '효니' ? '#EBF8FF' : '#F8FAFD';
+                bHyoni.style.borderColor = val === '효니' ? '#3182CE' : 'var(--border-light)';
+                bHyoni.style.color = val === '효니' ? '#2B6CB0' : 'inherit';
+            }
+            if (bHini) {
+                bHini.style.background = val === '히니' ? '#FFF5F7' : '#F8FAFD';
+                bHini.style.borderColor = val === '히니' ? '#D53F8C' : 'var(--border-light)';
+                bHini.style.color = val === '히니' ? '#D53F8C' : 'inherit';
+            }
+        }
+
+        function submitPackingItem() {
+            const name = document.getElementById('packingNameInput').value.trim();
+            const category = document.getElementById('packingCategorySelect').value || '기타';
+            const assignee = document.getElementById('packingAssigneeInput').value || '함께';
+            const memo = document.getElementById('packingMemoInput').value.trim();
+
+            if (!name) return showToast("챙길 물품 이름을 입력해주세요.");
+
+            const plan = getDailyPlan(currentPlannerDate);
+            if (!plan.packing_items) plan.packing_items = [];
+            plan.packing_items.push({
+                name,
+                category,
+                assignee,
+                memo,
+                done: false
+            });
+
+            hideModal('addPackingItemModal');
+            savePlannerData(currentPlannerDate);
+            renderPackingChecklist();
+            showToast("챙길 물품이 등록되었습니다! 🎒");
+        }
+
+        function togglePackingItemDone(idx) {
+            const plan = getDailyPlan(currentPlannerDate);
+            if (plan.packing_items && plan.packing_items[idx]) {
+                plan.packing_items[idx].done = !plan.packing_items[idx].done;
+                savePlannerData(currentPlannerDate);
+                renderPackingChecklist();
+                if (plan.packing_items[idx].done) {
+                    showToast("준비물 챙김 완료! 꼼꼼해요 ✨");
+                }
+            }
+        }
+
+        function deletePackingItem(idx) {
+            showConfirm(() => {
+                const plan = getDailyPlan(currentPlannerDate);
+                if (plan.packing_items && plan.packing_items[idx]) {
+                    plan.packing_items.splice(idx, 1);
+                    savePlannerData(currentPlannerDate);
+                    renderPackingChecklist();
+                    showToast("물품이 삭제되었습니다.");
+                }
+            });
+        }
+
+        function savePlannerNotesSilently() {
+            const nEl = document.getElementById('plannerNotesTextarea');
+            if (!nEl || !currentPlannerDate) return;
+            const plan = getDailyPlan(currentPlannerDate);
+            plan.notes = nEl.value;
+            try {
+                localStorage.setItem(`planner_${currentPlannerDate}`, JSON.stringify(plan));
+            } catch(e) {}
+        }
+
+        function savePlannerNotes() {
+            savePlannerNotesSilently();
+            savePlannerData(currentPlannerDate);
+            showToast("오늘의 데이트 메모가 저장되었습니다 ✍️");
+        }
+
+        function renderHomePlannerSummary() {
+            const wrap = document.getElementById('homePlannerSummaryWrap');
+            if (!wrap) return;
+
+            const todayStr = getFormattedDate(new Date());
+            const plan = getDailyPlan(todayStr);
+            const slots = plan.timetable || [];
+            const packing = plan.packing_items || [];
+            const packDone = packing.filter(p => p.done).length;
+            const packPercent = packing.length === 0 ? 0 : Math.round((packDone / packing.length) * 100);
+
+            wrap.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; background: #F8FAFD; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
+                    <div>
+                        <span style="font-size: 0.84rem; font-weight: 800; color: var(--primary);">오늘의 데이트 코스</span>
+                        <div style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin-top: 2px;">
+                            ${slots.length > 0 ? `${slots.length}개 일정 계획됨` : '등록된 일정 없음'}
+                        </div>
+                    </div>
+                    <span style="font-size: 0.88rem; color: var(--text-muted); font-weight: 700;">
+                        ${slots.length > 0 && slots[0].title ? slots[0].title : ''}
+                    </span>
+                </div>
+                <div style="background: #F8FAFD; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.84rem; font-weight: 800;">
+                        <span style="color: var(--secondary);">🎒 오늘 챙길 물품 진행률</span>
+                        <span>${packDone}/${packing.length} (${packPercent}%)</span>
+                    </div>
+                    <div style="background: #E2E8F0; height: 8px; border-radius: var(--radius-full); overflow: hidden;">
+                        <div style="width: ${packPercent}%; height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary)); border-radius: var(--radius-full);"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================================================
+        // [21. 데이트 장소 & 지도 위시리스트 비즈니스 로직]
+        // ==========================================================================
+        let placesData = [];
+        let currentPlaceCatFilter = '전체';
+        let currentPlaceStatusFilter = 'all';
+
+        async function loadPlacesData() {
+            try {
+                const res = await fetch('/api/places', { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data)) {
+                        placesData = data;
+                    }
+                }
+            } catch(e) {}
+
+            if (!placesData || placesData.length === 0) {
+                try {
+                    const local = JSON.parse(localStorage.getItem('couple_places') || '[]');
+                    if (Array.isArray(local)) placesData = local;
+                } catch(e) {
+                    placesData = [];
+                }
+            }
+
+            renderPlacesList();
+            renderHomePlacesSummary();
+        }
+
+        function savePlacesLocal() {
+            try {
+                localStorage.setItem('couple_places', JSON.stringify(placesData));
+            } catch(e) {}
+        }
+
+        function setPlaceCategoryFilter(cat, btnEl) {
+            currentPlaceCatFilter = cat;
+            document.querySelectorAll('.places-filter-bar .place-cat-chip').forEach(b => {
+                if (!b.innerText.includes('가고') && !b.innerText.includes('다녀')) {
+                    b.classList.remove('active');
+                }
+            });
+            if (btnEl) btnEl.classList.add('active');
+            renderPlacesList();
+        }
+
+        function setPlaceStatusFilter(status, btnEl) {
+            currentPlaceStatusFilter = currentPlaceStatusFilter === status ? 'all' : status;
+            document.querySelectorAll('.places-filter-bar .place-cat-chip').forEach(b => {
+                if (b.innerText.includes('가고') || b.innerText.includes('다녀')) {
+                    b.classList.remove('active');
+                }
+            });
+            if (currentPlaceStatusFilter !== 'all' && btnEl) {
+                btnEl.classList.add('active');
+            }
+            renderPlacesList();
+        }
+
+        function searchNaverDirectly() {
+            const q = document.getElementById('naverSearchQuery').value.trim();
+            if (!q) return showToast("검색할 장소명을 입력해주세요.");
+            openNaverSearch(q);
+        }
+
+        function openNaverSearch(query) {
+            if (!query) return;
+            const url = `https://map.naver.com/p/search/${encodeURIComponent(query)}`;
+            window.open(url, '_blank');
+        }
+
+        function openNaverDirections(dest) {
+            if (!dest) return;
+            const url = `https://map.naver.com/p/directions/-,,-,/${encodeURIComponent(dest)}`;
+            window.open(url, '_blank');
+        }
+
+        function renderPlacesList() {
+            const grid = document.getElementById('placesCardsGrid');
+            if (!grid) return;
+
+            let filtered = placesData;
+            if (currentPlaceCatFilter !== '전체') {
+                filtered = filtered.filter(p => (p.category || '기타').includes(currentPlaceCatFilter));
+            }
+            if (currentPlaceStatusFilter === 'wish') {
+                filtered = filtered.filter(p => !p.visited);
+            } else if (currentPlaceStatusFilter === 'visited') {
+                filtered = filtered.filter(p => p.visited);
+            }
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; background: white; border-radius: var(--radius-md); border: 1px dashed var(--border-light); color: var(--text-muted);">
+                        <i class="fa-solid fa-map-location-dot" style="font-size: 2.8rem; color: var(--secondary); opacity: 0.4; margin-bottom: 12px; display: block;"></i>
+                        <h4 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">등록된 데이트 장소가 없습니다.</h4>
+                        <p style="font-size: 0.88rem; margin-bottom: 16px;">가고 싶은 장소나 하고 싶은 일들을 직접 등록해보세요!</p>
+                        <button class="btn-submit" style="width: auto; margin: 0 auto; padding: 10px 22px; font-size: 0.92rem;" onclick="openAddPlaceModal()">
+                            <i class="fa-solid fa-plus"></i> 새 장소 추가하기
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(p => {
+                const searchQ = encodeURIComponent(p.name || '');
+                const mapSearchUrl = p.naver_map_url || `https://map.naver.com/p/search/${searchQ}`;
+                const mapDirUrl = `https://map.naver.com/p/directions/-,,-,/${encodeURIComponent(p.address || p.name)}`;
+
+                return `
+                    <div class="place-card">
+                        <div>
+                            <div class="place-card-top">
+                                <span class="place-cat-badge">${escapeHtml(p.category || '맛집')}</span>
+                                <span class="place-visited-chip ${p.visited ? 'visited' : 'wish'}" onclick="togglePlaceVisited(${p.id})">
+                                    ${p.visited ? '💖 다녀왔어요!' : '🤍 가고 싶어요'}
+                                </span>
+                            </div>
+                            <h3 class="place-name">${escapeHtml(p.name)}</h3>
+                            ${p.address ? `<div class="place-address"><i class="fa-solid fa-location-dot" style="color: var(--secondary);"></i> ${escapeHtml(p.address)}</div>` : ''}
+                            ${p.notes ? `<div class="place-notes-box">${escapeHtml(p.notes)}</div>` : ''}
+                        </div>
+                        <div>
+                            <div class="place-naver-actions">
+                                <a href="${mapSearchUrl}" target="_blank" rel="noopener noreferrer" class="btn-naver-link" style="background: var(--secondary);">
+                                    <i class="fa-solid fa-map-location-dot"></i> 지도 보기
+                                </a>
+                                <a href="${mapDirUrl}" target="_blank" rel="noopener noreferrer" class="btn-naver-dir-link" style="color: var(--secondary); border-color: var(--secondary);">
+                                    <i class="fa-solid fa-route"></i> 길찾기
+                                </a>
+                            </div>
+                            <div style="display: flex; gap: 8px;">
+                                <button type="button" class="btn-add-to-plan" onclick="addPlaceToItinerary(${p.id})">
+                                    <i class="fa-solid fa-calendar-plus"></i> 오늘 일정에 추가
+                                </button>
+                                <button type="button" class="icon-btn edit-mode-only-inline" onclick="deletePlace(${p.id})" title="삭제" style="width: 38px; height: 38px; color: #FC8181; flex-shrink: 0;">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openAddPlaceModal() {
+            document.getElementById('placeNameInput').value = '';
+            document.getElementById('placeAddressInput').value = '';
+            document.getElementById('placeNaverUrlInput').value = '';
+            document.getElementById('placeNotesInput').value = '';
+            showModal('addPlaceModal');
+        }
+
+        function previewNaverSearchFromPlaceModal() {
+            const name = document.getElementById('placeNameInput').value.trim();
+            if (!name) return showToast("장소명을 먼저 입력해주세요.");
+            openNaverSearch(name);
+        }
+
+        async function submitPlace() {
+            const name = document.getElementById('placeNameInput').value.trim();
+            const category = document.getElementById('placeCategorySelect').value || '맛집';
+            const address = document.getElementById('placeAddressInput').value.trim();
+            let naverUrl = document.getElementById('placeNaverUrlInput').value.trim();
+            const notes = document.getElementById('placeNotesInput').value.trim();
+
+            if (!name) return showToast("장소 또는 하고 싶은 일의 이름을 입력해주세요.");
+
+            if (!naverUrl) {
+                naverUrl = `https://map.naver.com/p/search/${encodeURIComponent(name)}`;
+            }
+
+            const newPlace = {
+                id: Date.now(),
+                name,
+                category,
+                address,
+                naver_map_url: naverUrl,
+                notes,
+                author: user ? user.fullName : '우리',
+                visited: 0,
+                rating: 5,
+                created_at: new Date().toISOString()
+            };
+
+            placesData.unshift(newPlace);
+            savePlacesLocal();
+            hideModal('addPlaceModal');
+            renderPlacesList();
+            renderHomePlacesSummary();
+
+            try {
+                await fetch('/api/places', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newPlace)
+                });
+            } catch(e) {}
+
+            showToast("새로운 데이트 스팟이 저장되었습니다! 🗺️");
+        }
+
+        async function togglePlaceVisited(id) {
+            const target = placesData.find(p => p.id === id);
+            if (!target) return;
+            target.visited = target.visited ? 0 : 1;
+            savePlacesLocal();
+            renderPlacesList();
+
+            try {
+                await fetch('/api/places', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id, toggleVisited: true, visited: target.visited })
+                });
+            } catch(e) {}
+
+            showToast(target.visited ? "다녀온 장소로 체크되었습니다! 💖" : "가고 싶은 위시리스트로 변경되었습니다 🤍");
+        }
+
+        function deletePlace(id) {
+            showConfirm(async () => {
+                placesData = placesData.filter(p => p.id !== id);
+                savePlacesLocal();
+                renderPlacesList();
+                renderHomePlacesSummary();
+
+                try {
+                    await fetch('/api/places', {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id })
+                    });
+                } catch(e) {}
+                showToast("장소가 삭제되었습니다.");
+            });
+        }
+
+        function addPlaceToItinerary(placeId) {
+            const p = placesData.find(x => x.id === placeId);
+            if (!p) return;
+
+            const plan = getDailyPlan(currentPlannerDate);
+            if (!plan.timetable) plan.timetable = [];
+
+            let timeStr = '14:00';
+            if (plan.timetable.length > 0) {
+                const last = plan.timetable[plan.timetable.length - 1];
+                if (last && last.time) {
+                    const [h, m] = last.time.split(':');
+                    const nextH = Math.min(23, Number(h) + 2);
+                    timeStr = `${String(nextH).padStart(2, '0')}:${m}`;
+                }
+            }
+
+            plan.timetable.push({
+                time: timeStr,
+                title: `${p.name} 방문`,
+                place: p.name,
+                cost: 0,
+                memo: p.notes || '',
+                done: false
+            });
+
+            savePlannerData(currentPlannerDate);
+            showToast(`'${p.name}' 장소가 오늘 데이트 일정에 추가되었습니다! 📅`);
+            showInteractiveToast({
+                icon: 'fa-solid fa-route',
+                title: '일정에 코스가 추가되었습니다 ✨',
+                desc: `${formatDateKoreanWithDay(currentPlannerDate)} 타임라인을 확인해보세요.`,
+                actionText: '플래너 보기 ❯',
+                onClick: () => switchView('planner', document.querySelectorAll('.nav-item')[2])
+            });
+        }
+
+        function renderHomePlacesSummary() {
+            const wrap = document.getElementById('homePlacesSummaryWrap');
+            if (!wrap) return;
+
+            const wishes = placesData.filter(p => !p.visited).slice(0, 2);
+            if (wishes.length === 0) {
+                wrap.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 12px 0;">가고 싶은 장소를 등록해보세요! 🗺️</div>`;
+                return;
+            }
+
+            wrap.innerHTML = wishes.map(p => `
+                <div style="display: flex; justify-content: space-between; align-items: center; background: #F8FAFD; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
+                    <div>
+                        <span style="font-size: 0.76rem; font-weight: 800; color: var(--primary);">${p.category || '핫플'}</span>
+                        <div style="font-size: 0.98rem; font-weight: 800; color: var(--text-main);">${p.name}</div>
+                    </div>
+                    <a href="${p.naver_map_url || `https://map.naver.com/p/search/${encodeURIComponent(p.name)}`}" target="_blank" rel="noopener noreferrer" style="background: var(--secondary); color: white; padding: 5px 10px; border-radius: var(--radius-full); font-size: 0.76rem; font-weight: 800; text-decoration: none;">
+                        지도보기
+                    </a>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================================================
+        // [22. 커플 문답 및 추가 질문 비즈니스 로직]
+        // ==========================================================================
+        let questionsData = [];
+        let currentQaTab = '전체';
+        let currentCoupleTab = 'qa';
+
+        async function loadQuestionsData() {
+            try {
+                const res = await fetch('/api/questions', { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data)) {
+                        questionsData = data;
+                    }
+                }
+            } catch(e) {}
+
+            if (!questionsData || questionsData.length === 0) {
+                try {
+                    const local = JSON.parse(localStorage.getItem('couple_questions') || '[]');
+                    if (Array.isArray(local)) questionsData = local;
+                } catch(e) {
+                    questionsData = [];
+                }
+            }
+
+            renderQuestionsList();
+            renderHomeQaSummary();
+        }
+
+        function saveQuestionsLocal() {
+            try {
+                localStorage.setItem('couple_questions', JSON.stringify(questionsData));
+            } catch(e) {}
+        }
+
+        function switchCoupleTab(tabName, btnEl) {
+            currentCoupleTab = tabName;
+            document.querySelectorAll('#view-couple .planner-tab-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) {
+                btnEl.classList.add('active');
+            } else {
+                const mapId = { qa: 'coupleTabBtnQa', coupons: 'coupleTabBtnCoupons', capsules: 'coupleTabBtnCapsules', recap: 'coupleTabBtnRecap' };
+                const targetBtn = document.getElementById(mapId[tabName]);
+                if (targetBtn) targetBtn.classList.add('active');
+            }
+
+            const sections = {
+                qa: document.getElementById('coupleSectionQa'),
+                coupons: document.getElementById('coupleSectionCoupons'),
+                capsules: document.getElementById('coupleSectionCapsules'),
+                recap: document.getElementById('coupleSectionRecap'),
+            };
+            Object.entries(sections).forEach(([k, el]) => {
+                if (el) el.style.display = (k === tabName) ? 'block' : 'none';
+            });
+
+            if (tabName === 'qa') renderQuestionsList();
+            if (tabName === 'coupons') renderCouponsList();
+            if (tabName === 'capsules') loadCapsulesData();
+            if (tabName === 'recap') renderRecapDashboard();
+        }
+
+        function renderCoupleView() {
+            if (currentCoupleTab === 'qa') renderQuestionsList();
+            if (currentCoupleTab === 'coupons') renderCouponsList();
+            if (currentCoupleTab === 'capsules') loadCapsulesData();
+            if (currentCoupleTab === 'recap') renderRecapDashboard();
+        }
+
+        function filterQuestionsTab(type, btnEl) {
+            currentQaTab = type;
+            document.querySelectorAll('.qa-filter-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            renderQuestionsList();
+        }
+
+        function renderQuestionsList() {
+            const listEl = document.getElementById('questionsCardsList');
+            if (!listEl) return;
+
+            const isBoyfriend = user && (user.fullName === '효니' || user.fullName.includes('효'));
+            const myKey = isBoyfriend ? 'answer_hyoni' : 'answer_hini';
+
+            let filtered = questionsData;
+            if (currentQaTab === '미답변') {
+                filtered = filtered.filter(q => !q[myKey]);
+            } else if (currentQaTab === '완료') {
+                filtered = filtered.filter(q => q.answer_hyoni && q.answer_hini);
+            }
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div style="text-align: center; padding: 45px 20px; background: white; border-radius: var(--radius-md); border: 1px dashed var(--border-light); color: var(--text-muted);">
+                        <i class="fa-regular fa-comments" style="font-size: 2.6rem; color: var(--primary); opacity: 0.4; margin-bottom: 12px; display: block;"></i>
+                        <h4 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">아직 등록된 질문이 없습니다.</h4>
+                        <p style="font-size: 0.88rem; margin-bottom: 16px;">상단의 '새로운 질문 추가하기' 버튼을 눌러 둘만의 질문을 직접 등록해보세요!</p>
+                        <button class="btn-submit" style="width: auto; margin: 0 auto; padding: 10px 22px; font-size: 0.92rem;" onclick="openAddQuestionModal()">
+                            <i class="fa-solid fa-plus-circle"></i> 질문 추가하기
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(q => {
+                const hyoniTime = formatPostDetailTime('', q.answered_at_hyoni);
+                const hiniTime = formatPostDetailTime('', q.answered_at_hini);
+
+                return `
+                    <div class="qa-card">
+                        <div class="qa-card-meta">
+                            <span class="qa-cat-chip">${escapeHtml(q.category || '일상')}</span>
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 700;">등록: ${q.created_by || '우리'}</span>
+                                <button class="btn-close edit-mode-only-inline" onclick="deleteQuestion(${q.id})" title="질문 삭제" style="color: #FC8181; font-size: 1.1rem; width: 28px; height: 28px;">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <h3 class="qa-title">Q. ${escapeHtml(q.question)}</h3>
+
+                        <div class="qa-answers-grid">
+                            <!-- 효니 답변 -->
+                            <div class="qa-answer-box hyoni">
+                                <div>
+                                    <div class="qa-ans-header">
+                                        <span class="qa-ans-name hyoni"><i class="fa-solid fa-mars"></i> 효니</span>
+                                        ${hyoniTime ? `<span class="qa-ans-time">${hyoniTime}</span>` : ''}
+                                    </div>
+                                    ${q.answer_hyoni ? `
+                                        <div class="qa-ans-content">${escapeHtml(q.answer_hyoni)}</div>
+                                    ` : `
+                                        <div class="qa-ans-empty">아직 답변을 기다리고 있어요... 💭</div>
+                                    `}
+                                </div>
+                                ${isBoyfriend ? `
+                                    <button class="btn-submit" style="padding: 8px 14px; font-size: 0.85rem; background: #3182CE; margin-top: 10px;" onclick="openAnswerQuestionModal(${q.id})">
+                                        <i class="fa-solid fa-pen"></i> ${q.answer_hyoni ? '답변 수정하기' : '내 답변 남기기'}
+                                    </button>
+                                ` : ''}
+                            </div>
+
+                            <!-- 히니 답변 -->
+                            <div class="qa-answer-box hini">
+                                <div>
+                                    <div class="qa-ans-header">
+                                        <span class="qa-ans-name hini"><i class="fa-solid fa-venus"></i> 히니</span>
+                                        ${hiniTime ? `<span class="qa-ans-time">${hiniTime}</span>` : ''}
+                                    </div>
+                                    ${q.answer_hini ? `
+                                        <div class="qa-ans-content">${escapeHtml(q.answer_hini)}</div>
+                                    ` : `
+                                        <div class="qa-ans-empty">아직 답변을 기다리고 있어요... 💭</div>
+                                    `}
+                                </div>
+                                ${!isBoyfriend ? `
+                                    <button class="btn-submit" style="padding: 8px 14px; font-size: 0.85rem; background: #D53F8C; margin-top: 10px;" onclick="openAnswerQuestionModal(${q.id})">
+                                        <i class="fa-solid fa-pen"></i> ${q.answer_hini ? '답변 수정하기' : '내 답변 남기기'}
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openAddQuestionModal() {
+            document.getElementById('newQuestionTextInput').value = '';
+            showModal('addQuestionModal');
+        }
+
+        async function submitAddQuestion() {
+            const question = document.getElementById('newQuestionTextInput').value.trim();
+            const category = document.getElementById('newQuestionCategory').value || '일상';
+
+            if (!question) return showToast("질문 내용을 입력해주세요.");
+
+            const newQ = {
+                id: Date.now(),
+                question,
+                category,
+                created_by: user ? user.fullName : '우리',
+                answer_hyoni: '',
+                answer_hini: '',
+                answered_at_hyoni: '',
+                answered_at_hini: '',
+                created_at: new Date().toISOString()
+            };
+
+            questionsData.unshift(newQ);
+            saveQuestionsLocal();
+            hideModal('addQuestionModal');
+            renderQuestionsList();
+            renderHomeQaSummary();
+
+            try {
+                await fetch('/api/questions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newQ)
+                });
+            } catch(e) {}
+
+            showToast("새로운 커플 질문이 등록되었습니다! 💖");
+        }
+
+        function openAnswerQuestionModal(qId) {
+            const q = questionsData.find(item => item.id === qId);
+            if (!q) return;
+
+            document.getElementById('answerQuestionId').value = q.id;
+            document.getElementById('answerQuestionCatBadge').innerText = q.category || '일상';
+            document.getElementById('answerQuestionTitleText').innerText = `Q. ${q.question}`;
+
+            const isBoyfriend = user && (user.fullName === '효니' || user.fullName.includes('효'));
+            document.getElementById('answerAuthorLabel').innerText = isBoyfriend ? '효니의 답변' : '히니의 답변';
+
+            const currentAns = isBoyfriend ? (q.answer_hyoni || '') : (q.answer_hini || '');
+            document.getElementById('answerContentTextarea').value = currentAns;
+
+            showModal('answerQuestionModal');
+        }
+
+        async function submitAnswerQuestion() {
+            const qId = parseInt(document.getElementById('answerQuestionId').value, 10);
+            const answer = document.getElementById('answerContentTextarea').value.trim();
+            if (!answer) return showToast("답변 내용을 입력해주세요.");
+
+            const q = questionsData.find(item => item.id === qId);
+            if (!q) return;
+
+            const isBoyfriend = user && (user.fullName === '효니' || user.fullName.includes('효'));
+            const nowIso = new Date().toISOString();
+
+            if (isBoyfriend) {
+                q.answer_hyoni = answer;
+                q.answered_at_hyoni = nowIso;
+            } else {
+                q.answer_hini = answer;
+                q.answered_at_hini = nowIso;
+            }
+
+            saveQuestionsLocal();
+            hideModal('answerQuestionModal');
+            renderQuestionsList();
+            renderHomeQaSummary();
+
+            try {
+                await fetch('/api/questions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'answer',
+                        id: qId,
+                        author: isBoyfriend ? '효니' : '히니',
+                        answer
+                    })
+                });
+            } catch(e) {}
+
+            showToast("소중한 답변이 등록되었습니다! 💕");
+        }
+
+        function deleteQuestion(qId) {
+            showConfirm(async () => {
+                questionsData = questionsData.filter(q => q.id !== qId);
+                saveQuestionsLocal();
+                renderQuestionsList();
+                renderHomeQaSummary();
+
+                try {
+                    await fetch('/api/questions', {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: qId })
+                    });
+                } catch(e) {}
+                showToast("질문이 삭제되었습니다.");
+            });
+        }
+
+        function renderHomeQaSummary() {
+            const box = document.getElementById('homeQaSummaryBox');
+            if (!box) return;
+
+            const isBoyfriend = user && (user.fullName === '효니' || user.fullName.includes('효'));
+            const myKey = isBoyfriend ? 'answer_hyoni' : 'answer_hini';
+            const unanswered = questionsData.find(q => !q[myKey]) || questionsData[0];
+
+            if (!unanswered) {
+                box.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span class="qa-cat-chip" style="font-size:0.75rem;">커플 Q&A</span>
+                    </div>
+                    <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:12px;">등록된 질문이 없습니다. 둘만의 질문을 등록해보세요!</p>
+                    <button class="btn-submit" style="padding:9px 16px; font-size:0.88rem; width:100%;" onclick="switchView('couple', document.querySelectorAll('.nav-item')[4]); openAddQuestionModal();">
+                        <i class="fa-solid fa-plus-circle"></i> 새 질문 등록하기
+                    </button>
+                `;
+                return;
+            }
+
+            box.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span class="qa-cat-chip" style="font-size:0.75rem;">${unanswered.category || '오늘의 질문'}</span>
+                    <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;">커플 Q&A</span>
+                </div>
+                <h4 style="font-size:1.05rem; font-weight:800; color:var(--text-main); margin-bottom:12px; line-height:1.45;">Q. ${unanswered.question}</h4>
+                <button class="btn-submit" style="padding:9px 16px; font-size:0.88rem; width:100%;" onclick="switchView('couple', document.querySelectorAll('.nav-item')[4]); openAnswerQuestionModal(${unanswered.id});">
+                    <i class="fa-solid fa-pen-nib"></i> ${unanswered[myKey] ? '내 답변 확인/수정' : '지금 답변 남기러 가기 💕'}
+                </button>
+            `;
+        }
+
+        // ==========================================================================
+        // [23. 사랑의 커플 쿠폰북 비즈니스 로직]
+        // ==========================================================================
+        let couponsData = [];
+
+        async function loadCouponsData() {
+            try {
+                const res = await fetch('/api/coupons', { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data)) {
+                        couponsData = data;
+                    }
+                }
+            } catch(e) {}
+
+            if (!couponsData || couponsData.length === 0) {
+                try {
+                    const local = JSON.parse(localStorage.getItem('couple_coupons') || '[]');
+                    if (Array.isArray(local)) couponsData = local;
+                } catch(e) {
+                    couponsData = [];
+                }
+            }
+
+            renderCouponsList();
+            renderHomeCouponSummary();
+        }
+
+        function saveCouponsLocal() {
+            try {
+                localStorage.setItem('couple_coupons', JSON.stringify(couponsData));
+            } catch(e) {}
+        }
+
+        function renderCouponsList() {
+            const grid = document.getElementById('couponsCardsGrid');
+            if (!grid) return;
+
+            if (couponsData.length === 0) {
+                grid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px 0;">아직 발행된 쿠폰이 없습니다. 연인에게 사랑의 쿠폰을 선물해보세요! 🎟️</div>`;
+                return;
+            }
+
+            grid.innerHTML = couponsData.map(c => {
+                const isUsed = c.status === 'used';
+                const usedTime = formatPostDetailTime('', c.used_at);
+
+                return `
+                    <div class="coupon-card ${isUsed ? 'used' : ''}">
+                        ${isUsed ? `<div class="coupon-stamp">USED · 사용완료</div>` : ''}
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                <span style="font-size: 0.78rem; font-weight: 800; background: var(--primary-light); color: var(--primary-dark); padding: 3px 8px; border-radius: var(--radius-full);">
+                                    ${c.issuer} ➔ ${c.receiver}
+                                </span>
+                                <button class="btn-close edit-mode-only-inline" onclick="deleteCoupon(${c.id})" title="쿠폰 삭제" style="color: #FC8181; font-size: 1.05rem; width: 26px; height: 26px;">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                            <h3 class="coupon-title">${escapeHtml(c.title)}</h3>
+                            <p class="coupon-desc">${escapeHtml(c.description)}</p>
+                        </div>
+                        <div class="coupon-footer">
+                            <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 700;">
+                                ${isUsed ? `사용일: ${usedTime}` : '유효기간: 평생 💖'}
+                            </span>
+                            ${!isUsed ? `
+                                <button class="btn-submit" style="width: auto; padding: 7px 16px; font-size: 0.84rem; background: var(--primary);" onclick="useCoupon(${c.id})">
+                                    <i class="fa-solid fa-stamp"></i> 쿠폰 사용하기
+                                </button>
+                            ` : `
+                                <span style="font-size: 0.85rem; font-weight: 800; color: #E53E3E;">사용 완료 ✨</span>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openAddCouponModal() {
+            document.getElementById('couponTitleInput').value = '';
+            document.getElementById('couponDescInput').value = '';
+            showModal('addCouponModal');
+        }
+
+        async function submitAddCoupon() {
+            const title = document.getElementById('couponTitleInput').value.trim();
+            const desc = document.getElementById('couponDescInput').value.trim();
+            const receiver = document.getElementById('couponReceiverSelect').value || '히니';
+
+            if (!title) return showToast("쿠폰 이름을 입력해주세요.");
+
+            const issuer = user && user.fullName ? user.fullName : (receiver === '히니' ? '효니' : '히니');
+            const newC = {
+                id: Date.now(),
+                title,
+                description: desc,
+                issuer,
+                receiver,
+                status: 'available',
+                used_at: '',
+                created_at: new Date().toISOString()
+            };
+
+            couponsData.unshift(newC);
+            saveCouponsLocal();
+            hideModal('addCouponModal');
+            renderCouponsList();
+            renderHomeCouponSummary();
+
+            try {
+                await fetch('/api/coupons', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newC)
+                });
+            } catch(e) {}
+
+            showToast("사랑의 쿠폰이 성공적으로 발행되었습니다! 🎟️");
+        }
+
+       async function useCoupon(cId) {
+    // 1. 클릭한 쿠폰의 이름을 찾아옴
+    const targetCoupon = couponsData.find(item => item.id === cId);
+    const couponName = targetCoupon ? `[${targetCoupon.title}]` : '이 쿠폰';
+
+    // 2. 실행 함수 뒤에 '제목', '설명', '버튼명' 등을 함께 전달
+    showConfirm(
+        async () => {
+            // [기존과 동일] 쿠폰 상태 변경, 저장, 서버 API 호출, 하트 파티클
+            const c = couponsData.find(item => item.id === cId);
+            if (!c) return;
+            c.status = 'used';
+            c.used_at = new Date().toISOString();
+            saveCouponsLocal();
+            renderCouponsList();
+            renderHomeCouponSummary();
+            try {
+                await fetch('/api/coupons', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'use', id: cId })
+                });
+            } catch(e) {}
+            showToast("쿠폰이 사용되었습니다! 행복한 시간 보내세요 💖");
+            spawnHeartParticles();
+        },
+        `${couponName}을(를) 사용하시겠습니까? 🎟️`, // 👈 팝업 제목
+        '쿠폰을 사용하면 사용 완료 상태로 변경되며 기록에 남습니다.', // 👈 팝업 설명
+        '쿠폰 사용하기', // 👈 버튼 문구
+        'var(--primary)', // 👈 핑크색 버튼
+        'fa-ticket'       // 👈 티켓 아이콘
+    );
+}
+
+        function deleteCoupon(cId) {
+            showConfirm(async () => {
+                couponsData = couponsData.filter(c => c.id !== cId);
+                saveCouponsLocal();
+                renderCouponsList();
+                renderHomeCouponSummary();
+
+                try {
+                    await fetch('/api/coupons', {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: cId })
+                    });
+                } catch(e) {}
+                showToast("쿠폰이 삭제되었습니다.");
+            });
+        }
+
+        function renderHomeCouponSummary() {
+            const box = document.getElementById('homeCouponSummaryBox');
+            if (!box) return;
+
+            const availables = couponsData.filter(c => c.status === 'available');
+            if (availables.length === 0) {
+                box.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-size:0.75rem; font-weight:800; background:rgba(255,117,130,0.15); color:var(--primary); padding:2px 8px; border-radius:var(--radius-full);">사랑의 쿠폰북</span>
+                    </div>
+                    <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:12px;">사용 가능한 쿠폰이 없습니다. 쿠폰을 선물해보세요!</p>
+                    <button class="btn-submit" style="padding:9px 16px; font-size:0.88rem; width:100%; background:var(--secondary);" onclick="switchView('couple', document.querySelectorAll('.nav-item')[4]); switchCoupleTab('coupons');">
+                        <i class="fa-solid fa-gift"></i> 쿠폰함 보러가기
+                    </button>
+                `;
+                return;
+            }
+
+            const topC = availables[0];
+            box.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span style="font-size:0.75rem; font-weight:800; background:rgba(255,117,130,0.15); color:var(--primary); padding:2px 8px; border-radius:var(--radius-full);">${topC.issuer} ➔ ${topC.receiver}</span>
+                    <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;">보유 쿠폰 ${availables.length}개</span>
+                </div>
+                <h4 style="font-size:1.05rem; font-weight:800; color:var(--text-main); margin-bottom:6px;">🎟️ ${topC.title}</h4>
+                <p style="font-size:0.84rem; color:var(--text-sub); margin-bottom:12px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${topC.description}</p>
+                <button class="btn-submit" style="padding:9px 16px; font-size:0.88rem; width:100%; background:var(--secondary);" onclick="switchView('couple', document.querySelectorAll('.nav-item')[4]); switchCoupleTab('coupons');">
+                    <i class="fa-solid fa-gift"></i> 쿠폰함 보러가기
+                </button>
+            `;
+        }
+
+
+        // ==========================================================================
+        // [24. v2 캘린더 키워드·카테고리 통합 검색]
+        // ==========================================================================
+        function runCalendarSearch() {
+            const inputEl = document.getElementById('calSearchInput');
+            const catEl = document.getElementById('calSearchCat');
+            const resEl = document.getElementById('calSearchResults');
+            const clearBtn = document.getElementById('calSearchClearBtn');
+            if (!inputEl || !resEl) return;
+
+            const keyword = inputEl.value.trim().toLowerCase();
+            const catFilter = catEl ? catEl.value : '전체';
+            if (clearBtn) clearBtn.classList.toggle('visible', keyword.length > 0 || catFilter !== '전체');
+
+            if (!keyword && catFilter === '전체') {
+                resEl.classList.remove('open');
+                resEl.innerHTML = '';
+                return;
+            }
+
+            const matches = (postsData || []).filter(p => {
+                const prts = (p.author || '').split('|');
+                const authorName = (prts[0] || '').toLowerCase();
+                const title = (prts[2] || '').toLowerCase();
+                const cat = prts[3] || '일상';
+                const dateStr = (prts[4] || '').toLowerCase();
+                const content = (p.content || '').toLowerCase();
+
+                if (catFilter !== '전체' && cat !== catFilter) return false;
+                if (!keyword) return true;
+                return title.includes(keyword) || content.includes(keyword) || authorName.includes(keyword) || dateStr.includes(keyword);
+            }).sort((a, b) => {
+                const da = ((a.author || '').split('|')[4] || '');
+                const db = ((b.author || '').split('|')[4] || '');
+                return db.localeCompare(da);
+            });
+
+            resEl.classList.add('open');
+            if (matches.length === 0) {
+                resEl.innerHTML = `<div class="cal-search-empty">검색 결과가 없습니다. 다른 단어로 찾아보세요 🔍</div>`;
+                return;
+            }
+
+            resEl.innerHTML = matches.slice(0, 30).map(p => {
+                const prts = (p.author || '').split('|');
+                const title = escapeHtml(prts[2] || '기록');
+                const cat = escapeHtml(prts[3] || '일상');
+                const dateStr = escapeHtml(prts[4] || '');
+                const snippet = escapeHtml((p.content || '').replace(/\s+/g, ' ').slice(0, 60));
+                return `
+                    <div class="cal-search-item" onclick="jumpToCalendarDate('${dateStr}', ${Number(p.id)})">
+                        <div class="cal-search-item-main">
+                            <div class="cal-search-item-top">
+                                <span class="cal-search-date-badge">${dateStr || '날짜 없음'}</span>
+                                <span class="cal-search-cat-badge">${cat}</span>
+                            </div>
+                            <div class="cal-search-title">${title}</div>
+                            ${snippet ? `<div class="cal-search-snippet">${snippet}</div>` : ''}
+                        </div>
+                        <i class="fa-solid fa-chevron-right" style="color: var(--text-muted); font-size: 0.85rem;"></i>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function clearCalendarSearch() {
+            const inputEl = document.getElementById('calSearchInput');
+            const catEl = document.getElementById('calSearchCat');
+            const resEl = document.getElementById('calSearchResults');
+            const clearBtn = document.getElementById('calSearchClearBtn');
+            if (inputEl) inputEl.value = '';
+            if (catEl) catEl.value = '전체';
+            if (clearBtn) clearBtn.classList.remove('visible');
+            if (resEl) {
+                resEl.classList.remove('open');
+                resEl.innerHTML = '';
+            }
+        }
+
+        function jumpToCalendarDate(dateStr, postId) {
+            if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+                const [y, m] = dateStr.split('-').map(Number);
+                currentCalDate = new Date(y, m - 1, 1);
+                renderCalendar();
+                openDayView(dateStr);
+                const panel = document.getElementById('calDaySlidePanel');
+                if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } else if (postId) {
+                openDetail(postId);
+            }
+        }
+
+        // ==========================================================================
+        // [25. v2 둘만의 실시간 대화(채팅) - 읽음표시(1) · 수정/소프트삭제 · 답장 · 리액션 · 날짜구분선]
+        // ==========================================================================
+        let chatMessages = [];
+        let chatReadState = {};
+        let chatSelectedFile = null;
+        let unreadChatCount = 0;
+        let isChatModalOpen = false;
+        let chatReplyTarget = null; // { id, sender, preview }
+        let chatEditTarget = null;  // { id, oldMessage }
+
+        function updateChatUnreadBadge() {
+            const badge = document.getElementById('chatUnreadBadge');
+            if (!badge) return;
+            if (unreadChatCount > 0) {
+                badge.innerText = unreadChatCount > 99 ? '99+' : String(unreadChatCount);
+                badge.style.display = 'inline-flex';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function getPartnerReadId() {
+            const myName = (user && user.fullName) ? user.fullName : '';
+            let partnerMax = 0;
+            Object.entries(chatReadState || {}).forEach(([name, idVal]) => {
+                if (name && name !== myName) {
+                    const num = Number(idVal || 0);
+                    if (num > partnerMax) partnerMax = num;
+                }
+            });
+            return partnerMax;
+        }
+
+        async function syncChatReadStateToServer(maxId) {
+            const myName = (user && user.fullName) ? user.fullName : '';
+            if (!myName || !maxId) return;
+            if (Number(chatReadState[myName] || 0) >= maxId) return;
+            chatReadState[myName] = maxId;
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'read', reader: myName, lastReadId: maxId })
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    if (data.chatReadState) chatReadState = data.chatReadState;
+                }
+            } catch (e) {}
+        }
+
+        function markChatsAsRead() {
+            unreadChatCount = 0;
+            updateChatUnreadBadge();
+            if (chatMessages.length > 0) {
+                const maxId = chatMessages[chatMessages.length - 1].id;
+                localStorage.setItem('last_read_chat_id', String(maxId));
+                syncChatReadStateToServer(maxId);
+            }
+        }
+
+        function autoResizeChatInput(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            const nextH = Math.min(Math.max(el.scrollHeight, 40), 120);
+            el.style.height = nextH + 'px';
+        }
+
+        function handleChatInputKeydown(e) {
+            const isMobileTouch = window.innerWidth <= 768 || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isMobileTouch) {
+                e.preventDefault();
+                sendChatMessage();
+            }
+        }
+
+        function syncChatViewportHeight() {
+            const content = document.querySelector('#chatModal .chat-modal-content');
+            if (!content) return;
+            const isMobileSheet = window.innerWidth <= 768 || document.body.classList.contains('force-mobile');
+            if (!isMobileSheet) {
+                content.style.height = '';
+                content.style.maxHeight = '';
+                return;
+            }
+            if (window.visualViewport) {
+                const h = Math.round(window.visualViewport.height);
+                content.style.height = h + 'px';
+                content.style.maxHeight = h + 'px';
+                const box = document.getElementById('chatMessagesList');
+                if (box) box.scrollTop = box.scrollHeight;
+            }
+        }
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', () => {
+                if (isChatModalOpen) syncChatViewportHeight();
+            });
+        }
+
+        function toggleChatBubbleToolbar(id, ev) {
+            if (ev && ev.target && ev.target.tagName === 'IMG') return;
+            const targetId = `chatToolbar-${id}`;
+            document.querySelectorAll('.chat-bubble-toolbar.show').forEach(el => {
+                if (el.id !== targetId) el.classList.remove('show');
+            });
+            const bar = document.getElementById(targetId);
+            if (bar) bar.classList.toggle('show');
+        }
+
+        async function openChatModal() {
+            isChatModalOpen = true;
+            showModal('chatModal');
+            syncChatViewportHeight();
+            await loadChatMessages(0);
+            markChatsAsRead();
+            startNotificationPolling();
+            const inp = document.getElementById('chatMessageInput');
+            if (inp) autoResizeChatInput(inp);
+        }
+
+        function closeChatModal() {
+            if (document.body.classList.contains('pc-layout-split') && window.innerWidth >= 1024 && !document.body.classList.contains('force-mobile')) {
+                setPcLayout('default');
+                return;
+            }
+            isChatModalOpen = false;
+            cancelChatContext();
+            const content = document.querySelector('#chatModal .chat-modal-content');
+            if (content) { content.style.height = ''; content.style.maxHeight = ''; }
+            hideModal('chatModal');
+            startNotificationPolling();
+        }
+
+        async function loadChatMessages(afterId = 0) {
+            try {
+                const url = afterId > 0 ? `/api/chat?afterId=${afterId}` : '/api/chat';
+                const res = await fetch(url, { cache: 'no-store' });
+                if (!res.ok) return;
+                const rows = await res.json();
+                if (!Array.isArray(rows)) return;
+                if (afterId > 0) {
+                    const existingIds = new Set(chatMessages.map(m => m.id));
+                    rows.forEach(r => { if (!existingIds.has(r.id)) chatMessages.push(r); });
+                } else {
+                    chatMessages = rows;
+                }
+                renderChatMessages();
+            } catch (e) {}
+        }
+
+        async function syncIncomingChatMessages(hasNewMessage = true) {
+            const prevMaxId = chatMessages.length > 0 ? chatMessages[chatMessages.length - 1].id : 0;
+            try {
+                // 수정·소프트삭제·리액션까지 완벽 반영하기 위해 최근 80개 전체 스냅샷 동기화
+                const res = await fetch('/api/chat', { cache: 'no-store' });
+                if (!res.ok) return;
+                const rows = await res.json();
+                if (!Array.isArray(rows)) return;
+
+                const newRows = rows.filter(r => r.id > prevMaxId && !r.is_deleted);
+                chatMessages = rows;
+
+                const myName = (user && user.fullName) ? user.fullName : '';
+                const partnerMsgs = newRows.filter(m => m.sender !== myName);
+
+                if (isChatModalOpen || (document.body.classList.contains('pc-layout-split') && window.innerWidth >= 1024 && !document.body.classList.contains('force-mobile'))) {
+                    renderChatMessages();
+                    if (newRows.length > 0) markChatsAsRead();
+                } else if (hasNewMessage && partnerMsgs.length > 0) {
+                    unreadChatCount += partnerMsgs.length;
+                    updateChatUnreadBadge();
+                    const latest = partnerMsgs[partnerMsgs.length - 1];
+                    const previewText = latest.message || '사진을 보냈습니다 📸';
+                    showInteractiveToast({
+                        icon: 'fa-solid fa-comments',
+                        title: `💬 ${latest.sender}님의 새 메시지`,
+                        desc: previewText,
+                        actionText: '답장하기 ❯',
+                        onClick: () => openChatModal()
+                    });
+                    sendLocalDeviceNotification(`💬 ${latest.sender}님의 새 메시지`, previewText);
+                }
+            } catch (e) {}
+        }
+
+        function formatChatTime(isoStr) {
+            if (!isoStr) return '';
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '';
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            return `${hh}:${mm}`;
+        }
+
+        function formatChatDateLabel(isoStr) {
+            if (!isoStr) return '';
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '';
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+        }
+
+        function renderChatContextBar() {
+            const bar = document.getElementById('chatContextBar');
+            const txt = document.getElementById('chatContextBarText');
+            if (!bar || !txt) return;
+            if (chatEditTarget) {
+                txt.innerHTML = `<i class="fa-solid fa-pen" style="color:var(--primary); margin-right:5px;"></i> <b>메시지 수정 중</b> · ${escapeHtml(chatEditTarget.oldMessage.slice(0, 40))}`;
+                bar.classList.add('show');
+            } else if (chatReplyTarget) {
+                txt.innerHTML = `<i class="fa-solid fa-reply" style="color:var(--primary); margin-right:5px;"></i> <b>${escapeHtml(chatReplyTarget.sender)}님에게 답장</b> · ${escapeHtml(chatReplyTarget.preview.slice(0, 40))}`;
+                bar.classList.add('show');
+            } else {
+                bar.classList.remove('show');
+                txt.innerHTML = '';
+            }
+        }
+
+        function cancelChatContext() {
+            chatReplyTarget = null;
+            if (chatEditTarget) {
+                chatEditTarget = null;
+                const inp = document.getElementById('chatMessageInput');
+                if (inp) { inp.value = ''; autoResizeChatInput(inp); }
+            }
+            renderChatContextBar();
+        }
+
+        function startReplyChat(id) {
+            const target = chatMessages.find(m => Number(m.id) === Number(id));
+            if (!target || target.is_deleted) return;
+            chatEditTarget = null;
+            chatReplyTarget = {
+                id: target.id,
+                sender: target.sender || '상대방',
+                preview: target.message || (target.image_url ? '사진 📸' : '')
+            };
+            renderChatContextBar();
+            const inp = document.getElementById('chatMessageInput');
+            if (inp) inp.focus();
+        }
+
+        function startEditChat(id) {
+            const target = chatMessages.find(m => Number(m.id) === Number(id));
+            if (!target || target.is_deleted) return;
+            chatReplyTarget = null;
+            chatEditTarget = { id: target.id, oldMessage: target.message || '' };
+            renderChatContextBar();
+            const inp = document.getElementById('chatMessageInput');
+            if (inp) {
+                inp.value = target.message || '';
+                autoResizeChatInput(inp);
+                inp.focus();
+            }
+        }
+
+        function toggleReactPicker(id) {
+            document.querySelectorAll('.chat-react-picker.show').forEach(el => {
+                if (el.id !== `reactPicker-${id}`) el.classList.remove('show');
+            });
+            const picker = document.getElementById(`reactPicker-${id}`);
+            if (picker) picker.classList.toggle('show');
+        }
+
+        async function toggleChatReaction(id, emoji) {
+            const sender = (user && user.fullName) ? user.fullName : '우리';
+            const picker = document.getElementById(`reactPicker-${id}`);
+            if (picker) picker.classList.remove('show');
+
+            // 낙관적 UI 즉시 반영
+            const target = chatMessages.find(m => Number(m.id) === Number(id));
+            if (target) {
+                let reactions = {};
+                try { reactions = JSON.parse(target.reactions_json || '{}'); } catch (e) {}
+                const list = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
+                if (list.includes(sender)) {
+                    reactions[emoji] = list.filter(u => u !== sender);
+                    if (reactions[emoji].length === 0) delete reactions[emoji];
+                } else {
+                    reactions[emoji] = [...list, sender];
+                }
+                target.reactions_json = JSON.stringify(reactions);
+                renderChatMessages();
+            }
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'react', id, emoji, sender })
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    if (target && data.reactions_json) {
+                        target.reactions_json = data.reactions_json;
+                        renderChatMessages();
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function renderChatMessages() {
+            const box = document.getElementById('chatMessagesList');
+            if (!box) return;
+            if (!chatMessages || chatMessages.length === 0) {
+                box.innerHTML = `<div class="cal-search-empty">아직 대화가 없어요. 첫 메시지를 보내보세요! 💬</div>`;
+                return;
+            }
+            const myName = (user && user.fullName) ? user.fullName : '';
+            const isSameRole = (a, b) => {
+                if (!a || !b) return false;
+                if (a === b) return true;
+                const isBoy = (s) => s === '효니' || s === '남자친구' || s.includes('효');
+                const isGirl = (s) => s === '히니' || s === '여자친구' || s.includes('히') || s.includes('희');
+                return (isBoy(a) && isBoy(b)) || (isGirl(a) && isGirl(b));
+            };
+            const partnerReadId = getPartnerReadId();
+            const reactionEmojis = ['❤️', '😂', '👍', '🥺'];
+            let lastDateKey = '';
+
+            const loadOlderBtnHtml = (chatMessages.length >= 40 && !chatNoMoreOlder)
+                ? `<button type="button" class="chat-load-older-btn" onclick="loadOlderChats()"><i class="fa-solid fa-clock-rotate-left"></i> 이전 대화 더 보기</button>`
+                : '';
+            box.innerHTML = loadOlderBtnHtml + chatMessages.map(m => {
+                const dateLabel = formatChatDateLabel(m.created_at);
+                const dividerHtml = (dateLabel && dateLabel !== lastDateKey)
+                    ? `<div class="chat-date-divider">${dateLabel}</div>`
+                    : '';
+                if (dateLabel) lastDateKey = dateLabel;
+
+                const isMine = isSameRole(m.sender, myName);
+                const isPending = !!m._pending;
+                const isDeleted = Number(m.is_deleted || 0) === 1;
+                const isEdited = Number(m.is_edited || 0) === 1;
+                const isUnreadByPartner = isMine && !isDeleted && Number(m.id) > partnerReadId;
+
+                let bubbleContent = '';
+                if (isDeleted) {
+                    bubbleContent = `<div class="chat-bubble deleted"><i class="fa-regular fa-circle-xmark" style="margin-right:4px;"></i>삭제된 메시지입니다</div>`;
+                } else {
+                    const replyHtml = m.reply_preview
+                        ? `<div class="chat-reply-quote">↩ ${escapeHtml(m.reply_preview)}</div>`
+                        : '';
+                    const imgHtml = m.image_url
+                        ? `<img src="${safeUrl(m.image_url)}" class="chat-img-thumb" alt="채팅 사진" loading="lazy" onclick="window.open('${safeUrl(m.image_url)}', '_blank')">`
+                        : '';
+                    const textHtml = m.message
+                        ? `<div>${escapeHtml(m.message)}${isEdited ? '<span class="chat-edited-tag">(수정됨)</span>' : ''}</div>`
+                        : '';
+                    bubbleContent = `<div class="chat-bubble" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="눌러서 답장·리액션·수정">${replyHtml}${textHtml}${imgHtml}</div>`;
+                }
+
+                // 리액션 칩 렌더링
+                let reactionsHtml = '';
+                if (!isDeleted && m.reactions_json) {
+                    try {
+                        const rObj = JSON.parse(m.reactions_json || '{}');
+                        const entries = Object.entries(rObj).filter(([, arr]) => Array.isArray(arr) && arr.length > 0);
+                        if (entries.length > 0) {
+                            reactionsHtml = `<div class="chat-reactions-row">` + entries.map(([em, users]) => {
+                                const mineReacted = myName && users.includes(myName);
+                                return `<button type="button" class="chat-reaction-chip ${mineReacted ? 'active' : ''}" onclick="toggleChatReaction(${Number(m.id)}, '${em}')">${em} <span>${users.length}</span></button>`;
+                            }).join('') + `</div>`;
+                        }
+                    } catch (e) {}
+                }
+
+                // 말풍선 탭 시에만 열리는 깔끔한 통합 미니 툴바 (이모지 + 답장/수정/삭제)
+                const toolbarHtml = !isDeleted ? `
+                    <div id="chatToolbar-${Number(m.id)}" class="chat-bubble-toolbar">
+                        ${reactionEmojis.map(em => `<button type="button" class="chat-toolbar-emoji" onclick="toggleChatReaction(${Number(m.id)}, '${em}')">${em}</button>`).join('')}
+                        <button type="button" class="chat-toolbar-btn" onclick="startReplyChat(${Number(m.id)})">답장</button>
+                        ${isMine && m.message ? `<button type="button" class="chat-toolbar-btn" onclick="startEditChat(${Number(m.id)})">수정</button>` : ''}
+                        ${isMine ? `<button type="button" class="chat-toolbar-btn danger" onclick="deleteChatMessage(${Number(m.id)})">삭제</button>` : ''}
+                    </div>
+                ` : '';
+
+                const senderStr = String(m.sender || '');
+                const senderIsBoy = senderStr === '효니' || senderStr === '남자친구' || senderStr.includes('효');
+                const avatarSrc = senderIsBoy
+                    ? (siteSettings.profile_2 || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop')
+                    : (siteSettings.profile_1 || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop');
+                const senderLabel = senderIsBoy ? '효니' : (senderStr || '히니');
+
+                return `
+                    ${dividerHtml}
+                    <div class="chat-msg-wrap ${isMine ? 'mine' : ''} ${isPending ? 'pending' : ''}">
+                        <img src="${safeUrl(avatarSrc)}" class="chat-avatar-sm" alt="${escapeHtml(senderLabel)}" loading="lazy">
+                        <div class="chat-msg-col">
+                            <div class="chat-sender-label">${escapeHtml(senderLabel)}</div>
+                            ${bubbleContent}
+                            ${reactionsHtml}
+                            ${toolbarHtml}
+                            <div class="chat-msg-meta">
+                                ${isUnreadByPartner && !isPending ? '<span class="chat-unread-num" title="상대방이 아직 읽지 않음">1</span>' : ''}
+                                <span>${isPending ? '전송 중...' : formatChatTime(m.created_at)}</span>
+                                ${!isDeleted && !isPending ? `<button type="button" class="chat-more-btn" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="답장 · 수정 · 삭제">···</button>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function handleChatImageSelect(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            chatSelectedFile = file;
+            const prevWrap = document.getElementById('chatImagePreviewWrap');
+            const prevImg = document.getElementById('chatImagePreview');
+            if (prevImg) prevImg.src = URL.createObjectURL(file);
+            if (prevWrap) prevWrap.classList.add('show');
+        }
+
+        function clearChatImage() {
+            chatSelectedFile = null;
+            const inp = document.getElementById('chatImageInput');
+            if (inp) inp.value = '';
+            const prevWrap = document.getElementById('chatImagePreviewWrap');
+            if (prevWrap) prevWrap.classList.remove('show');
+        }
+
+        async function sendChatMessage() {
+            const inp = document.getElementById('chatMessageInput');
+            const sendBtn = document.getElementById('chatSendBtn');
+            const msg = inp ? inp.value.trim() : '';
+
+            // 수정 모드일 경우 PUT /api/chat (action: 'edit')
+            if (chatEditTarget) {
+                if (!msg) { showToast('수정할 내용을 입력해주세요.'); return; }
+                if (sendBtn) sendBtn.disabled = true;
+                try {
+                    const editId = chatEditTarget.id;
+                    const res = await fetch('/api/chat', {
+                        method: 'PUT',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'edit', id: editId, message: msg })
+                    });
+                    if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        showToast(err.error || '수정에 실패했습니다.');
+                        return;
+                    }
+                    const target = chatMessages.find(m => Number(m.id) === Number(editId));
+                    if (target) {
+                        target.message = msg;
+                        target.is_edited = 1;
+                    }
+                    if (inp) { inp.value = ''; autoResizeChatInput(inp); }
+                    chatEditTarget = null;
+                    renderChatContextBar();
+                    renderChatMessages();
+                } catch (e) {
+                    showToast('네트워크 오류로 수정에 실패했습니다.');
+                } finally {
+                    if (sendBtn) sendBtn.disabled = false;
+                }
+                return;
+            }
+
+            if (!msg && !chatSelectedFile) return;
+
+            const sender = (user && user.fullName) ? user.fullName : '우리';
+            const replyToId = chatReplyTarget ? chatReplyTarget.id : 0;
+            const replyPreview = chatReplyTarget ? `${chatReplyTarget.sender}: ${chatReplyTarget.preview}` : '';
+            const fileToUpload = chatSelectedFile;
+            const localImgPreview = fileToUpload ? URL.createObjectURL(fileToUpload) : '';
+
+            // 0ms 낙관적 UI: 누르자마자 입력창을 비우고 말풍선 즉시 표시
+            const tempId = -Date.now();
+            const tempMsg = {
+                id: tempId,
+                sender,
+                message: msg,
+                image_url: localImgPreview,
+                reply_to_id: replyToId,
+                reply_preview: replyPreview,
+                reactions_json: '{}',
+                is_edited: 0,
+                is_deleted: 0,
+                created_at: new Date().toISOString(),
+                _pending: true
+            };
+            if (inp) { inp.value = ''; autoResizeChatInput(inp); }
+            clearChatImage();
+            chatReplyTarget = null;
+            renderChatContextBar();
+            chatMessages.push(tempMsg);
+            renderChatMessages();
+
+            try {
+                let res;
+                if (fileToUpload) {
+                    const compressed = await compressImageFile(fileToUpload, { maxSize: 1280, quality: 0.80 });
+                    const fd = new FormData();
+                    fd.append('sender', sender);
+                    fd.append('message', msg);
+                    fd.append('reply_to_id', String(replyToId));
+                    fd.append('reply_preview', replyPreview);
+                    fd.append('image', compressed);
+                    res = await fetch('/api/chat', { method: 'POST', credentials: 'same-origin', body: fd });
+                } else {
+                    res = await fetch('/api/chat', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ sender, message: msg, reply_to_id: replyToId, reply_preview: replyPreview })
+                    });
+                }
+
+                const data = await res.json();
+                if (!res.ok) {
+                    chatMessages = chatMessages.filter(m => m.id !== tempId);
+                    renderChatMessages();
+                    if (inp && !inp.value && msg) { inp.value = msg; autoResizeChatInput(inp); }
+                    showToast(data.error || '메시지 전송에 실패했습니다.');
+                    return;
+                }
+
+                const idx = chatMessages.findIndex(m => m.id === tempId);
+                const confirmed = {
+                    id: data.id,
+                    sender: data.sender,
+                    message: data.message,
+                    image_url: data.image_url || '',
+                    reply_to_id: data.reply_to_id || 0,
+                    reply_preview: data.reply_preview || '',
+                    reactions_json: data.reactions_json || '{}',
+                    is_edited: 0,
+                    is_deleted: 0,
+                    created_at: data.created_at
+                };
+                if (idx !== -1) chatMessages[idx] = confirmed;
+                else chatMessages.push(confirmed);
+                renderChatMessages();
+                markChatsAsRead();
+            } catch (e) {
+                chatMessages = chatMessages.filter(m => m.id !== tempId);
+                renderChatMessages();
+                if (inp && !inp.value && msg) { inp.value = msg; autoResizeChatInput(inp); }
+                showToast('네트워크 오류로 메시지를 보내지 못했습니다.');
+            } finally {
+                if (localImgPreview) URL.revokeObjectURL(localImgPreview);
+            }
+        }
+
+        async function deleteChatMessage(id) {
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'DELETE',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id })
+                });
+                if (res.ok) {
+                    const target = chatMessages.find(m => Number(m.id) === Number(id));
+                    if (target) {
+                        target.message = '';
+                        target.image_url = '';
+                        target.is_deleted = 1;
+                    }
+                    renderChatMessages();
+                }
+            } catch (e) {}
+        }
+
+        // ==========================================================================
+        // [26. v2 휴대폰 푸시(ntfy) 설정 & 기존 대용량 사진 1클릭 일괄 WebP 최적화]
+        // ==========================================================================
+        async function savePushSettings() {
+            const topic = (document.getElementById('settingNtfyTopic')?.value || '').trim();
+            const topicHyoni = (document.getElementById('settingNtfyTopicHyoni')?.value || '').trim();
+            const topicHini = (document.getElementById('settingNtfyTopicHini')?.value || '').trim();
+            try {
+                const results = await Promise.all([
+                    fetch('/api/settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'push_ntfy_topic', value: topic }) }),
+                    fetch('/api/settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'push_ntfy_topic_hyoni', value: topicHyoni }) }),
+                    fetch('/api/settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'push_ntfy_topic_hini', value: topicHini }) }),
+                ]);
+                if (results.every(r => r.ok)) {
+                    siteSettings.push_ntfy_topic = topic;
+                    siteSettings.push_ntfy_topic_hyoni = topicHyoni;
+                    siteSettings.push_ntfy_topic_hini = topicHini;
+                    const hasAny = !!(topic || topicHyoni || topicHini);
+                    showToast(hasAny ? '휴대폰 푸시 토픽이 저장되었습니다! 📱' : '푸시 토픽이 해제되었습니다.');
+                } else {
+                    showToast('저장에 실패했습니다.');
+                }
+            } catch (e) {
+                showToast('네트워크 오류가 발생했습니다.');
+            }
+        }
+
+        async function testMobilePush(mode = 'webpush') {
+            if (mode === 'ntfy') {
+                const t1 = (document.getElementById('settingNtfyTopic')?.value || '').trim();
+                const t2 = (document.getElementById('settingNtfyTopicHyoni')?.value || '').trim();
+                const t3 = (document.getElementById('settingNtfyTopicHini')?.value || '').trim();
+                if (
+                    t1 !== (siteSettings.push_ntfy_topic || '') ||
+                    t2 !== (siteSettings.push_ntfy_topic_hyoni || '') ||
+                    t3 !== (siteSettings.push_ntfy_topic_hini || '')
+                ) {
+                    await savePushSettings();
+                }
+            }
+            try {
+                const res = await fetch('/api/push/test', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    if (mode === 'ntfy') {
+                        const topicsStr = Array.isArray(data.sentTopics) && data.sentTopics.length ? ` (${data.sentTopics.join(', ')})` : '';
+                        showToast(`백업 ntfy 발송 성공!${topicsStr} 📱`);
+                    } else {
+                        showToast(`브라우저 푸시 발송 성공! (등록된 기기 ${data.sentCount || 1}대) 🔔`);
+                    }
+                } else {
+                    showToast(data.error || '푸시 테스트에 실패했습니다.');
+                }
+            } catch (e) {
+                showToast('푸시 테스트 요청 중 오류가 발생했습니다.');
+            }
+        }
+
+        async function optimizeLegacyImages() {
+            const btn = document.getElementById('btnOptimizeLegacyImages');
+            const statusEl = document.getElementById('optimizeImgStatus');
+            if (!btn || !statusEl) return;
+
+            // 사이트 내 모든 내부 R2 이미지 URL 수집
+            const urlSet = new Set();
+            const collect = (u) => {
+                if (typeof u === 'string' && u.startsWith('/api/images/')) {
+                    urlSet.add(u.split('?')[0]);
+                }
+            };
+            collect(siteSettings.profile_1);
+            collect(siteSettings.profile_2);
+            (bannerImagesList || []).forEach(collect);
+            (postsData || []).forEach(p => {
+                collect(p.image_url);
+                if (p.image_url && p.image_url.trim().startsWith('[')) {
+                    try { JSON.parse(p.image_url).forEach(collect); } catch (e) {}
+                }
+            });
+
+            const urls = Array.from(urlSet);
+            if (urls.length === 0) {
+                statusEl.innerText = '최적화할 내부 이미지가 없습니다.';
+                return;
+            }
+
+            btn.disabled = true;
+            let optimizedCount = 0;
+            let skippedCount = 0;
+            let totalSavedBytes = 0;
+
+            try {
+                for (let i = 0; i < urls.length; i++) {
+                    const imgUrl = urls[i];
+                    statusEl.innerText = `검사 중 (${i + 1}/${urls.length})...`;
+                    try {
+                        const r = await fetch(imgUrl, { cache: 'no-store' });
+                        if (!r.ok) { skippedCount++; continue; }
+                        const blob = await r.blob();
+                        if (blob.size < 250 * 1024) {
+                            skippedCount++;
+                            continue;
+                        }
+                        const origFile = new File([blob], 'legacy.jpg', { type: blob.type || 'image/jpeg' });
+                        const compressed = await compressImageFile(origFile, { maxSize: 1400, quality: 0.80 });
+                        if (compressed.size >= blob.size * 0.9) {
+                            skippedCount++;
+                            continue;
+                        }
+                        statusEl.innerText = `압축 업로드 중 (${i + 1}/${urls.length}) · ${(blob.size / 1048576).toFixed(1)}MB → ${(compressed.size / 1024).toFixed(0)}KB`;
+                        const fd = new FormData();
+                        fd.append('targetUrl', imgUrl);
+                        fd.append('image', compressed);
+                        const upRes = await fetch('/api/admin/optimize-image', { method: 'POST', body: fd });
+                        if (upRes.ok) {
+                            optimizedCount++;
+                            totalSavedBytes += (blob.size - compressed.size);
+                        }
+                    } catch (e) {}
+                }
+                const savedMB = (totalSavedBytes / 1048576).toFixed(2);
+                statusEl.innerText = optimizedCount > 0
+                    ? `✅ 완료! ${optimizedCount}장 압축 (총 ${savedMB}MB 절감 · ${skippedCount}장은 이미 가벼움)`
+                    : `✅ 모든 사진(${urls.length}장)이 이미 250KB 이하로 최적화되어 있습니다.`;
+                if (optimizedCount > 0) showToast(`기존 대용량 사진 ${optimizedCount}장을 최적화했습니다! (${savedMB}MB 절감) ⚡`);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ==========================================================================
+        // [27. v3.0 업그레이드: 다크모드 · PC 유연 레이아웃 · Ctrl+K 팔레트 · PWA 설치 · 딥링크 · 스토리 검색]
+        // ==========================================================================
+        function applyDarkMode(enabled, save = true) {
+            document.body.classList.toggle('dark-mode', !!enabled);
+            if (save) localStorage.setItem('couple_dark_mode', enabled ? 'true' : 'false');
+            const iconHtml = enabled ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
+            const btn1 = document.getElementById('darkModeBtn');
+            const btn2 = document.getElementById('settingsDarkToggleBtn');
+            if (btn1) { btn1.innerHTML = iconHtml; btn1.classList.toggle('active', !!enabled); }
+            if (btn2) { btn2.innerHTML = iconHtml; btn2.classList.toggle('active', !!enabled); }
+            const metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) metaTheme.setAttribute('content', enabled ? '#151926' : '#FF7582');
+        }
+
+        function toggleDarkMode() {
+            const next = !document.body.classList.contains('dark-mode');
+            applyDarkMode(next, true);
+            showToast(next ? '야간 다크 모드가 켜졌습니다 🌙' : '라이트 모드로 전환되었습니다 ☀️');
+        }
+
+        function applyPcLayout(layout, save = true) {
+            const valid = ['default', 'wide', 'split'].includes(layout) ? layout : 'default';
+            document.body.classList.remove('pc-layout-wide', 'pc-layout-split');
+            if (valid === 'wide') document.body.classList.add('pc-layout-wide');
+            if (valid === 'split') document.body.classList.add('pc-layout-split');
+            if (save) localStorage.setItem('couple_pc_layout', valid);
+
+            document.querySelectorAll('#pcLayoutSwitcher .pc-layout-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-layout') === valid);
+            });
+
+            if (valid === 'split' && window.innerWidth >= 1024 && !document.body.classList.contains('force-mobile')) {
+                if (user && user.fullName) {
+                    loadChatMessages(0).then(() => markChatsAsRead());
+                    startNotificationPolling();
+                }
+            } else if (valid !== 'split') {
+                const chatModalEl = document.getElementById('chatModal');
+                if (chatModalEl && !isChatModalOpen) {
+                    chatModalEl.style.display = 'none';
+                    chatModalEl.classList.remove('active');
+                }
+            }
+        }
+
+        function setPcLayout(layout) {
+            applyPcLayout(layout, true);
+            const labelMap = { default: '기본 레이아웃', wide: '와이드 확장 레이아웃', split: '2단 실시간 채팅 고정' };
+            showToast(`${labelMap[layout] || '기본 레이아웃'}으로 전환되었습니다.`);
+        }
+
+        // 스토리 검색 제어
+        function runBoardSearch() {
+            const inp = document.getElementById('boardSearchInput');
+            const clr = document.getElementById('boardSearchClearBtn');
+            if (clr && inp) clr.classList.toggle('visible', inp.value.trim().length > 0);
+            boardCurrentPage = 1;
+            renderBoardList();
+        }
+
+        function clearBoardSearch() {
+            const inp = document.getElementById('boardSearchInput');
+            const clr = document.getElementById('boardSearchClearBtn');
+            if (inp) inp.value = '';
+            if (clr) clr.classList.remove('visible');
+            boardCurrentPage = 1;
+            renderBoardList();
+        }
+
+        // 라이트박스 모바일 터치 스와이프 지원
+        function initLightboxSwipe() {
+            const lb = document.getElementById('lightbox');
+            if (!lb || lb.dataset.swipeBound) return;
+            lb.dataset.swipeBound = '1';
+            let sx = 0;
+            lb.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches.length === 1) sx = e.touches[0].clientX;
+            }, { passive: true });
+            lb.addEventListener('touchend', (e) => {
+                if (!sx || !e.changedTouches || e.changedTouches.length === 0) return;
+                const dx = e.changedTouches[0].clientX - sx;
+                sx = 0;
+                if (Math.abs(dx) > 48) moveLightbox(dx < 0 ? 1 : -1);
+            }, { passive: true });
+        }
+
+        // PWA 설치 프롬프트 (beforeinstallprompt)
+        let deferredPwaPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPwaPrompt = e;
+            updatePwaInstallUI();
+        });
+        window.addEventListener('appinstalled', () => {
+            deferredPwaPrompt = null;
+            updatePwaInstallUI(true);
+            showToast('Our Story 앱이 홈 화면에 설치되었습니다! 💖');
+        });
+
+        function updatePwaInstallUI(installedNow = false) {
+            const statusEl = document.getElementById('pwaInstallStatus');
+            const btnEl = document.getElementById('pwaInstallBtn');
+            const isStandalone = installedNow || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            if (isStandalone) {
+                if (statusEl) statusEl.innerText = '✅ 이미 전용 앱(PWA) 모드로 실행 중입니다.';
+                if (btnEl) { btnEl.innerHTML = '<i class="fa-solid fa-check"></i> 설치됨'; btnEl.disabled = true; }
+                return;
+            }
+            if (deferredPwaPrompt) {
+                if (statusEl) statusEl.innerText = '바로 설치 가능! 버튼을 누르면 주소창 없는 전용 앱으로 설치됩니다.';
+                if (btnEl) { btnEl.innerHTML = '<i class="fa-solid fa-download"></i> 지금 설치'; btnEl.disabled = false; }
+            }
+        }
+
+        async function triggerPwaInstall() {
+            if (deferredPwaPrompt) {
+                deferredPwaPrompt.prompt();
+                const choice = await deferredPwaPrompt.userChoice.catch(() => ({ outcome: 'dismissed' }));
+                if (choice.outcome === 'accepted') {
+                    deferredPwaPrompt = null;
+                    updatePwaInstallUI(true);
+                }
+                return;
+            }
+            const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+            if (isMobile) {
+                showToast('브라우저 메뉴(≡ 또는 ⋮) → "앱 설치" 또는 "홈 화면에 추가"를 눌러주세요 📱');
+            } else {
+                showToast('브라우저 주소창 오른쪽의 설치 아이콘(⊕)을 눌러 앱으로 설치할 수 있어요 💻');
+            }
+        }
+
+        // 푸시 알림 딥링크 라우터 (?open=chat / ?open=post&id=123)
+        function handleDeepLinkUrl(rawUrl) {
+            try {
+                const u = new URL(rawUrl, window.location.origin);
+                const openTarget = u.searchParams.get('open');
+                const targetId = parseInt(u.searchParams.get('id') || '0', 10);
+                if (!openTarget) return;
+
+                if (openTarget === 'chat') {
+                    openChatModal();
+                } else if (openTarget === 'capsules') {
+                    switchView('couple');
+                    switchCoupleTab('capsules');
+                } else if (openTarget === 'post' && targetId > 0) {
+                    const exists = (postsData || []).some(p => Number(p.id) === targetId);
+                    if (exists) openDetail(targetId);
+                    else loadPosts().then(() => openDetail(targetId));
+                }
+                if (window.location.search.includes('open=')) {
+                    history.replaceState({}, '', window.location.pathname);
+                }
+            } catch (e) {}
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', (event) => {
+                if (event.data && event.data.type === 'DEEP_LINK' && event.data.url) {
+                    handleDeepLinkUrl(event.data.url);
+                }
+            });
+        }
+
+        // PC 퀵 커맨드 팔레트 (Ctrl+K / ⌘K)
+        let cmdItemsCache = [];
+        let cmdSelectedIdx = 0;
+
+        function openCmdPalette() {
+            if (!user || !user.fullName) return;
+            const inp = document.getElementById('cmdPaletteInput');
+            if (inp) inp.value = '';
+            cmdSelectedIdx = 0;
+            showModal('cmdPaletteModal');
+            renderCmdResults();
+            setTimeout(() => { if (inp) inp.focus(); }, 60);
+        }
+
+        function closeCmdPalette() {
+            hideModal('cmdPaletteModal');
+        }
+
+        function buildCmdCatalog(query) {
+            const q = String(query || '').trim().toLowerCase();
+            const actions = [
+                { title: '새 기록 / 일정 쓰기', sub: '글쓰기 모달 열기', tag: '명령', icon: 'fa-pen', run: () => openWriteModal() },
+                { title: '둘만의 실시간 대화 열기', sub: '채팅창 바로 열기', tag: '명령', icon: 'fa-comments', run: () => openChatModal() },
+                { title: '다크 모드 전환', sub: '라이트 / 야간 다크 테마 토글', tag: '테마', icon: 'fa-moon', run: () => toggleDarkMode() },
+                { title: 'PC 와이드 레이아웃', sub: '넓은 화면(최대 1800px)으로 보기', tag: '레이아웃', icon: 'fa-expand', run: () => setPcLayout('wide') },
+                { title: 'PC 2단 채팅 고정 모드', sub: '오른쪽에 실시간 대화창 상시 고정', tag: '레이아웃', icon: 'fa-table-columns', run: () => setPcLayout('split') },
+                { title: 'PC 기본 레이아웃', sub: '표준 중앙 정렬로 복귀', tag: '레이아웃', icon: 'fa-compress', run: () => setPcLayout('default') },
+                { title: '홈으로 이동', sub: 'D-Day · 배너 · 다가오는 일정', tag: '탭', icon: 'fa-house', run: () => switchView('home') },
+                { title: '캘린더로 이동', sub: '월간 일정 · 다이어리', tag: '탭', icon: 'fa-calendar-check', run: () => switchView('calendar') },
+                { title: '데이트 플래너로 이동', sub: '하루 코스 · 챙길 물품 메모', tag: '탭', icon: 'fa-clipboard-check', run: () => switchView('planner') },
+                { title: '데이트 장소로 이동', sub: '맛집 · 카페 위시리스트', tag: '탭', icon: 'fa-map-location-dot', run: () => switchView('places') },
+                { title: '커플존으로 이동', sub: '백문백답 Q&A · 사랑의 쿠폰북', tag: '탭', icon: 'fa-heart-pulse', run: () => switchView('couple') },
+                { title: '스토리로 이동', sub: '사진 갤러리 · 자유 일상', tag: '탭', icon: 'fa-images', run: () => switchView('board') },
+                { title: '공간 설정 열기', sub: '푸시 알람 · 배너 · PWA 설치', tag: '설정', icon: 'fa-sliders', run: () => showModal('settingsModal') },
+            ];
+
+            const results = [];
+            actions.forEach(a => {
+                if (!q || `${a.title} ${a.sub} ${a.tag}`.toLowerCase().includes(q)) results.push(a);
+            });
+
+            if (q) {
+                (postsData || []).slice(0, 80).forEach(p => {
+                    const prts = (p.author || '').split('|');
+                    const title = prts[2] || '무제';
+                    const cat = prts[3] || '일상';
+                    const dateStr = prts[4] || '';
+                    if (`${title} ${p.content || ''} ${cat} ${dateStr}`.toLowerCase().includes(q)) {
+                        results.push({
+                            title,
+                            sub: `${cat} · ${dateStr || '기록'}`,
+                            tag: cat,
+                            icon: cat === '일정' ? 'fa-calendar-day' : 'fa-book-open',
+                            run: () => openDetail(p.id),
+                        });
+                    }
+                });
+                (placesData || []).forEach(pl => {
+                    if (`${pl.name || ''} ${pl.address || ''} ${pl.notes || ''} ${pl.category || ''}`.toLowerCase().includes(q)) {
+                        results.push({
+                            title: pl.name || '장소',
+                            sub: `${pl.category || '장소'} · ${pl.address || '지도 보기'}`,
+                            tag: '장소',
+                            icon: 'fa-location-dot',
+                            run: () => switchView('places'),
+                        });
+                    }
+                });
+                (questionsData || []).forEach(qu => {
+                    if (`${qu.question || ''} ${qu.category || ''}`.toLowerCase().includes(q)) {
+                        results.push({
+                            title: `Q. ${qu.question}`,
+                            sub: qu.category || '커플 Q&A',
+                            tag: 'Q&A',
+                            icon: 'fa-circle-question',
+                            run: () => { switchView('couple'); openAnswerQuestionModal(qu.id); },
+                        });
+                    }
+                });
+            }
+            return results.slice(0, 18);
+        }
+
+        function renderCmdResults() {
+            const inp = document.getElementById('cmdPaletteInput');
+            const listEl = document.getElementById('cmdPaletteList');
+            if (!listEl) return;
+            cmdItemsCache = buildCmdCatalog(inp ? inp.value : '');
+            if (cmdSelectedIdx >= cmdItemsCache.length) cmdSelectedIdx = 0;
+
+            if (cmdItemsCache.length === 0) {
+                listEl.innerHTML = `<div class="cal-search-empty">일치하는 명령이나 기록이 없습니다 🔍</div>`;
+                return;
+            }
+            listEl.innerHTML = cmdItemsCache.map((item, idx) => `
+                <div class="cmd-item ${idx === cmdSelectedIdx ? 'active' : ''}" onclick="executeCmdItem(${idx})">
+                    <div class="cmd-item-left">
+                        <span class="cmd-item-icon"><i class="fa-solid ${item.icon}"></i></span>
+                        <div style="min-width:0;">
+                            <div class="cmd-item-title">${escapeHtml(item.title)}</div>
+                            <div class="cmd-item-sub">${escapeHtml(item.sub)}</div>
+                        </div>
+                    </div>
+                    <span class="cmd-item-tag">${escapeHtml(item.tag)}</span>
+                </div>
+            `).join('');
+        }
+
+        function executeCmdItem(idx) {
+            const item = cmdItemsCache[idx];
+            closeCmdPalette();
+            if (item && typeof item.run === 'function') item.run();
+        }
+
+        function handleCmdKeydown(e) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (cmdItemsCache.length > 0) {
+                    cmdSelectedIdx = (cmdSelectedIdx + 1) % cmdItemsCache.length;
+                    renderCmdResults();
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (cmdItemsCache.length > 0) {
+                    cmdSelectedIdx = (cmdSelectedIdx - 1 + cmdItemsCache.length) % cmdItemsCache.length;
+                    renderCmdResults();
+                }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                executeCmdItem(cmdSelectedIdx);
+            }
+        }
+    
+
+        // ==========================================================================
+        // [28. v4.0: 모바일 바텀시트 스와이프 닫기 · 기분 위젯 · 타임캡슐 · 가계부/리캡 · 타이핑 인디케이터]
+        // ==========================================================================
+        function initMobileSheetSwipeDismiss() {
+            let activeSheet = null;
+            let activeOverlay = null;
+            let startY = 0;
+            let currentDy = 0;
+
+            document.addEventListener('touchstart', (e) => {
+                if (window.innerWidth > 600 || !e.touches || e.touches.length !== 1) return;
+                const header = e.target.closest('.modal-header');
+                if (!header) return;
+                const overlay = header.closest('.modal-overlay.active');
+                if (!overlay || ['confirmModal', 'authorSelectModal', 'lightbox', 'cmdPaletteModal'].includes(overlay.id)) return;
+                const sheet = overlay.querySelector('.modal-content');
+                if (!sheet) return;
+                activeOverlay = overlay;
+                activeSheet = sheet;
+                startY = e.touches[0].clientY;
+                currentDy = 0;
+                activeSheet.style.transition = 'none';
+            }, { passive: true });
+
+            document.addEventListener('touchmove', (e) => {
+                if (!activeSheet || !e.touches || e.touches.length !== 1) return;
+                const dy = e.touches[0].clientY - startY;
+                if (dy > 0) {
+                    currentDy = dy;
+                    activeSheet.style.transform = `translateY(${dy}px)`;
+                }
+            }, { passive: true });
+
+            document.addEventListener('touchend', () => {
+                if (!activeSheet || !activeOverlay) return;
+                activeSheet.style.transition = '';
+                if (currentDy > 90) {
+                    const id = activeOverlay.id;
+                    if (id === 'chatModal') closeChatModal();
+                    else hideModal(id);
+                } else {
+                    activeSheet.style.transform = 'translateY(0)';
+                }
+                activeSheet = null;
+                activeOverlay = null;
+                currentDy = 0;
+            }, { passive: true });
+        }
+
+        // ---------- 1) 홈 '오늘의 기분 & 한마디' 실시간 상태 위젯 ----------
+        let selectedMoodEmoji = '🥰';
+        function parseMoodSetting(raw, defaultEmoji) {
+            if (!raw) return { emoji: defaultEmoji, text: '오늘 기분 남기기' };
+            try {
+                const obj = JSON.parse(raw);
+                return { emoji: obj.emoji || defaultEmoji, text: obj.text || '오늘 기분 남기기' };
+            } catch (_) {
+                return { emoji: defaultEmoji, text: String(raw).slice(0, 24) };
+            }
+        }
+
+        function renderMoodWidgets() {
+            const hini = parseMoodSetting(siteSettings.mood_hini, '🥰');
+            const hyoni = parseMoodSetting(siteSettings.mood_hyoni, '😊');
+            const e1 = document.getElementById('moodEmojiHini');
+            const t1 = document.getElementById('moodTextHini');
+            const e2 = document.getElementById('moodEmojiHyoni');
+            const t2 = document.getElementById('moodTextHyoni');
+            if (e1) e1.innerText = hini.emoji;
+            if (t1) t1.innerText = hini.text;
+            if (e2) e2.innerText = hyoni.emoji;
+            if (t2) t2.innerText = hyoni.text;
+        }
+
+        function handleMoodPillClick(targetWho) {
+            const myName = (user && user.fullName) ? user.fullName : '';
+            const amIBoy = myName === '효니' || myName.includes('효');
+            const myKey = amIBoy ? '효니' : '히니';
+            if (targetWho !== myKey) {
+                const partnerMood = targetWho === '효니'
+                    ? parseMoodSetting(siteSettings.mood_hyoni, '😊')
+                    : parseMoodSetting(siteSettings.mood_hini, '🥰');
+                showToast(`${targetWho}님의 상태: ${partnerMood.emoji} ${partnerMood.text}`);
+                return;
+            }
+            const mine = amIBoy
+                ? parseMoodSetting(siteSettings.mood_hyoni, '😊')
+                : parseMoodSetting(siteSettings.mood_hini, '🥰');
+            selectedMoodEmoji = mine.emoji;
+            const inp = document.getElementById('moodTextInput');
+            if (inp) inp.value = mine.text === '오늘 기분 남기기' ? '' : mine.text;
+            document.querySelectorAll('#moodEmojiGrid .mood-pick-btn').forEach(b => {
+                b.classList.toggle('active', b.innerText.trim() === selectedMoodEmoji);
+            });
+            showModal('moodModal');
+        }
+
+        function selectMoodEmoji(emoji, btnEl) {
+            selectedMoodEmoji = emoji;
+            document.querySelectorAll('#moodEmojiGrid .mood-pick-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+        }
+
+        async function saveMyMood() {
+            const myName = (user && user.fullName) ? user.fullName : '';
+            const amIBoy = myName === '효니' || myName.includes('효');
+            const key = amIBoy ? 'mood_hyoni' : 'mood_hini';
+            const text = (document.getElementById('moodTextInput')?.value || '').trim() || '오늘도 행복해 💕';
+            const payload = JSON.stringify({ emoji: selectedMoodEmoji, text, updatedAt: new Date().toISOString() });
+            siteSettings[key] = payload;
+            renderMoodWidgets();
+            hideModal('moodModal');
+            try {
+                await fetch('/api/settings', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key, value: payload }),
+                });
+                showToast(`상태가 업데이트되었어요! ${selectedMoodEmoji}`);
+            } catch (_) {
+                showToast('상태 저장 중 오류가 발생했습니다.');
+            }
+        }
+
+        // ---------- 2) 타임캡슐 편지 ----------
+        let capsulesData = [];
+        async function loadCapsulesData() {
+            try {
+                const res = await fetch('/api/capsules', { credentials: 'same-origin', cache: 'no-store' });
+                if (res.ok) {
+                    const rows = await res.json();
+                    if (Array.isArray(rows)) capsulesData = rows;
+                }
+            } catch (_) {}
+            renderCapsulesList();
+        }
+
+        function renderCapsulesList() {
+            const grid = document.getElementById('capsulesCardsGrid');
+            if (!grid) return;
+            if (!capsulesData || capsulesData.length === 0) {
+                grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:42px 20px; background:var(--surface); border:1px dashed var(--border-light); border-radius:var(--radius-md); color:var(--text-muted);">
+                    <i class="fa-solid fa-hourglass-half" style="font-size:2.4rem; color:var(--primary); opacity:0.5; margin-bottom:10px; display:block;"></i>
+                    <p style="font-weight:800; color:var(--text-main);">아직 봉인된 타임캡슐 편지가 없어요.</p>
+                    <p style="font-size:0.86rem; margin-top:4px;">기념일이나 생일에 열릴 비밀 편지를 미리 써보세요 💌</p>
+                </div>`;
+                return;
+            }
+            grid.innerHTML = capsulesData.map(c => {
+                const diff = getDaysDiffFromToday(c.unlock_date);
+                const isLocked = !!c.locked;
+                const badgeText = isLocked
+                    ? `🔒 D-${Math.max(diff, 1)} · ${escapeHtml(c.unlock_date)} 개봉`
+                    : (c.is_opened ? `💌 개봉 완료 (${escapeHtml(c.unlock_date)})` : `✨ 지금 개봉 가능!`);
+                return `
+                    <div class="capsule-card ${!isLocked ? 'ready' : ''}">
+                        <div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                                <span class="capsule-badge">${badgeText}</span>
+                                <button type="button" class="btn-close edit-mode-only-inline" onclick="deleteCapsule(${Number(c.id)})" title="삭제" style="color:#FC8181; width:26px; height:26px; font-size:0.95rem;">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                            <h4 style="font-size:1.12rem; font-weight:800; color:var(--text-main); margin-bottom:6px;">${escapeHtml(c.title)}</h4>
+                            <p style="font-size:0.82rem; color:var(--text-muted); font-weight:700;">From. ${escapeHtml(c.sender)} ➔ To. ${escapeHtml(c.receiver)}</p>
+                        </div>
+                        <button type="button" class="btn-submit" style="padding:10px 14px; font-size:0.86rem; ${isLocked ? 'background:var(--text-muted); box-shadow:none;' : ''}" onclick="openCapsuleLetter(${Number(c.id)})">
+                            <i class="fa-solid ${isLocked ? 'fa-lock' : 'fa-envelope-open-text'}"></i>
+                            ${isLocked ? '개봉일까지 기다리는 중' : (c.is_opened ? '편지 다시 읽기' : '지금 타임캡슐 열기 💌')}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openAddCapsuleModal() {
+            const nextMonth = new Date(Date.now() + 30 * 86400 * 1000);
+            const dateInp = document.getElementById('capsuleUnlockDate');
+            if (dateInp) dateInp.value = getFormattedDate(nextMonth);
+            const titleInp = document.getElementById('capsuleTitleInput');
+            const contInp = document.getElementById('capsuleContentInput');
+            if (titleInp) titleInp.value = '';
+            if (contInp) contInp.value = '';
+            const recvSel = document.getElementById('capsuleReceiverSelect');
+            if (recvSel && user && user.fullName) {
+                recvSel.value = user.fullName.includes('효') ? '히니' : '효니';
+            }
+            showModal('addCapsuleModal');
+        }
+
+        async function submitAddCapsule() {
+            const title = (document.getElementById('capsuleTitleInput')?.value || '').trim();
+            const content = (document.getElementById('capsuleContentInput')?.value || '').trim();
+            const unlock_date = (document.getElementById('capsuleUnlockDate')?.value || '').trim();
+            const receiver = document.getElementById('capsuleReceiverSelect')?.value || '히니';
+            const sender = (user && user.fullName) ? user.fullName : '우리';
+            if (!title || !content || !unlock_date) return showToast('제목, 내용, 개봉일을 모두 입력해주세요.');
+            try {
+                const res = await fetch('/api/capsules', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title, content, sender, receiver, unlock_date }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) return showToast(data.error || '봉인에 실패했습니다.');
+                hideModal('addCapsuleModal');
+                await loadCapsulesData();
+                showToast('타임캡슐이 안전하게 봉인되었어요! ⏳');
+            } catch (_) {
+                showToast('네트워크 오류가 발생했습니다.');
+            }
+        }
+
+        async function openCapsuleLetter(cId) {
+            const target = capsulesData.find(x => Number(x.id) === Number(cId));
+            if (!target) return;
+            if (target.locked) {
+                showToast(`${target.unlock_date} 자정부터 열 수 있어요 🔒`);
+                return;
+            }
+            try {
+                const res = await fetch('/api/capsules', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'open', id: cId }),
+                });
+                const data = await res.json().catch(() => ({}));
+                const cap = data.capsule || target;
+                const metaEl = document.getElementById('openCapsuleMeta');
+                const titleEl = document.getElementById('openCapsuleTitle');
+                const contEl = document.getElementById('openCapsuleContent');
+                if (metaEl) metaEl.innerText = `From. ${cap.sender} ➔ To. ${cap.receiver} · ${cap.unlock_date} 개봉`;
+                if (titleEl) titleEl.innerText = cap.title;
+                if (contEl) contEl.innerText = cap.content || '(내용 없음)';
+                showModal('openCapsuleModal');
+                spawnHeartParticles();
+                loadCapsulesData();
+            } catch (_) {
+                showToast('편지를 여는 중 오류가 발생했습니다.');
+            }
+        }
+
+        function deleteCapsule(cId) {
+            showConfirm(async () => {
+                await fetch('/api/capsules', {
+                    method: 'DELETE',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: cId }),
+                });
+                await loadCapsulesData();
+                showToast('타임캡슐이 삭제되었습니다.');
+            });
+        }
+
+        // ---------- 3) 데이트 가계부 & 월별 추억 리캡 ----------
+        let recapDate = new Date();
+        function changeRecapMonth(offset) {
+            recapDate = new Date(recapDate.getFullYear(), recapDate.getMonth() + offset, 1);
+            renderRecapDashboard();
+        }
+
+        async function renderRecapDashboard() {
+            const y = recapDate.getFullYear();
+            const m = recapDate.getMonth() + 1;
+            const ymPrefix = `${y}-${String(m).padStart(2, '0')}`;
+            const titleEl = document.getElementById('recapMonthTitle');
+            if (titleEl) titleEl.innerText = `${y}년 ${m}월 추억 & 가계부`;
+
+            let allPlans = [];
+            try {
+                const res = await fetch('/api/planner', { credentials: 'same-origin', cache: 'no-store' });
+                if (res.ok) {
+                    const rows = await res.json();
+                    if (Array.isArray(rows)) allPlans = rows;
+                }
+            } catch (_) {}
+
+            const monthPlans = allPlans.filter(p => String(p.plan_date || '').startsWith(ymPrefix));
+            const expenseRows = [];
+            let totalCost = 0;
+            monthPlans.forEach(p => {
+                let slots = [];
+                try { slots = typeof p.timetable_json === 'string' ? JSON.parse(p.timetable_json || '[]') : (p.timetable || []); } catch (_) {}
+                const dayCost = slots.reduce((s, x) => s + (Number(x.cost) || 0), 0);
+                if (dayCost > 0) {
+                    totalCost += dayCost;
+                    const names = slots.filter(x => Number(x.cost) > 0).map(x => x.title || x.place || '코스').join(', ');
+                    expenseRows.push({ date: p.plan_date, cost: dayCost, names });
+                }
+            });
+            expenseRows.sort((a, b) => b.date.localeCompare(a.date));
+
+            const monthPosts = (postsData || []).filter(p => {
+                const prts = (p.author || '').split('|');
+                const d = prts[4] || prts[6] || '';
+                return String(d).startsWith(ymPrefix);
+            });
+            let photoCount = 0;
+            monthPosts.forEach(p => { photoCount += parseImageUrls(p.image_url).length; });
+            const visitedCount = (placesData || []).filter(p => p.visited).length;
+
+            const kpiEl = document.getElementById('recapKpiGrid');
+            if (kpiEl) {
+                kpiEl.innerHTML = `
+                    <div class="recap-kpi-card"><span class="recap-kpi-label">이번 달 기록</span><span class="recap-kpi-val">${monthPosts.length}개</span></div>
+                    <div class="recap-kpi-card"><span class="recap-kpi-label">남긴 사진</span><span class="recap-kpi-val">${photoCount}장</span></div>
+                    <div class="recap-kpi-card"><span class="recap-kpi-label">다녀온 장소</span><span class="recap-kpi-val">${visitedCount}곳</span></div>
+                    <div class="recap-kpi-card"><span class="recap-kpi-label">이번 달 지출</span><span class="recap-kpi-val" style="color:var(--primary);">${totalCost.toLocaleString()}원</span></div>
+                `;
+            }
+            const costBadge = document.getElementById('recapTotalCostBadge');
+            if (costBadge) costBadge.innerText = `합계 ${totalCost.toLocaleString()}원`;
+
+            const listEl = document.getElementById('recapExpenseList');
+            if (!listEl) return;
+            if (expenseRows.length === 0) {
+                listEl.innerHTML = `<div style="text-align:center; padding:24px 10px; color:var(--text-muted); font-size:0.9rem;">이번 달 플래너에 기록된 데이트 지출이 없습니다.<br>플래너 일정에 예상 비용을 입력하면 자동 집계됩니다 💳</div>`;
+                return;
+            }
+            const maxDayCost = Math.max(...expenseRows.map(r => r.cost), 1);
+            listEl.innerHTML = expenseRows.map(r => {
+                const pct = Math.max(8, Math.round((r.cost / maxDayCost) * 100));
+                return `
+                    <div class="recap-expense-row" style="cursor:pointer;" onclick="openPlannerForDate('${escapeHtml(r.date)}')">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <div style="min-width:0;">
+                                <div style="font-size:0.9rem; font-weight:800; color:var(--text-main);">${escapeHtml(r.date)}</div>
+                                <div style="font-size:0.78rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.names)}</div>
+                            </div>
+                            <span style="font-size:0.92rem; font-weight:800; color:var(--primary); flex-shrink:0;">${r.cost.toLocaleString()}원</span>
+                        </div>
+                        <div class="recap-expense-bar-track"><div class="recap-expense-bar-fill" style="width:${pct}%;"></div></div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ---------- 4) 채팅 실시간 입력 중("...") & 이전 대화 불러오기 ----------
+        let lastTypingEmitAt = 0;
+        let chatNoMoreOlder = false;
+
+        function emitChatTyping() {
+            const now = Date.now();
+            if (now - lastTypingEmitAt < 2200) return;
+            lastTypingEmitAt = now;
+            const sender = (user && user.fullName) ? user.fullName : '';
+            if (!sender) return;
+            fetch('/api/chat', {
+                method: 'PUT',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'typing', sender, isTyping: true }),
+            }).catch(() => {});
+        }
+
+        function renderChatTypingIndicator(typingState) {
+            const bar = document.getElementById('chatTypingIndicator');
+            const txt = document.getElementById('chatTypingText');
+            if (!bar || !txt) return;
+            const myName = (user && user.fullName) ? user.fullName : '';
+            const now = Date.now();
+            const activePartner = Object.entries(typingState || {}).find(([name, ts]) => {
+                return name && name !== myName && (now - Number(ts || 0)) < 4500;
+            });
+            if (activePartner) {
+                txt.innerText = `${activePartner[0]}님이 입력 중...`;
+                bar.classList.add('show');
+            } else {
+                bar.classList.remove('show');
+            }
+        }
+
+        async function loadOlderChats() {
+            if (!chatMessages || chatMessages.length === 0) return;
+            const oldestId = chatMessages[0].id;
+            const box = document.getElementById('chatMessagesList');
+            const prevHeight = box ? box.scrollHeight : 0;
+            try {
+                const res = await fetch(`/api/chat?beforeId=${oldestId}`, { credentials: 'same-origin', cache: 'no-store' });
+                if (!res.ok) return;
+                const older = await res.json();
+                if (!Array.isArray(older) || older.length === 0) {
+                    chatNoMoreOlder = true;
+                    renderChatMessages();
+                    showToast('가장 처음 대화까지 모두 불러왔습니다.');
+                    return;
+                }
+                chatMessages = [...older, ...chatMessages];
+                renderChatMessages();
+                if (box) box.scrollTop = Math.max(0, box.scrollHeight - prevHeight);
+            } catch (_) {}
+        }
+
+        // ---------- 5) 오늘의 기념일·타임캡슐 Cron 알림 수동 체크 ----------
+        async function testAnniversaryCron() {
+            try {
+                const res = await fetch('/api/push/cron-preview', { method: 'POST', credentials: 'same-origin' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) return showToast(data.error || '기념일 체크에 실패했습니다.');
+                if (data.alertCount > 0) {
+                    showToast(`오늘/내일 알림 ${data.alertCount}건을 푸시로 발송했어요! 🎉`);
+                } else {
+                    showToast(`오늘(${data.todayKst}) 예정된 기념일·일정·개봉 캡슐이 없습니다 ✨`);
+                }
+            } catch (_) {
+                showToast('네트워크 오류가 발생했습니다.');
+            }
+        }

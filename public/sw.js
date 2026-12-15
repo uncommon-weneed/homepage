@@ -1,14 +1,53 @@
 /**
- * Our Secret Space - Service Worker (PWA & Mobile Browser Notifications)
+ * Our Secret Space - Service Worker v3.0 (PWA Installability, Deep-Link Push & Notifications)
  * public/sw.js 위치에 배포하세요.
  */
 
-self.addEventListener("install", () => {
+const SW_CACHE_NAME = "our-story-static-v4";
+const STATIC_ASSETS = ["/manifest.json", "/icon-192.png", "/icon-512.png", "/app.css?v=4.0", "/app.js?v=4.0"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(SW_CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
+  );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== SW_CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+// Chrome / 삼성 인터넷 정식 PWA 앱 설치 요건을 충족하는 경량 네트워크 우선 fetch 핸들러
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
+
+  if (STATIC_ASSETS.includes(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(SW_CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // HTML 등 일반 문서는 항상 최신 버전 우선 (오프라인일 때만 캐시 폴백)
+  event.respondWith(
+    fetch(req).catch(() => caches.match(req))
+  );
 });
 
 // 페이지에서 보낸 로컬 알림 요청을 휴대폰 OS 알림으로 표시
@@ -18,6 +57,8 @@ self.addEventListener("message", (event) => {
     const title = data.title || "Our Secret Space 💖";
     const options = {
       body: data.body || "새로운 소식이 도착했어요!",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
       tag: data.tag || "our-story-alert",
       renotify: true,
       vibrate: [150, 80, 150],
@@ -40,6 +81,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
       tag: "our-story-push",
       renotify: true,
       vibrate: [150, 80, 150],
@@ -48,7 +91,7 @@ self.addEventListener("push", (event) => {
   );
 });
 
-// 알림 클릭 시 열려있는 탭 포커스 또는 새 창 열기
+// 알림 클릭 시 열려있는 탭으로 딥링크 이동 또는 새 창 열기
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = (event.notification.data && event.notification.data.url) || "/";
@@ -56,6 +99,7 @@ self.addEventListener("notificationclick", (event) => {
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsList) => {
       for (const client of clientsList) {
         if ("focus" in client) {
+          client.postMessage({ type: "DEEP_LINK", url: targetUrl });
           return client.focus();
         }
       }
