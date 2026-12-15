@@ -1,12 +1,12 @@
 /**
- * Our Secret Space - Service Worker v5.1 (PWA Installability, Deep-Link Push & Notifications)
+ * Our Secret Space - Service Worker v5.0 (PWA Installability, Deep-Link Push & Notifications)
  * public/sw.js 위치에 배포하세요.
  */
 
-const SW_CACHE_NAME = "our-story-static-v5.1";
+const SW_CACHE_NAME = "our-story-static-v5.0";
 const IMAGE_CACHE_NAME = "our-story-images-v1";
 const MAX_CACHED_IMAGES = 200;
-const STATIC_ASSETS = ["/manifest.json", "/icon-192.png?v=5.0", "/icon-512.png?v=5.0", "/apple-touch-icon.png?v=5.0", "/app.css?v=5.1", "/app.js?v=5.1", "/shortcut-chat.png?v=5.0", "/shortcut-calendar.png?v=5.0", "/shortcut-capsule.png?v=5.0"];
+const STATIC_ASSETS = ["/manifest.json", "/icon-192.png?v=5.0", "/icon-512.png?v=5.0", "/apple-touch-icon.png?v=5.0", "/app.css?v=5.0", "/app.js?v=5.0", "/shortcut-chat.png?v=5.0", "/shortcut-calendar.png?v=5.0", "/shortcut-capsule.png?v=5.0"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -539,6 +539,29 @@ async function sendMobilePush(env, ctx, { title, body, clickUrl, sender = "", te
       subs = [];
     }
 
+    if (subs.length > 0 && !testAll) {
+      try {
+        const qRow = await env.DB.prepare("SELECT value FROM site_settings WHERE key = 'push_quiet_hours'").first().catch(() => null);
+        if (qRow?.value) {
+          const qCfg = JSON.parse(qRow.value);
+          const kstHour = new Date(Date.now() + 9 * 3600 * 1000).getUTCHours();
+          const inQuiet = (cfg) => {
+            if (!cfg || !cfg.enabled) return false;
+            const s = Number(cfg.start ?? 23);
+            const e = Number(cfg.end ?? 7);
+            if (s === e) return false;
+            return s > e ? (kstHour >= s || kstHour < e) : (kstHour >= s && kstHour < e);
+          };
+          subs = subs.filter((sub) => {
+            const r = sub.user_role;
+            if (r === "hyoni" && inQuiet(qCfg.hyoni)) return false;
+            if (r === "hini" && inQuiet(qCfg.hini)) return false;
+            return true;
+          });
+        }
+      } catch (_) {}
+    }
+
     if (subs.length > 0) {
       const vapid = await getOrCreateVapidKeys(env);
       const payload = {
@@ -1167,12 +1190,13 @@ export default {
         if (!endpoint || !p256dh || !auth) {
           return jsonResponse({ error: "유효한 푸시 구독 정보가 아닙니다." }, 400);
         }
-        const ua = String(request.headers.get("User-Agent") || "").slice(0, 180);
+        const modeTag = body.isPwa ? "[PWA] " : "[WEB] ";
+        const ua = (modeTag + String(request.headers.get("User-Agent") || "")).slice(0, 180);
         const nowIso = new Date().toISOString();
         await env.DB.prepare(
           `INSERT INTO push_subscriptions (user_role, endpoint, p256dh, auth, user_agent, created_at)
            VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(endpoint) DO UPDATE SET user_role = excluded.user_role, p256dh = excluded.p256dh, auth = excluded.auth, user_agent = excluded.user_agent`
+           ON CONFLICT(endpoint) DO UPDATE SET user_role = excluded.user_role, p256dh = excluded.p256dh, auth = excluded.auth, user_agent = excluded.user_agent, created_at = excluded.created_at`
         )
           .bind(role, endpoint, p256dh, auth, ua, nowIso)
           .run();
@@ -1306,9 +1330,73 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/push/subscriptions" && request.method === "GET") {
+      try {
+        const r = await env.DB.prepare(
+          "SELECT id, user_role, endpoint, user_agent, created_at FROM push_subscriptions ORDER BY created_at DESC, id DESC"
+        ).all();
+        const parseDevice = (uaStr) => {
+          const s = String(uaStr || "");
+          const isPwa = s.startsWith("[PWA]");
+          const isWeb = s.startsWith("[WEB]");
+          const isIOS = /iPhone|iPad|iPod/i.test(s);
+          const isAndroid = /Android/i.test(s);
+          const isMobile = isIOS || isAndroid || /Mobile/i.test(s);
+          let browser = "브라우저";
+          if (/SamsungBrowser/i.test(s)) browser = "삼성 인터넷";
+          else if (/Whale/i.test(s)) browser = "네이버 웨일";
+          else if (/EdgA?|Edge/i.test(s)) browser = "Edge";
+          else if (/Chrome|CriOS/i.test(s)) browser = "Chrome";
+          else if (/Safari/i.test(s)) browser = "Safari";
+          else if (/Firefox/i.test(s)) browser = "Firefox";
+          const platform = isIOS ? "아이폰" : (isAndroid ? "안드로이드" : (isMobile ? "모바일" : "PC"));
+          const appType = isPwa ? "설치 앱(PWA)" : (isWeb ? "브라우저" : "기기");
+          return {
+            platform,
+            browser,
+            appType,
+            isPwa,
+            label: `${platform} ${appType} · ${browser}`,
+          };
+        };
+        const items = (r.results || []).map((row) => ({
+          id: row.id,
+          user_role: row.user_role,
+          endpoint: row.endpoint,
+          created_at: row.created_at,
+          ...parseDevice(row.user_agent),
+        }));
+        return jsonResponse({ subscriptions: items });
+      } catch (e) {
+        return jsonResponse({ error: e.message }, 500);
+      }
+    }
+
     if (url.pathname === "/api/push/unsubscribe" && request.method === "POST") {
       try {
         const body = await request.json().catch(() => ({}));
+        const mode = String(body.mode || "single");
+        if (mode === "others") {
+          const keepEndpoint = String(body.keepEndpoint || "").trim();
+          const role = normalizePushRole(body.userName || body.userRole || "");
+          if (keepEndpoint && role && role !== "all") {
+            const res = await env.DB.prepare(
+              "DELETE FROM push_subscriptions WHERE user_role = ? AND endpoint != ?"
+            ).bind(role, keepEndpoint).run();
+            return jsonResponse({ success: true, deleted: res.meta?.changes || 0 });
+          }
+          if (keepEndpoint) {
+            const res = await env.DB.prepare(
+              "DELETE FROM push_subscriptions WHERE endpoint != ?"
+            ).bind(keepEndpoint).run();
+            return jsonResponse({ success: true, deleted: res.meta?.changes || 0 });
+          }
+          return jsonResponse({ error: "유지할 현재 기기 정보가 없습니다." }, 400);
+        }
+        if (body.id) {
+          await env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(Number(body.id)).run();
+          return jsonResponse({ success: true });
+        }
         const endpoint = String(body.endpoint || "").trim();
         if (endpoint) {
           await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(endpoint).run();

@@ -554,25 +554,15 @@
             const updateClock = () => {
                 const now = new Date();
                 const days = ['일', '월', '화', '수', '목', '금', '토'];
-                const hh24 = now.getHours();
-                const ampm = hh24 < 12 ? '오전' : '오후';
-                const hh12 = String(hh24 % 12 || 12).padStart(2, '0');
-                const hh = String(hh24).padStart(2, '0');
-                const mm = String(now.getMinutes()).padStart(2, '0');
-                const ss = String(now.getSeconds()).padStart(2, '0');
-                const isNarrow = window.innerWidth < 520 || document.body.classList.contains('force-mobile');
+                const isNarrow = window.innerWidth < 430 || document.body.classList.contains('force-mobile');
                 const formatted = isNarrow
-                    ? `${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}(${days[now.getDay()]}) ${hh}:${mm}`
-                    : `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')} (${days[now.getDay()]}) ${ampm} ${hh12}:${mm}:${ss}`;
+                    ? `${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}(${days[now.getDay()]})`
+                    : `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(2, '0')}. ${String(now.getDate()).padStart(2, '0')} (${days[now.getDay()]})`;
                 const clockEl = document.getElementById('top-clock');
                 if (clockEl) clockEl.innerText = formatted;
-                const liveWriteTs = document.getElementById('writeLiveTimestamp');
-                if (liveWriteTs) {
-                    liveWriteTs.innerText = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')} ${ampm} ${hh12}:${mm}`;
-                }
             };
             updateClock();
-            setInterval(updateClock, 1000);
+            setInterval(updateClock, 30000);
             window.addEventListener('resize', updateClock);
         }
 
@@ -650,84 +640,17 @@
             if (viewId === 'planner') renderPlannerView();
             if (viewId === 'places') renderPlacesList();
             if (viewId === 'couple') renderCoupleView();
-            if (typeof updateFabForView === 'function') updateFabForView(viewId);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        // FAB 클릭 시 현재 탭(홈 / 캘린더 / 플래너 / 장소 / 커플존 / 스토리)별 완전 분리 작동
+        // FAB 클릭 시 분기 (요구사항: 캘린더에선 해당 날짜, 그 외엔 오늘 날짜)
         function handleFabClick() {
-            const ctx = detectCurrentViewContext();
-            const todayStr = getLocalTodayStr();
-
-            if (ctx === 'planner') {
-                if (currentPlannerTab === 'packing' && typeof openAddPackingItemModal === 'function') {
-                    openAddPackingItemModal();
-                } else if (currentPlannerTab === 'notes') {
-                    const ta = document.getElementById('plannerNotesTextarea');
-                    if (ta) {
-                        ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        ta.focus();
-                        showToast('이 날의 데이트 메모를 바로 입력해보세요 💡');
-                    }
-                } else if (typeof openAddPlannerSlotModal === 'function') {
-                    openAddPlannerSlotModal();
-                }
-                return;
+            if (currentView === 'calendar' && currentSelectedCalDate) {
+                openWriteModal('일정', currentSelectedCalDate);
+            } else {
+                const todayStr = new Date().toISOString().split('T')[0];
+                openWriteModal('일상', todayStr);
             }
-
-            if (ctx === 'places') {
-                if (typeof openAddPlaceModal === 'function') openAddPlaceModal();
-                return;
-            }
-
-            if (ctx === 'couple') {
-                if (currentCoupleTab === 'coupons' && typeof openAddCouponModal === 'function') {
-                    openAddCouponModal();
-                } else if (currentCoupleTab === 'capsules' && typeof openAddCapsuleModal === 'function') {
-                    openAddCapsuleModal();
-                } else if (currentCoupleTab === 'recap' && typeof openRecapCountEditor === 'function') {
-                    openRecapCountEditor('today');
-                } else if (currentCoupleTab === 'roulette') {
-                    const inp = document.getElementById('rouletteNewInput');
-                    if (inp) { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus(); showToast('룰렛 후보를 입력해보세요 🎡'); }
-                } else if (typeof openAddQuestionModal === 'function') {
-                    openAddQuestionModal();
-                }
-                return;
-            }
-
-            if (ctx === 'calendar') {
-                openContextWriteModal('calendar', '일정', currentSelectedCalDate || todayStr);
-                return;
-            }
-
-            if (ctx === 'board') {
-                let defBoardCat = '게시판';
-                if (currentBoardMainCat === '다이어리') defBoardCat = '다이어리';
-                else if (currentBoardMainCat === '갤러리') defBoardCat = '갤러리';
-                openContextWriteModal('board', defBoardCat, todayStr);
-                return;
-            }
-
-            openContextWriteModal('home', '일상', todayStr);
-        }
-
-        function updateFabForView(viewId) {
-            const btn = document.getElementById('mainFabBtn');
-            const ico = document.getElementById('mainFabIcon');
-            if (!btn || !ico) return;
-            const map = {
-                home:     { icon: 'fa-solid fa-pen',               title: '홈 · 오늘의 기록 남기기' },
-                calendar: { icon: 'fa-solid fa-calendar-plus',     title: '캘린더 · 일정 / 긴 여행일정 추가' },
-                planner:  { icon: 'fa-solid fa-list-check',        title: '플래너 · 코스 / 준비물 추가' },
-                places:   { icon: 'fa-solid fa-map-pin',           title: '장소 · 새 데이트 장소 추가' },
-                couple:   { icon: 'fa-solid fa-heart-circle-plus', title: '커플존 · 새 항목 추가' },
-                board:    { icon: 'fa-solid fa-feather-pointed',   title: '스토리 · 새 글 쓰기' }
-            };
-            const cfg = map[viewId] || map.home;
-            ico.className = cfg.icon;
-            btn.title = cfg.title;
-            btn.setAttribute('aria-label', cfg.title);
         }
 
         // 사생활 보호 모드 제거 (통합 단일 메뉴 시스템 적용)
@@ -1484,250 +1407,112 @@
             }
         }
 
-        // ================= [캘린더 렌더링 (긴 여행일정 연속 라인 바 지원) & 슬라이드 패널] =================
-        function getLocalTodayStr() {
-            const now = new Date();
-            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        }
-
+        // ================= [캘린더 렌더링 & 슬라이드 인라인 패널] =================
         function parsePostDateRange(rawDate) {
-            const raw = String(rawDate || '').trim();
-            if (!raw) return { start: '', end: '', isMultiDay: false, daysCount: 0 };
-            if (raw.includes('~')) {
-                const [sRaw, eRaw] = raw.split('~').map(x => String(x || '').trim().slice(0, 10));
-                if (sRaw && eRaw && eRaw > sRaw) {
-                    const t1 = parseLocalDate(sRaw);
-                    const t2 = parseLocalDate(eRaw);
-                    const days = Math.max(1, Math.round((t2 - t1) / 86400000) + 1);
-                    return { start: sRaw, end: eRaw, isMultiDay: true, daysCount: days };
-                }
-                const single = sRaw || eRaw;
-                return { start: single, end: single, isMultiDay: false, daysCount: single ? 1 : 0 };
+            const s = String(rawDate || '').trim();
+            if (!s) return { start: '', end: '', isRange: false };
+            if (s.includes('~')) {
+                const [d1, d2] = s.split('~').map(x => x.trim());
+                if (d1 && d2 && d2 >= d1) return { start: d1, end: d2, isRange: d2 > d1 };
+                return { start: d1 || '', end: d1 || '', isRange: false };
             }
-            const single = raw.slice(0, 10);
-            return { start: single, end: single, isMultiDay: false, daysCount: single ? 1 : 0 };
+            return { start: s, end: s, isRange: false };
         }
 
-        function postCoversDate(p, dateStr) {
-            const prts = (p.author || '').split('|');
-            const rng = parsePostDateRange(prts[4]);
-            if (!rng.start) return false;
-            return dateStr >= rng.start && dateStr <= rng.end;
+        function postMatchesDate(p, dateStr) {
+            const raw = (p.author || '').split('|')[4] || '';
+            const r = parsePostDateRange(raw);
+            if (!r.start) return false;
+            return dateStr >= r.start && dateStr <= r.end;
         }
 
         function renderCalendar() {
+            const prefs = typeof getAdminPrefs === 'function' ? getAdminPrefs() : {};
+            const weekStart = Number(prefs.calWeekStart || 0);
+            const maxPreviews = Number(prefs.calMaxPills || 3);
+            const useRibbon = (prefs.calRibbonStyle || 'ribbon') === 'ribbon';
+
             const year = currentCalDate.getFullYear();
             const month = currentCalDate.getMonth();
-            const ymTitleEl = document.getElementById('cal-month-year');
-            if (ymTitleEl) {
-                ymTitleEl.innerHTML = `${year}년 ${month + 1}월 <i class="fa-solid fa-caret-down" style="font-size:0.8rem; opacity:0.65; margin-left:4px;"></i>`;
-            }
-
-            const firstDay = new Date(year, month, 1).getDay();
+            document.getElementById('cal-month-year').innerText = `${year}. ${String(month + 1).padStart(2, '0')}`;
+            
+            const rawFirstDay = new Date(year, month, 1).getDay();
+            const firstDay = weekStart === 1 ? (rawFirstDay === 0 ? 6 : rawFirstDay - 1) : rawFirstDay;
             const daysInMonth = new Date(year, month + 1, 0).getDate();
             const grid = document.getElementById('calendar-days');
-            if (!grid) return;
+            
+            const daysArr = weekStart === 1 ? ['월', '화', '수', '목', '금', '토', '일'] : ['일', '월', '화', '수', '목', '금', '토'];
+            let html = daysArr.map((d) => `<div class="cal-day-name" style="${d === '일' ? 'color:#FC8181' : (d === '토' ? 'color:#63B3ED' : '')}">${d}</div>`).join('');
+            const todayStr = new Date().toISOString().split('T')[0];
 
-            const daysArr = ['일', '월', '화', '수', '목', '금', '토'];
-            const todayStr = getLocalTodayStr();
-
-            // 멀티데이 일정 (긴 여행일정 또는 시작~종료 범위가 있는 모든 일정) 추출
-            const multiDayEvents = [];
-            const singleDayMap = {};
-
-            (postsData || []).forEach(p => {
-                const prts = (p.author || '').split('|');
-                const title = prts[2] || '기록';
-                const cat = prts[3] || '일상';
-                const rng = parsePostDateRange(prts[4]);
-                if (!rng.start) return;
-                const customColor = prts[5] || (cat === '긴 여행일정' ? '#6C63FF' : 'var(--secondary)');
-                if (rng.isMultiDay) {
-                    multiDayEvents.push({
-                        id: p.id,
-                        title,
-                        cat,
-                        start: rng.start,
-                        end: rng.end,
-                        daysCount: rng.daysCount,
-                        color: customColor,
-                        post: p
-                    });
-                } else {
-                    if (!singleDayMap[rng.start]) singleDayMap[rng.start] = [];
-                    singleDayMap[rng.start].push(p);
-                }
-            });
-
-            // 긴 일정일수록 위쪽 레인에 배치
-            multiDayEvents.sort((a, b) => {
-                if (a.start !== b.start) return a.start.localeCompare(b.start);
-                return b.daysCount - a.daysCount;
-            });
-
-            // 주(Week) 단위 2차원 배열 구성
-            const totalSlots = Math.ceil((firstDay + daysInMonth) / 7) * 7;
-            const weeks = [];
-            for (let i = 0; i < totalSlots; i += 7) {
-                const weekCells = [];
-                for (let col = 0; col < 7; col++) {
-                    const dayNum = (i + col) - firstDay + 1;
-                    if (dayNum < 1 || dayNum > daysInMonth) {
-                        weekCells.push(null);
-                    } else {
-                        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-                        weekCells.push({ dayNum, dateStr, col });
-                    }
-                }
-                weeks.push(weekCells);
+            for (let i = 0; i < firstDay; i++) {
+                html += `<div class="cal-cell empty"></div>`;
             }
-
-            let html = `<div class="cal-weekdays-row">` +
-                daysArr.map((d, i) => `<div class="cal-day-name" style="${i === 0 ? 'color:#FC8181' : (i === 6 ? 'color:#63B3ED' : '')}">${d}</div>`).join('') +
-                `</div>`;
-
-            weeks.forEach(weekCells => {
-                const validCells = weekCells.filter(Boolean);
-                const weekStart = validCells.length ? validCells[0].dateStr : '';
-                const weekEnd = validCells.length ? validCells[validCells.length - 1].dateStr : '';
-
-                // 이번 주에 걸치는 멀티데이 일정 세그먼트 계산 및 레인(lane) 배정
-                const weekSegments = [];
-                if (weekStart && weekEnd) {
-                    multiDayEvents.forEach(ev => {
-                        if (ev.end < weekStart || ev.start > weekEnd) return;
-                        let startCol = -1;
-                        let endCol = -1;
-                        for (let c = 0; c < 7; c++) {
-                            const cell = weekCells[c];
-                            if (!cell) continue;
-                            if (cell.dateStr >= ev.start && cell.dateStr <= ev.end) {
-                                if (startCol === -1) startCol = c;
-                                endCol = c;
-                            }
-                        }
-                        if (startCol === -1) return;
-                        weekSegments.push({
-                            ev,
-                            startCol,
-                            endCol,
-                            isStart: weekCells[startCol].dateStr === ev.start,
-                            isEnd: weekCells[endCol].dateStr === ev.end
-                        });
-                    });
+            
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dateMD = `${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dayOfWeek = new Date(year, month, d).getDay();
+                const colIdx = (firstDay + d - 1) % 7;
+                
+                const isHoliday = krHolidays.includes(dateMD) || dayOfWeek === 0;
+                // 긴 일정(여행) 최우선 -> 일반 일정 -> 최신순
+                const dayPosts = postsData.filter(p => postMatchesDate(p, dateStr)).slice().sort((a, b) => {
+                    const ra = parsePostDateRange((a.author || '').split('|')[4]);
+                    const rb = parsePostDateRange((b.author || '').split('|')[4]);
+                    if (ra.isRange && !rb.isRange) return -1;
+                    if (!ra.isRange && rb.isRange) return 1;
+                    if (ra.isRange && rb.isRange) return a.id - b.id;
+                    const catA = (a.author || '').split('|')[3] || '';
+                    const catB = (b.author || '').split('|')[3] || '';
+                    if (catA === '일정' && catB !== '일정') return -1;
+                    if (catA !== '일정' && catB === '일정') return 1;
+                    return b.id - a.id;
+                });
+                let previews = '';
+                
+                const visiblePosts = dayPosts.slice(0, maxPreviews);
+                visiblePosts.forEach(p => {
+                    const prts = (p.author || '').split('|');
+                    const postTitle = escapeHtml(prts[2] || '기록');
+                    const cat = prts[3] || '일상';
+                    const range = parsePostDateRange(prts[4]);
+                    
+                    if (range.isRange && useRibbon) {
+                        const baseColor = prts[5] || (cat === '여행' ? '#38B2AC' : 'var(--secondary)');
+                        const posCls = dateStr === range.start ? 'span-start' : (dateStr === range.end ? 'span-end' : 'span-mid');
+                        const capCls = (colIdx === 0 && posCls === 'span-mid' ? ' week-start-cap' : '') + (colIdx === 6 && posCls !== 'span-end' ? ' week-end-cap' : '');
+                        const showLabel = (dateStr === range.start || colIdx === 0);
+                        const tripBadge = dateStr === range.start ? formatTripRangeBadge(prts[4]) : '';
+                        const labelHtml = showLabel ? `✈️ ${postTitle}${tripBadge ? ' · ' + tripBadge : ''}` : '&nbsp;';
+                        previews += `<span class="cal-span-bar ${posCls}${capCls}" title="${postTitle} (${prts[4]})" style="background:linear-gradient(90deg, ${baseColor}, ${baseColor}dd);">${labelHtml}</span>`;
+                    } else if (cat === '일정' || range.isRange) {
+                        const customColor = prts[5] || 'var(--secondary)';
+                        previews += `<span class="cal-pill" title="${postTitle}" style="color:white; background:${customColor};">${range.isRange ? '✈️' : '📅'} ${postTitle}</span>`;
+                    } else if (cat === '다이어리') {
+                        previews += `<span class="cal-pill" title="${postTitle}" style="color:var(--primary-dark); background:var(--primary-light);">📝 ${postTitle}</span>`;
+                    } else if (cat === '갤러리') {
+                        previews += `<span class="cal-pill" title="${postTitle}" style="color:#7B341E; background:#FEEBC8;">📸 ${postTitle}</span>`;
+                    } else {
+                        previews += `<span class="cal-pill" title="${postTitle}" style="color:#22543D; background:#C6F6D5;">🌿 ${postTitle}</span>`;
+                    }
+                });
+                
+                if (dayPosts.length > maxPreviews) {
+                    previews += `<span class="cal-more-badge">+${dayPosts.length - maxPreviews}개</span>`;
                 }
-
-                // 겹치지 않는 레인(row) 할당 (최대 3개 레인 표시)
-                const lanes = [];
-                weekSegments.forEach(seg => {
-                    let placedLane = -1;
-                    for (let l = 0; l < lanes.length; l++) {
-                        const conflict = lanes[l].some(other => !(seg.endCol < other.startCol || seg.startCol > other.endCol));
-                        if (!conflict) {
-                            placedLane = l;
-                            break;
-                        }
-                    }
-                    if (placedLane === -1) {
-                        placedLane = lanes.length;
-                        lanes.push([]);
-                    }
-                    seg.lane = placedLane;
-                    lanes[placedLane].push(seg);
-                });
-
-                const maxVisibleLanes = Math.min(lanes.length, 3);
-                const laneOffsetPx = maxVisibleLanes > 0 ? (maxVisibleLanes * 22 + 4) : 0;
-
-                // 스패닝 바 HTML
-                let spanBarsHtml = '';
-                weekSegments.filter(s => s.lane < 3).forEach(seg => {
-                    const colStart = seg.startCol + 1;
-                    const colSpan = seg.endCol - seg.startCol + 1;
-                    const topPx = 28 + seg.lane * 22;
-                    const cls = [
-                        'cal-span-bar',
-                        seg.isStart ? 'is-start' : 'is-cont-left',
-                        seg.isEnd ? 'is-end' : 'is-cont-right'
-                    ].join(' ');
-                    const nights = Math.max(0, seg.ev.daysCount - 1);
-                    const durTxt = nights > 0 ? `${nights}박${seg.ev.daysCount}일` : `${seg.ev.daysCount}일`;
-                    const iconTxt = seg.ev.cat === '긴 여행일정' ? '✈️' : '📅';
-                    const labelText = seg.isStart
-                        ? `${iconTxt} ${escapeHtml(seg.ev.title)} <span class="cal-span-dur">${durTxt}</span>`
-                        : `${iconTxt} ${escapeHtml(seg.ev.title)} (계속)`;
-                    spanBarsHtml += `
-                        <button type="button" class="${cls}"
-                            style="grid-column: ${colStart} / span ${colSpan}; top: ${topPx}px; background: ${escapeHtml(seg.ev.color)};"
-                            title="${escapeHtml(seg.ev.title)} (${seg.ev.start} ~ ${seg.ev.end})"
-                            onclick="event.stopPropagation(); openDetail(${Number(seg.ev.id)})">
-                            <span class="cal-span-label">${labelText}</span>
-                        </button>`;
-                });
-
-                let cellsHtml = '';
-                weekCells.forEach(cell => {
-                    if (!cell) {
-                        cellsHtml += `<div class="cal-cell empty"></div>`;
-                        return;
-                    }
-                    const { dayNum, dateStr } = cell;
-                    const dateMD = dateStr.slice(5);
-                    const dayOfWeek = new Date(year, month, dayNum).getDay();
-                    const isHoliday = krHolidays.includes(dateMD) || dayOfWeek === 0;
-
-                    const dayPosts = (singleDayMap[dateStr] || []).slice().sort((a, b) => {
-                        const catA = (a.author || '').split('|')[3] || '';
-                        const catB = (b.author || '').split('|')[3] || '';
-                        if (catA === '일정' && catB !== '일정') return -1;
-                        if (catA !== '일정' && catB === '일정') return 1;
-                        return b.id - a.id;
-                    });
-
-                    let previews = '';
-                    const maxPreviews = maxVisibleLanes >= 2 ? 1 : 2;
-                    dayPosts.slice(0, maxPreviews).forEach(p => {
-                        const prts = (p.author || '').split('|');
-                        const postTitle = prts[2] || '기록';
-                        const cat = prts[3] || '일상';
-                        if (cat === '일정') {
-                            const customColor = prts[5] || 'var(--secondary)';
-                            previews += `<span class="cal-pill" title="${escapeHtml(postTitle)}" style="color:white; background:${escapeHtml(customColor)};">📅 ${escapeHtml(postTitle)}</span>`;
-                        } else if (cat === '긴 여행일정') {
-                            const customColor = prts[5] || '#6C63FF';
-                            previews += `<span class="cal-pill" title="${escapeHtml(postTitle)}" style="color:white; background:${escapeHtml(customColor)};">✈️ ${escapeHtml(postTitle)}</span>`;
-                        } else if (cat === '다이어리') {
-                            previews += `<span class="cal-pill" title="${escapeHtml(postTitle)}" style="color:var(--primary-dark); background:var(--primary-light);">📝 ${escapeHtml(postTitle)}</span>`;
-                        } else if (cat === '갤러리') {
-                            previews += `<span class="cal-pill" title="${escapeHtml(postTitle)}" style="color:#7B341E; background:#FEEBC8;">📸 ${escapeHtml(postTitle)}</span>`;
-                        } else {
-                            previews += `<span class="cal-pill" title="${escapeHtml(postTitle)}" style="color:#22543D; background:#C6F6D5;">🌿 ${escapeHtml(postTitle)}</span>`;
-                        }
-                    });
-
-                    if (dayPosts.length > maxPreviews) {
-                        previews += `<span class="cal-more-badge">+${dayPosts.length - maxPreviews}개</span>`;
-                    }
-
-                    const isTodayClass = dateStr === todayStr ? 'today' : '';
-                    const holidayClass = isHoliday ? 'holiday' : '';
-                    const isSelectedClass = dateStr === currentSelectedCalDate ? 'selected' : '';
-
-                    cellsHtml += `
-                        <div class="cal-cell ${isTodayClass} ${holidayClass} ${isSelectedClass}" data-date="${dateStr}" onclick="openDayView('${dateStr}')">
-                            <span class="cal-day-num">${dayNum}</span>
-                            <div class="cal-preview" style="margin-top:${laneOffsetPx}px;">${previews}</div>
-                        </div>`;
-                });
-
+                
+                const isTodayClass = dateStr === todayStr ? 'today' : '';
+                const holidayClass = isHoliday ? 'holiday' : '';
+                const isSelectedClass = dateStr === currentSelectedCalDate ? 'selected' : '';
+                
                 html += `
-                    <div class="cal-week-row" style="min-height:${Math.max(88, 66 + laneOffsetPx)}px;">
-                        <div class="cal-week-cells">${cellsHtml}</div>
-                        ${spanBarsHtml ? `<div class="cal-week-span-layer">${spanBarsHtml}</div>` : ''}
-                    </div>`;
-            });
-
-            grid.classList.add('cal-grid-weekly');
+                    <div class="cal-cell ${isTodayClass} ${holidayClass} ${isSelectedClass}" data-date="${dateStr}" onclick="openDayView('${dateStr}')">
+                        <span style="margin-bottom:2px;">${d}</span>
+                        <div class="cal-preview">${previews}</div>
+                    </div>
+                `;
+            }
             grid.innerHTML = html;
 
             if (currentSelectedCalDate) {
@@ -1769,12 +1554,12 @@
             const dayOfWeekName = ['일', '월', '화', '수', '목', '금', '토'][new Date(parts[0], parts[1] - 1, parts[2]).getDay()];
             document.getElementById('calSlideTitle').innerText = `${parts[0]}년 ${parts[1]}월 ${parts[2]}일 (${dayOfWeekName})`;
             
-            // 해당 일자의 모든 글 + 해당 날짜를 포함하는 긴 여행일정(멀티데이) 모두 표시
-            const dayPosts = (postsData || []).filter(p => postCoversDate(p, dateStr)).slice().sort((a, b) => {
+            // [요청 반영]: 해당 일자의 모든 글 중 '일정'을 최우선으로 상단 배치하고 슬라이드에 표시
+            const dayPosts = postsData.filter(p => postMatchesDate(p, dateStr)).slice().sort((a, b) => {
                 const catA = (a.author || '').split('|')[3] || '';
                 const catB = (b.author || '').split('|')[3] || '';
-                const rank = (c) => (c === '긴 여행일정' ? 0 : (c === '일정' ? 1 : 2));
-                if (rank(catA) !== rank(catB)) return rank(catA) - rank(catB);
+                if (catA === '일정' && catB !== '일정') return -1;
+                if (catA !== '일정' && catB === '일정') return 1;
                 return b.id - a.id;
             });
 
@@ -1802,18 +1587,7 @@
                     let badgeColor = 'var(--primary-dark)';
                     let icon = 'fa-pen-nib';
 
-                    const rng = parsePostDateRange(prts[4]);
-                    let tripDayTag = '';
-                    if (rng.isMultiDay) {
-                        const dayIdx = Math.round((parseLocalDate(dateStr) - parseLocalDate(rng.start)) / 86400000) + 1;
-                        tripDayTag = ` · ${dayIdx}/${rng.daysCount}일차`;
-                    }
-                    if (cat === '긴 여행일정') {
-                        color = prts[5] || '#6C63FF';
-                        badgeBg = color;
-                        badgeColor = 'white';
-                        icon = 'fa-plane-departure';
-                    } else if (cat === '일정') {
+                    if (cat === '일정') {
                         color = prts[5] || 'var(--secondary)';
                         badgeBg = color;
                         badgeColor = 'white';
@@ -1841,7 +1615,7 @@
                             <div class="cal-slide-item-left">
                                 <div class="cal-slide-badge-row">
                                     <span class="cal-slide-badge" style="background:${badgeBg}; color:${badgeColor};">
-                                        <i class="fa-solid ${icon}"></i> ${cat}${tripDayTag} · ${author}
+                                        <i class="fa-solid ${cat === '일정' ? 'fa-clock' : 'fa-pen-nib'}"></i> ${cat} · ${author}
                                     </span>
                                     ${timeDisplay ? `<span class="cal-slide-time"><i class="fa-regular fa-clock"></i> ${timeDisplay}</span>` : ''}
                                 </div>
@@ -1882,24 +1656,7 @@
         // 글쓰기 입력 폼 완벽 초기화 (이전에 썼던 기록이나 잔여 텍스트 완전 제거)
 
         // ================= [요구사항 1: 글작성 카테고리 칩 선택 & 드롭존 제어] =================
-        window._activeWriteContext = 'home';
-
-        function isCategoryAllowedInContext(cat, ctx) {
-            const chip = document.querySelector(`#writeCategoryChips .cat-chip-item[data-cat="${cat}"]`);
-            if (!chip) return false;
-            const allowed = String(chip.getAttribute('data-ctx') || '').split(',').map(s => s.trim()).filter(Boolean);
-            return allowed.includes(ctx);
-        }
-
         function selectWriteCategory(cat) {
-            // 현재 탭 컨텍스트에서 허용되지 않은 카테고리 차단
-            const ctx = window._activeWriteContext || detectCurrentViewContext();
-            if (!isCategoryAllowedInContext(cat, ctx)) {
-                const firstAllowed = Array.from(document.querySelectorAll('#writeCategoryChips .cat-chip-item'))
-                    .find(el => String(el.getAttribute('data-ctx') || '').split(',').includes(ctx));
-                if (firstAllowed) cat = firstAllowed.getAttribute('data-cat');
-            }
-
             const hiddenCat = document.getElementById('postCategory');
             if (hiddenCat) hiddenCat.value = cat;
 
@@ -1912,113 +1669,43 @@
             const endSep = document.getElementById('writeEndDateSep');
             const endInput = document.getElementById('postEndDate');
             const assistRow = document.getElementById('tripDurationAssistRow');
-            const tripBadge = document.getElementById('tripDurationBadge');
             const colorGroup = document.getElementById('colorSelectGroup');
-            const courseBtn = document.getElementById('composerCourseBtn');
+            const dropzone = document.getElementById('writeDropzone');
             const contentInput = document.getElementById('postContent');
-            const topSubmitBtn = document.getElementById('writeSubmitTopBtn');
 
             const isTrip = cat === '긴 여행일정';
-            const isSched = cat === '일정';
-            const needsDate = (cat === '다이어리' || isSched || isTrip);
-
+            const needsDate = (cat === '다이어리' || cat === '일정' || isTrip);
             if (dateGroup) dateGroup.style.display = needsDate ? 'block' : 'none';
             if (endSep) endSep.style.display = isTrip ? 'inline' : 'none';
             if (endInput) endInput.style.display = isTrip ? 'block' : 'none';
             if (assistRow) assistRow.style.display = isTrip ? 'flex' : 'none';
-            if (tripBadge) tripBadge.style.display = isTrip ? 'inline-flex' : 'none';
-            if (courseBtn) courseBtn.style.display = isTrip ? 'inline-flex' : 'none';
-            if (colorGroup) colorGroup.style.display = (isSched || isTrip) ? 'flex' : 'none';
-
             if (dateLabel) {
                 dateLabel.innerHTML = isTrip
-                    ? '<i class="fa-solid fa-plane-departure" style="color: var(--primary);"></i> 여행 기간 (시작일 → 종료일)'
+                    ? '<i class="fa-solid fa-plane-departure" style="color: var(--primary);"></i> 여행 기간 (시작일 ~ 종료일)'
                     : '<i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 해당 날짜';
             }
-
-            if (topSubmitBtn) {
-                topSubmitBtn.innerHTML = (isTrip || isSched) ? '<span>일정 저장</span>' : '<span>게시하기</span>';
-            }
+            if (colorGroup) colorGroup.style.display = (cat === '일정' || isTrip) ? 'flex' : 'none';
 
             if (isTrip) {
                 const startEl = document.getElementById('postDate');
-                const todayStr = getLocalTodayStr();
-                if (startEl && !startEl.value) startEl.value = todayStr;
-                if (endInput && startEl) {
-                    if (!endInput.value || endInput.value <= startEl.value) {
-                        const d = parseLocalDate(startEl.value);
-                        d.setDate(d.getDate() + 2);
-                        endInput.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                    }
-                }
-                if (typeof setWriteColorPreset === 'function') {
-                    const activeColor = document.getElementById('postColor')?.value;
-                    if (!activeColor || activeColor === '#FF7582') setWriteColorPreset('#6C63FF');
-                }
+                if (startEl && !startEl.value) startEl.value = new Date().toISOString().split('T')[0];
+                if (endInput && !endInput.value && startEl) endInput.value = startEl.value;
                 updateTripDurationPreview();
             }
 
-            if (contentInput) {
-                if (cat === '갤러리') contentInput.placeholder = '사진에 담긴 순간을 캡션으로 남겨보세요... 📸';
-                else if (isTrip) contentInput.placeholder = '1일차 코스, 숙소, 맛집 등 긴 여행 일정을 자유롭게 적어보세요 ✈️';
-                else if (isSched) contentInput.placeholder = '약속 시간, 장소, 준비물 등을 메모해두세요 📅';
-                else if (cat === '편지') contentInput.placeholder = '사랑하는 연인에게 전하고 싶은 마음을 적어보세요 💌';
-                else if (cat === '일상') contentInput.placeholder = '오늘 하루 어떤 행복한 일이 있었나요? 가볍게 남겨보세요 🏠';
-                else contentInput.placeholder = '무슨 일이 일어나고 있나요? 둘만의 이야기를 적어보세요.';
-            }
-            updateComposerState();
-        }
-
-        function setWriteColorPreset(hex, btnEl) {
-            const inp = document.getElementById('postColor');
-            if (inp) inp.value = hex;
-            document.querySelectorAll('#writeColorSwatches .color-swatch-dot').forEach(dot => {
-                dot.classList.toggle('active', (dot.getAttribute('data-color') || '').toLowerCase() === hex.toLowerCase());
-            });
-            if (btnEl) btnEl.classList.add('active');
-        }
-
-        function onCustomWriteColorChange(hex) {
-            document.querySelectorAll('#writeColorSwatches .color-swatch-dot').forEach(dot => dot.classList.remove('active'));
-        }
-
-        function toggleComposerMoodRow(btnEl) {
-            const row = document.getElementById('writeMoodTagRow');
-            if (!row) return;
-            const isHidden = row.style.display === 'none';
-            row.style.display = isHidden ? 'flex' : 'none';
-            if (btnEl) btnEl.classList.toggle('active', isHidden);
-        }
-
-        function autoResizeComposerTextarea(el) {
-            if (!el) return;
-            el.style.height = 'auto';
-            el.style.height = Math.min(320, Math.max(115, el.scrollHeight)) + 'px';
-        }
-
-        function updateComposerState() {
-            const title = (document.getElementById('postTitle')?.value || '').trim();
-            const content = (document.getElementById('postContent')?.value || '');
-            const totalLen = content.length;
-            const maxRef = 1000;
-            const pct = Math.min(1, totalLen / maxRef);
-            const circumference = 69.115;
-
-            const countEl = document.getElementById('writeCharCount');
-            const ringFg = document.getElementById('writeCharRingFg');
-            const submitBtn = document.getElementById('writeSubmitTopBtn');
-
-            if (countEl) countEl.innerText = `${totalLen}`;
-            if (ringFg) {
-                ringFg.style.strokeDashoffset = `${circumference * (1 - pct)}`;
-                ringFg.style.stroke = totalLen > 900 ? '#EF4444' : (totalLen > 700 ? '#F59E0B' : 'var(--primary)');
-            }
-            if (submitBtn) {
-                submitBtn.classList.toggle('ready', title.length > 0);
+            if (cat === '갤러리') {
+                if (dropzone) dropzone.style.borderColor = 'var(--primary)';
+                if (contentInput) contentInput.placeholder = '사진에 담긴 소중한 이야기를 짧게 남겨주세요...';
+            } else if (isTrip) {
+                if (dropzone) dropzone.style.borderColor = '';
+                if (contentInput) contentInput.placeholder = '1일차 코스, 숙소, 맛집 등 긴 여행 일정을 자유롭게 적어보세요 ✈️';
+            } else {
+                if (dropzone) dropzone.style.borderColor = '';
+                if (contentInput) contentInput.placeholder = '소중한 추억을 자유롭게 기록해보세요...';
             }
         }
 
-        // ================= [게시글 수정 시 카테고리 선택 핸들러] =================
+        // ================= [요구사항 2: 게시글 수정 시 카테고리 선택 핸들러] =================
         function selectEditCategory(cat) {
             const hiddenCat = document.getElementById('editCategory');
             if (hiddenCat) hiddenCat.value = cat;
@@ -2027,63 +1714,42 @@
                 item.classList.toggle('active', item.getAttribute('data-cat') === cat);
             });
 
-            const isTrip = cat === '긴 여행일정';
             const dateGroup = document.getElementById('editDateGroup');
             const colorGroup = document.getElementById('editColorGroup');
-            const endSep = document.getElementById('editEndDateSep');
-            const endInp = document.getElementById('editEndDate');
-            const dateLbl = document.getElementById('editDateLabel');
-
-            if (cat === '다이어리' || cat === '일정' || isTrip) {
+            if (cat === '다이어리' || cat === '일정') {
                 if (dateGroup) dateGroup.style.display = 'block';
-                if (colorGroup) colorGroup.style.display = (cat === '일정' || isTrip) ? 'flex' : 'none';
-                if (endSep) endSep.style.display = isTrip ? 'inline' : 'none';
-                if (endInp) endInp.style.display = isTrip ? 'block' : 'none';
-                if (dateLbl) {
-                    dateLbl.innerHTML = isTrip
-                        ? '<i class="fa-solid fa-plane-departure" style="color: var(--primary);"></i> 여행 기간 (시작일 → 종료일)'
-                        : '<i class="fa-regular fa-calendar" style="color: var(--primary);"></i> 해당 날짜';
-                }
+                if (colorGroup) colorGroup.style.display = cat === '일정' ? 'flex' : 'none';
             } else {
                 if (dateGroup) dateGroup.style.display = 'none';
                 if (colorGroup) colorGroup.style.display = 'none';
-                if (endSep) endSep.style.display = 'none';
-                if (endInp) endInp.style.display = 'none';
             }
         }
 
-        // [다중 사진 첨부]: 선택된 파일 배열 보관 및 인스타 스타일 가로 스트립 프리뷰
+        // [다중 사진 첨부]: 선택된 파일 배열 보관 및 실시간 프리뷰 렌더링
         let writeSelectedFiles = [];
 
         function handleWriteImagePreview(e) {
             const files = Array.from(e.target.files || []);
             if (files.length === 0) return;
-            writeSelectedFiles = writeSelectedFiles.concat(files).slice(0, 12);
-            renderWriteImagePreviews();
-            if (e.target) e.target.value = '';
-        }
-
-        function removeWriteSelectedFile(idx, e) {
-            if (e) e.stopPropagation();
-            writeSelectedFiles.splice(idx, 1);
+            writeSelectedFiles = files;
             renderWriteImagePreviews();
         }
 
         function renderWriteImagePreviews() {
+            const idleEl = document.getElementById('writeDropzoneIdle');
             const previewWrap = document.getElementById('writeDropzonePreview');
             const previewTitle = document.getElementById('writePreviewTitle');
             const previewList = document.getElementById('writePreviewList');
-            const badgeEl = document.getElementById('composerPhotoCountBadge');
 
             if (!writeSelectedFiles || writeSelectedFiles.length === 0) {
+                if (idleEl) idleEl.style.display = 'block';
                 if (previewWrap) previewWrap.style.display = 'none';
-                if (badgeEl) { badgeEl.style.display = 'none'; badgeEl.innerText = '0'; }
                 return;
             }
 
-            if (previewWrap) previewWrap.style.display = 'block';
-            if (previewTitle) previewTitle.innerHTML = `<i class="fa-solid fa-images"></i> 사진 <b>${writeSelectedFiles.length}</b>장 첨부됨`;
-            if (badgeEl) { badgeEl.style.display = 'inline-flex'; badgeEl.innerText = `${writeSelectedFiles.length}`; }
+            if (idleEl) idleEl.style.display = 'none';
+            if (previewWrap) previewWrap.style.display = 'flex';
+            if (previewTitle) previewTitle.innerHTML = `<i class="fa-solid fa-circle-check"></i> 총 <b>${writeSelectedFiles.length}</b>장의 사진이 선택되었습니다.`;
 
             if (previewList) {
                 previewList.innerHTML = '';
@@ -2091,22 +1757,15 @@
                     const reader = new FileReader();
                     reader.onload = function(evt) {
                         const thumbDiv = document.createElement('div');
-                        thumbDiv.className = 'composer-media-thumb';
+                        thumbDiv.className = 'write-preview-thumb-item';
                         thumbDiv.innerHTML = `
-                            <img src="${evt.target.result}" alt="${escapeHtml(file.name)}" decoding="async">
-                            <span class="composer-thumb-idx">${idx + 1}</span>
-                            <button type="button" class="composer-thumb-del" onclick="removeWriteSelectedFile(${idx}, event)" title="사진 제거"><i class="fa-solid fa-xmark"></i></button>
+                            <img src="${evt.target.result}" alt="${file.name}" decoding="async" loading="lazy">
+                            <span class="write-thumb-index">${idx + 1}</span>
                         `;
                         previewList.appendChild(thumbDiv);
                     };
                     reader.readAsDataURL(file);
                 });
-                const addTile = document.createElement('button');
-                addTile.type = 'button';
-                addTile.className = 'composer-media-add-tile';
-                addTile.onclick = () => document.getElementById('postImage').click();
-                addTile.innerHTML = `<i class="fa-solid fa-plus"></i><span>추가</span>`;
-                previewList.appendChild(addTile);
             }
         }
 
@@ -2122,19 +1781,28 @@
             const titleEl = document.getElementById('postTitle');
             const contentEl = document.getElementById('postContent');
             const imgEl = document.getElementById('postImage');
-            const endEl = document.getElementById('postEndDate');
             if (titleEl) titleEl.value = '';
-            if (contentEl) { contentEl.value = ''; contentEl.style.height = 'auto'; }
+            if (contentEl) contentEl.value = '';
             if (imgEl) imgEl.value = '';
-            if (endEl) endEl.value = '';
             writeSelectedFiles = [];
             clearWriteImage();
-            updateComposerState();
         }
 
         function openWriteModal(catDefault, targetDate) {
-            const ctx = detectCurrentViewContext();
-            openContextWriteModal(ctx, catDefault || null, targetDate || null);
+            if (!targetDate) {
+                if (currentView === 'calendar' && currentSelectedCalDate) {
+                    targetDate = currentSelectedCalDate;
+                } else {
+                    targetDate = new Date().toISOString().split('T')[0];
+                }
+            }
+
+            const chosenCat = catDefault || (currentView === 'calendar' ? '일정' : '일상');
+            resetWriteForm();
+            selectWriteCategory(chosenCat);
+            const dateInput = document.getElementById('postDate');
+            if (dateInput) dateInput.value = targetDate;
+            showModal('writeModal');
         }
 
         function setBoardCategory(cat, btnEl) {
@@ -2273,24 +1941,12 @@
         // ================= [게시글 저장 / 수정 / 삭제] =================
         async function submitPost() {
             const cat = document.getElementById('postCategory').value;
-            const activeCtx = window._activeWriteContext || detectCurrentViewContext();
-            if (!isCategoryAllowedInContext(cat, activeCtx)) {
-                return showToast('현재 탭에서는 선택할 수 없는 카테고리예요.');
-            }
             const title = document.getElementById('postTitle').value.trim();
             const content = document.getElementById('postContent').value.trim();
             const inputFiles = document.getElementById('postImage').files;
             const filesToUpload = writeSelectedFiles.length > 0 ? writeSelectedFiles : Array.from(inputFiles || []);
-            const startDateStr = document.getElementById('postDate').value || getLocalTodayStr();
-            const endDateStr = document.getElementById('postEndDate')?.value || '';
-            let dateStr = startDateStr;
-            if (cat === '긴 여행일정') {
-                if (endDateStr && endDateStr < startDateStr) {
-                    return showToast('종료일은 시작일보다 같거나 이후여야 해요!');
-                }
-                dateStr = (endDateStr && endDateStr > startDateStr) ? `${startDateStr}~${endDateStr}` : startDateStr;
-            }
-            const color = (cat === '일정' || cat === '긴 여행일정') ? (document.getElementById('postColor').value || '#6C63FF') : '';
+            const dateStr = document.getElementById('postDate').value || new Date().toISOString().split('T')[0];
+            const color = cat === '일정' ? document.getElementById('postColor').value : '';
             const nowIso = new Date().toISOString();
 
             if (!title) return showToast('제목을 입력하세요.');
@@ -2355,17 +2011,14 @@
                     imageUrl: p.image_url || ''
                 };
             }).filter(item => {
-                if ((item.category === '일정' || item.category === '긴 여행일정') && item.dateStr) {
-                    const rng = parsePostDateRange(item.dateStr);
-                    if (!rng.start) return false;
-                    const startDiff = getDaysDiffFromToday(rng.start);
-                    const endDiff = getDaysDiffFromToday(rng.end);
-                    // 진행 중(start <= today <= end) 또는 30일 이내 다가오는 일정 표시
-                    return (startDiff <= 0 && endDiff >= 0) || (startDiff >= 0 && startDiff <= 30);
+                if (item.category === '일정' && item.dateStr) {
+                    const diffDays = getDaysDiffFromToday(item.dateStr);
+                    // 오늘부터 30일 이내의 다가오는 일정 표시
+                    return diffDays >= 0 && diffDays <= 30;
                 }
                 return false;
             }).sort((a, b) => {
-                return parseLocalDate(parsePostDateRange(a.dateStr).start) - parseLocalDate(parsePostDateRange(b.dateStr).start);
+                return parseLocalDate(a.dateStr) - parseLocalDate(b.dateStr);
             });
 
             if (countEl) countEl.innerText = `${upcomingList.length}개`;
@@ -2382,16 +2035,11 @@
             }
 
             listEl.innerHTML = upcomingList.map(item => {
-                const rng = parsePostDateRange(item.dateStr);
-                const diffDays = getDaysDiffFromToday(rng.start);
-                const endDiff = getDaysDiffFromToday(rng.end);
-
+                const diffDays = getDaysDiffFromToday(item.dateStr);
+                
                 let chipClass = 'd-soon';
                 let chipText = `D-${diffDays}`;
-                if (rng.isMultiDay && diffDays <= 0 && endDiff >= 0) {
-                    chipClass = 'd-today';
-                    chipText = `여행 ${Math.abs(diffDays) + 1}일차 ✈️`;
-                } else if (diffDays === 0) {
+                if (diffDays === 0) {
                     chipClass = 'd-today';
                     chipText = '오늘 D-Day!';
                 } else if (diffDays === 1) {
@@ -2399,15 +2047,11 @@
                     chipText = '내일 D-1';
                 }
 
+                const parts = String(item.dateStr || '').split('-');
+                const targetDate = parseLocalDate(item.dateStr);
                 const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
-                const sDate = parseLocalDate(rng.start);
-                const sParts = rng.start.split('-');
-                let dateDisplay = sParts.length === 3 ? `${sParts[0]}.${sParts[1]}.${sParts[2]} (${dayNames[sDate.getDay()]})` : escapeHtml(item.dateStr);
-                if (rng.isMultiDay) {
-                    const eParts = rng.end.split('-');
-                    const nights = Math.max(0, rng.daysCount - 1);
-                    dateDisplay = `${sParts[1]}.${sParts[2]} ~ ${eParts[1]}.${eParts[2]} (${nights}박 ${rng.daysCount}일)`;
-                }
+                const dayOfWeek = dayNames[targetDate.getDay()];
+                const dateDisplay = parts.length === 3 ? `${parts[0]}.${parts[1]}.${parts[2]} (${dayOfWeek})` : escapeHtml(item.dateStr);
 
                 return `
                     <div class="upcoming-item-card" style="border-left-color: ${escapeHtml(item.color)};" onclick="openDetail(${Number(item.id)})">
@@ -2439,8 +2083,7 @@
                 if (document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
                 if (document.getElementById('view-board').classList.contains('active')) renderBoardList();
                 renderHomeUpcomingSchedule();
-                try { renderHomeMiniCalendar(); renderHomeStatsRibbon(); } catch (_) {}
-                try { if (typeof renderRecapDashboard === 'function') renderRecapDashboard(); } catch (_) {}
+                try { renderHomeMiniCalendar(); renderHomeStatsRibbon(); } catch (_) {} // [요구사항 5] 홈 화면 임박 일정 상시 렌더링
                 if (postsData.length > 0) localStorage.setItem('last_post_id', postsData[0].id);
                 
                 checkUpcomingSchedule();
@@ -2680,13 +2323,17 @@
                         const hasPhoto = imgList.length > 0;
                         const catMeta = getCategoryVisualMeta(parts[3]);
                         const tripBadge = formatTripRangeBadge(parts[4]);
+                        const adminPrefs = typeof getAdminPrefs === 'function' ? getAdminPrefs() : { gridTextNoPhoto: true };
+                        const showTextDirectly = !hasPhoto && adminPrefs.gridTextNoPhoto !== false;
+                        const plainExcerpt = String(p.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
                         htmlContent += `
-                            <div class="board-square-card ${hasPhoto ? '' : 'no-photo ' + catMeta.cls}" onclick="openDetail(${p.id})">
+                            <div class="board-square-card ${hasPhoto ? '' : (showTextDirectly ? 'text-preview-card ' : 'no-photo ') + catMeta.cls}" onclick="openDetail(${p.id})">
                                 ${hasPhoto ? `<img class="board-square-bg" src="${imgList[0]}" alt="${escapeHtml(parts[2] || '추억')}" loading="lazy" decoding="async">` : ''}
                                 <div class="board-square-overlay"></div>
                                 <span class="board-square-badge">${catMeta.emoji} ${escapeHtml(parts[3] || '일상')}</span>
                                 <div class="board-square-body">
                                     <div class="board-square-title">${escapeHtml(parts[2] || '무제')}</div>
+                                    ${showTextDirectly ? `<div class="board-square-excerpt">${escapeHtml(plainExcerpt || '작성된 본문 내용이 없습니다.')}</div>` : ''}
                                     <div class="board-square-meta">${tripBadge || escapeHtml(parts[4] || '')} · ${escapeHtml(parts[0] || '우리')}</div>
                                 </div>
                             </div>
@@ -2838,11 +2485,8 @@
             document.getElementById('editPostId').value = activePost.id;
             document.getElementById('editAuthorMeta').value = `${parts[0]}|${parts[1]}`;
             const cat = parts[3] || '일상';
-            selectEditCategory(cat);
-            const rng = parsePostDateRange(parts[4] || '');
-            document.getElementById('editDate').value = rng.start || '';
-            const editEndEl = document.getElementById('editEndDate');
-            if (editEndEl) editEndEl.value = rng.isMultiDay ? rng.end : (rng.start || '');
+            selectEditCategory(cat); // [요구사항 2] 수정 모달에서 기존 카테고리 칩 활성화
+            document.getElementById('editDate').value = parts[4] || '';
             document.getElementById('editColor').value = parts[5] || '#FF7582';
             document.getElementById('editKeepImage').value = activePost.image_url || '';
             document.getElementById('editTitle').value = parts[2] || '';
@@ -2852,19 +2496,11 @@
         }
 
         async function submitEdit() {
-            const cat = document.getElementById('editCategory').value;
-            const startD = document.getElementById('editDate').value;
-            const endD = document.getElementById('editEndDate')?.value || '';
-            let finalDate = startD;
-            if (cat === '긴 여행일정') {
-                if (endD && endD < startD) return showToast('종료일은 시작일보다 같거나 이후여야 해요!');
-                finalDate = (endD && endD > startD) ? `${startD}~${endD}` : startD;
-            }
             const fd = new FormData();
             fd.append('id', document.getElementById('editPostId').value);
             fd.append('authorMeta', document.getElementById('editAuthorMeta').value);
-            fd.append('category', cat);
-            fd.append('date', finalDate);
+            fd.append('category', document.getElementById('editCategory').value);
+            fd.append('date', document.getElementById('editDate').value);
             fd.append('exactTime', document.getElementById('editColor').value);
             fd.append('createdAt', new Date().toISOString());
             fd.append('keepImage', document.getElementById('editKeepImage').value);
@@ -2882,7 +2518,7 @@
                 const res = await fetch('/api/posts', { method:'PUT', body: fd });
                 if (res.ok) {
                     hideModal('editModal');
-                    await loadPosts();
+                    loadPosts();
                     showToast("수정이 완료되었습니다!");
                 }
             } catch(e) {
@@ -2891,30 +2527,11 @@
         }
 
         function deleteFromDetail() {
-            if (!activePost) return;
-            const targetId = activePost.id;
             showConfirm(async () => {
-                // 즉시 로컬 상태에서 삭제하여 오늘 기록/이번 달 기록/추억 글 카운트에서 -1 차감 (쓰고 지우면 0)
-                postsData = (postsData || []).filter(p => Number(p.id) !== Number(targetId));
+                await fetch('/api/posts', { method:'DELETE', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:activePost.id}) });
                 hideModal('detailModal');
-                try {
-                    if (document.getElementById('view-calendar')?.classList.contains('active')) renderCalendar();
-                    if (document.getElementById('view-board')?.classList.contains('active')) renderBoardList();
-                    renderHomeUpcomingSchedule();
-                    renderHomeMiniCalendar();
-                    renderHomeStatsRibbon();
-                    if (typeof renderRecapDashboard === 'function') renderRecapDashboard();
-                } catch (_) {}
-
-                try {
-                    await fetch('/api/posts', {
-                        method: 'DELETE',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id: targetId })
-                    });
-                } catch (_) {}
-                await loadPosts();
-                showToast("기록이 삭제되고 카운트에서 -1 차감되었습니다.");
+                loadPosts();
+                showToast("기록이 삭제되었습니다.");
             });
         }
 
@@ -3626,7 +3243,7 @@
                             el.innerText = `✅ 웹 푸시 연결됨 (이 기기: ${who}${roleSummary})`;
                             el.style.color = '#2F855A';
                         }
-                        refreshPushQuickBar(true);
+                        refreshPushQuickBar(true); if (typeof loadPushDevicesList === 'function') loadPushDevicesList();
                         return;
                     }
                 } catch (e) {}
@@ -3672,7 +3289,7 @@
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ subscription: sub.toJSON(), userName: who })
+                    body: JSON.stringify({ subscription: sub.toJSON(), userName: who, isPwa: (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) })
                 });
                 const saveData = await saveRes.json().catch(() => ({}));
                 if (!saveRes.ok) {
@@ -4472,41 +4089,28 @@
             } catch(e) {}
         }
 
-        function updatePlaceStatusCounts() {
-            const allList = Array.isArray(placesData) ? placesData : [];
-            const wishCnt = allList.filter(p => !p.visited).length;
-            const visitedCnt = allList.filter(p => !!p.visited).length;
-            const elAll = document.getElementById('placeCountAll');
-            const elWish = document.getElementById('placeCountWish');
-            const elVisited = document.getElementById('placeCountVisited');
-            if (elAll) elAll.innerText = `${allList.length}`;
-            if (elWish) elWish.innerText = `${wishCnt}`;
-            if (elVisited) elVisited.innerText = `${visitedCnt}`;
-        }
-
         function setPlaceCategoryFilter(cat, btnEl) {
             currentPlaceCatFilter = cat;
-            document.querySelectorAll('.places-filter-bar .place-cat-chip').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.places-filter-bar .place-cat-chip').forEach(b => {
+                if (!b.innerText.includes('가고') && !b.innerText.includes('다녀')) {
+                    b.classList.remove('active');
+                }
+            });
             if (btnEl) btnEl.classList.add('active');
             renderPlacesList();
         }
 
         function setPlaceStatusFilter(status, btnEl) {
-            currentPlaceStatusFilter = status || 'all';
-            document.querySelectorAll('#placesStatusSegment .place-status-tab').forEach(b => {
-                b.classList.toggle('active', b.getAttribute('data-status') === currentPlaceStatusFilter);
+            currentPlaceStatusFilter = currentPlaceStatusFilter === status ? 'all' : status;
+            document.querySelectorAll('.places-filter-bar .place-cat-chip').forEach(b => {
+                if (b.innerText.includes('가고') || b.innerText.includes('다녀')) {
+                    b.classList.remove('active');
+                }
             });
-            if (btnEl) btnEl.classList.add('active');
+            if (currentPlaceStatusFilter !== 'all' && btnEl) {
+                btnEl.classList.add('active');
+            }
             renderPlacesList();
-        }
-
-        function selectAddPlaceVisited(val, btnEl) {
-            const inp = document.getElementById('placeVisitedInput');
-            if (inp) inp.value = String(val ? 1 : 0);
-            document.querySelectorAll('#placeModalStatusToggle .place-modal-status-btn').forEach(b => {
-                b.classList.toggle('active', Number(b.getAttribute('data-visited')) === Number(val));
-            });
-            if (btnEl) btnEl.classList.add('active');
         }
 
         function searchNaverDirectly() {
@@ -4530,9 +4134,8 @@
         function renderPlacesList() {
             const grid = document.getElementById('placesCardsGrid');
             if (!grid) return;
-            updatePlaceStatusCounts();
 
-            let filtered = Array.isArray(placesData) ? placesData : [];
+            let filtered = placesData;
             if (currentPlaceCatFilter !== '전체') {
                 filtered = filtered.filter(p => (p.category || '기타').includes(currentPlaceCatFilter));
             }
@@ -4546,8 +4149,8 @@
                 grid.innerHTML = `
                     <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; background: white; border-radius: var(--radius-md); border: 1px dashed var(--border-light); color: var(--text-muted);">
                         <i class="fa-solid fa-map-location-dot" style="font-size: 2.8rem; color: var(--secondary); opacity: 0.4; margin-bottom: 12px; display: block;"></i>
-                        <h4 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">${currentPlaceStatusFilter === 'visited' ? '아직 다녀온 장소가 없어요 💖' : (currentPlaceStatusFilter === 'wish' ? '가고 싶은 장소가 비어 있어요 🤍' : '등록된 데이트 장소가 없습니다.')}</h4>
-                        <p style="font-size: 0.88rem; margin-bottom: 16px;">${currentPlaceStatusFilter === 'visited' ? '전체 장소나 가고 싶어요 목록에서 카드의 상태 전환 버튼을 누르면 이곳으로 이동해요!' : '가고 싶은 장소나 다녀온 추억 장소를 등록해보세요!'}</p>
+                        <h4 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">등록된 데이트 장소가 없습니다.</h4>
+                        <p style="font-size: 0.88rem; margin-bottom: 16px;">가고 싶은 장소나 하고 싶은 일들을 직접 등록해보세요!</p>
                         <button class="btn-submit" style="width: auto; margin: 0 auto; padding: 10px 22px; font-size: 0.92rem;" onclick="openAddPlaceModal()">
                             <i class="fa-solid fa-plus"></i> 새 장소 추가하기
                         </button>
@@ -4566,10 +4169,9 @@
                         <div>
                             <div class="place-card-top">
                                 <span class="place-cat-badge">${escapeHtml(p.category || '맛집')}</span>
-                                <button type="button" class="place-visited-chip ${p.visited ? 'visited' : 'wish'}" onclick="togglePlaceVisited(${p.id})" title="클릭하여 가고 싶어요 ↔ 다녀왔어요 전환">
-                                    <span>${p.visited ? '💖 다녀왔어요' : '🤍 가고 싶어요'}</span>
-                                    <i class="fa-solid fa-repeat" style="font-size:0.72rem; opacity:0.75; margin-left:4px;"></i>
-                                </button>
+                                <span class="place-visited-chip ${p.visited ? 'visited' : 'wish'}" onclick="togglePlaceVisited(${p.id})">
+                                    ${p.visited ? '💖 다녀왔어요!' : '🤍 가고 싶어요'}
+                                </span>
                             </div>
                             <h3 class="place-name">${escapeHtml(p.name)}</h3>
                             ${p.address ? `<div class="place-address"><i class="fa-solid fa-location-dot" style="color: var(--secondary);"></i> ${escapeHtml(p.address)}</div>` : ''}
@@ -4603,7 +4205,6 @@
             document.getElementById('placeAddressInput').value = '';
             document.getElementById('placeNaverUrlInput').value = '';
             document.getElementById('placeNotesInput').value = '';
-            selectAddPlaceVisited(currentPlaceStatusFilter === 'visited' ? 1 : 0);
             showModal('addPlaceModal');
         }
 
@@ -4634,7 +4235,7 @@
                 naver_map_url: naverUrl,
                 notes,
                 author: user ? user.fullName : '우리',
-                visited: Number(document.getElementById('placeVisitedInput')?.value || 0),
+                visited: 0,
                 rating: 5,
                 created_at: new Date().toISOString()
             };
@@ -4662,8 +4263,6 @@
             target.visited = target.visited ? 0 : 1;
             savePlacesLocal();
             renderPlacesList();
-            renderHomePlacesSummary();
-            try { if (typeof renderRecapDashboard === 'function') renderRecapDashboard(); } catch (_) {}
 
             try {
                 await fetch('/api/places', {
@@ -6910,13 +6509,6 @@
             });
             expenseRows.sort((a, b) => b.date.localeCompare(a.date));
 
-            const todayStr = getLocalTodayStr();
-            const todayPosts = (postsData || []).filter(p => {
-                const prts = (p.author || '').split('|');
-                const rng = parsePostDateRange(prts[4]);
-                const createdDay = String(prts[6] || p.created_at || '').slice(0, 10);
-                return rng.start === todayStr || createdDay === todayStr;
-            });
             const monthPosts = (postsData || []).filter(p => {
                 const prts = (p.author || '').split('|');
                 const d = prts[4] || prts[6] || '';
@@ -6926,41 +6518,13 @@
             monthPosts.forEach(p => { photoCount += parseImageUrls(p.image_url).length; });
             const visitedCount = (placesData || []).filter(p => p.visited).length;
 
-            // 보정값(수동 수정분) 적용하되, 삭제된 글은 postsData에서 즉시 빠져 자연스럽게 -1 차감 (0 미만 방지)
-            const todayOffset = getRecapCountOffset(`today_${todayStr}`);
-            const monthOffset = getRecapCountOffset(`month_${ymPrefix}`);
-            const displayTodayCnt = Math.max(0, todayPosts.length + todayOffset);
-            const displayMonthCnt = Math.max(0, monthPosts.length + monthOffset);
-
             const kpiEl = document.getElementById('recapKpiGrid');
             if (kpiEl) {
                 kpiEl.innerHTML = `
-                    <div class="recap-kpi-card is-interactive" onclick="openRecapCountEditor('today')" title="클릭하여 오늘 기록 카운트 수정 또는 확인">
-                        <div class="recap-kpi-top">
-                            <span class="recap-kpi-label">오늘 기록</span>
-                            <span class="recap-kpi-edit-tag"><i class="fa-solid fa-pen"></i> 수정</span>
-                        </div>
-                        <span class="recap-kpi-val" id="recapTodayCountVal">${displayTodayCnt}개</span>
-                    </div>
-                    <div class="recap-kpi-card is-interactive" onclick="openRecapCountEditor('month')" title="클릭하여 이번 달 기록 카운트 수정 또는 확인">
-                        <div class="recap-kpi-top">
-                            <span class="recap-kpi-label">이번 달 기록</span>
-                            <span class="recap-kpi-edit-tag"><i class="fa-solid fa-pen"></i> 수정</span>
-                        </div>
-                        <span class="recap-kpi-val" id="recapMonthCountVal">${displayMonthCnt}개</span>
-                    </div>
-                    <div class="recap-kpi-card is-interactive" onclick="openHomeSummaryPopup('photos')" title="남긴 사진 보기">
-                        <span class="recap-kpi-label">남긴 사진</span>
-                        <span class="recap-kpi-val">${photoCount}장</span>
-                    </div>
-                    <div class="recap-kpi-card is-interactive" onclick="switchView('places'); setPlaceStatusFilter('visited');" title="다녀온 장소 보기">
-                        <span class="recap-kpi-label">다녀온 장소</span>
-                        <span class="recap-kpi-val">${visitedCount}곳</span>
-                    </div>
-                    <div class="recap-kpi-card is-interactive" onclick="switchView('planner')" title="플래너에서 지출 관리">
-                        <span class="recap-kpi-label">이번 달 지출</span>
-                        <span class="recap-kpi-val" style="color:var(--primary);">${totalCost.toLocaleString()}원</span>
-                    </div>
+                    <div class="recap-kpi-card"><span class="recap-kpi-label">이번 달 기록</span><span class="recap-kpi-val">${monthPosts.length}개</span></div>
+                    <div class="recap-kpi-card"><span class="recap-kpi-label">남긴 사진</span><span class="recap-kpi-val">${photoCount}장</span></div>
+                    <div class="recap-kpi-card"><span class="recap-kpi-label">다녀온 장소</span><span class="recap-kpi-val">${visitedCount}곳</span></div>
+                    <div class="recap-kpi-card"><span class="recap-kpi-label">이번 달 지출</span><span class="recap-kpi-val" style="color:var(--primary);">${totalCost.toLocaleString()}원</span></div>
                 `;
             }
             const costBadge = document.getElementById('recapTotalCostBadge');
@@ -7173,31 +6737,11 @@
 
             const postDateSet = new Set();
             const schedDateSet = new Set();
-            const tripRangeMap = {};
             (postsData || []).forEach(p => {
-                const prts = (p.author || '').split('|');
-                const cat = prts[3] || p.category || '';
-                const rng = parsePostDateRange(prts[4] || p.event_date || p.created_at || '');
-                if (!rng.start) return;
-                if (rng.isMultiDay) {
-                    const cur = parseLocalDate(rng.start);
-                    const end = parseLocalDate(rng.end);
-                    let guard = 0;
-                    while (cur <= end && guard < 62) {
-                        const ds = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
-                        if (ds.startsWith(ymPrefix)) {
-                            schedDateSet.add(ds);
-                            tripRangeMap[ds] = {
-                                isStart: ds === rng.start,
-                                isEnd: ds === rng.end
-                            };
-                        }
-                        cur.setDate(cur.getDate() + 1);
-                        guard++;
-                    }
-                } else if (rng.start.startsWith(ymPrefix)) {
-                    if (String(cat).includes('일정')) schedDateSet.add(rng.start);
-                    else postDateSet.add(rng.start);
+                const d = String(p.event_date || p.created_at || '').split('~')[0].slice(0, 10);
+                if (d.startsWith(ymPrefix)) {
+                    if (String(p.category || '').includes('일정')) schedDateSet.add(d);
+                    else postDateSet.add(d);
                 }
             });
             const monthCount = new Set([...postDateSet, ...schedDateSet]).size;
@@ -7214,15 +6758,11 @@
             for (let d = 1; d <= daysInMonth; d++) {
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 const dow = (firstDay + d - 1) % 7;
-                const tripInfo = tripRangeMap[dateStr];
                 const cls = [
                     'mini-cal-cell',
                     dateStr === todayStr ? 'is-today' : '',
                     dow === 0 ? 'is-sun' : '',
-                    dow === 6 ? 'is-sat' : '',
-                    tripInfo ? 'is-trip' : '',
-                    tripInfo && tripInfo.isStart ? 'is-trip-start' : '',
-                    tripInfo && tripInfo.isEnd ? 'is-trip-end' : ''
+                    dow === 6 ? 'is-sat' : ''
                 ].filter(Boolean).join(' ');
                 const hasPost = postDateSet.has(dateStr);
                 const hasSched = schedDateSet.has(dateStr);
@@ -8191,204 +7731,41 @@ ${tagText}` : tagText;
             } catch (_) {}
         }
 
-        // 화면별 컨텍스트 글쓰기 (홈 / 캘린더 / 플래너 / 장소 / 커플존 / 스토리 완전 구분)
+        // 화면별 컨텍스트 글쓰기 (홈 / 게시판 / 캘린더 최적화)
         function detectCurrentViewContext() {
             const active = document.querySelector('.view-section.active');
             if (!active) return 'home';
-            const map = {
-                'view-home': 'home',
-                'view-calendar': 'calendar',
-                'view-planner': 'planner',
-                'view-places': 'places',
-                'view-couple': 'couple',
-                'view-board': 'board'
-            };
-            return map[active.id] || 'home';
+            if (active.id === 'view-calendar') return 'calendar';
+            if (active.id === 'view-board') return 'board';
+            return 'home';
         }
 
         function openContextWriteModal(explicitCtx = null, defaultCat = null, prefillDate = null) {
             const ctx = explicitCtx || detectCurrentViewContext();
-
-            // 플래너 / 장소 / 커플존은 각 탭 전용 등록 모달로 자동 라우팅
-            if (ctx === 'planner') {
-                if (currentPlannerTab === 'packing' && typeof openAddPackingItemModal === 'function') openAddPackingItemModal();
-                else if (typeof openAddPlannerSlotModal === 'function') openAddPlannerSlotModal();
-                return;
-            }
-            if (ctx === 'places') {
-                if (typeof openAddPlaceModal === 'function') openAddPlaceModal();
-                return;
-            }
-            if (ctx === 'couple') {
-                if (currentCoupleTab === 'coupons' && typeof openAddCouponModal === 'function') openAddCouponModal();
-                else if (currentCoupleTab === 'capsules' && typeof openAddCapsuleModal === 'function') openAddCapsuleModal();
-                else if (typeof openAddQuestionModal === 'function') openAddQuestionModal();
-                return;
-            }
-
-            window._activeWriteContext = ctx;
-            resetWriteForm();
-
             const chips = document.querySelectorAll('#writeCategoryChips .cat-chip-item');
             let firstVisibleCat = null;
             chips.forEach((chip) => {
-                const allowed = String(chip.getAttribute('data-ctx') || '').split(',').map(s => s.trim());
+                const allowed = String(chip.getAttribute('data-ctx') || 'home,board,calendar').split(',');
                 const show = allowed.includes(ctx);
-                chip.style.display = show ? 'inline-flex' : 'none';
+                chip.style.display = show ? 'flex' : 'none';
                 if (show && !firstVisibleCat) firstVisibleCat = chip.getAttribute('data-cat');
             });
 
-            const scopeBadge = document.getElementById('writeScopeBadge');
             const titleEl = document.querySelector('#writeModal .modal-title');
-            if (ctx === 'calendar') {
-                if (scopeBadge) scopeBadge.innerText = '📅 캘린더 전용';
-                if (titleEl) titleEl.innerText = '일정 · 여행 등록';
-            } else if (ctx === 'board') {
-                if (scopeBadge) scopeBadge.innerText = '🖼️ 스토리 전용';
-                if (titleEl) titleEl.innerText = '스토리 새 글';
-            } else {
-                if (scopeBadge) scopeBadge.innerText = '🏠 홈 전용';
-                if (titleEl) titleEl.innerText = '오늘의 홈 기록';
+            if (titleEl) {
+                if (ctx === 'calendar') titleEl.innerHTML = '<i class="fa-regular fa-calendar-plus" style="color:var(--primary);"></i> 캘린더 일정 · 기록 남기기';
+                else if (ctx === 'board') titleEl.innerHTML = '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 게시판 새 글 쓰기';
+                else titleEl.innerHTML = '<i class="fa-solid fa-pen-fancy" style="color:var(--primary);"></i> 새로운 기록 남기기';
             }
 
-            // 작성자 아바타·이름·실시간 시각 동기화
-            const nameEl = document.getElementById('writeAuthorName');
-            const avEl = document.getElementById('writeAuthorAvatar');
-            const headerAv = document.getElementById('headerUserAvatar');
-            if (nameEl && user) nameEl.innerText = user.fullName || '우리';
-            if (avEl && headerAv && headerAv.src) avEl.src = headerAv.src;
-
-            const chosenCat = (defaultCat && isCategoryAllowedInContext(defaultCat, ctx))
-                ? defaultCat
-                : (ctx === 'calendar' ? '일정' : (firstVisibleCat || '일상'));
-
-            const dInput = document.getElementById('postDate');
-            if (dInput) dInput.value = prefillDate || getLocalTodayStr();
-
+            const chosenCat = defaultCat || (ctx === 'calendar' ? '일정' : (firstVisibleCat || '게시판'));
             if (typeof selectWriteCategory === 'function') selectWriteCategory(chosenCat);
+            if (prefillDate) {
+                const dInput = document.getElementById('postDate');
+                if (dInput) dInput.value = prefillDate;
+            }
             renderWriteMoodTags();
-            updateComposerState();
             showModal('writeModal');
-            setTimeout(() => { document.getElementById('postTitle')?.focus(); }, 180);
-        }
-
-        // === v5.1 상단 시계 클릭 / 배너 상호작용 / 추억 가계부 카운트 수정 ===
-        function jumpToTodayCalendar() {
-            const todayStr = getLocalTodayStr();
-            const now = new Date();
-            currentCalDate = new Date(now.getFullYear(), now.getMonth(), 1);
-            switchView('calendar');
-            setTimeout(() => {
-                openDayView(todayStr);
-                showToast(`오늘(${todayStr}) 캘린더로 이동했어요 📅`);
-            }, 180);
-        }
-
-        function handleBannerDdayClick() {
-            const ddayTxt = document.getElementById('ddayText')?.innerText || 'D+♥';
-            showToast(`우리가 함께한 소중한 시간 ${ddayTxt} 💖`);
-        }
-
-        function handleMilestoneChipClick() {
-            const txt = document.getElementById('homeNextMilestoneChip')?.innerText || '';
-            showToast(txt ? `${txt} · 설정에서 기념일을 관리할 수 있어요!` : '설정에서 기념일을 관리해보세요 ✨');
-            showModal('settingsModal');
-        }
-
-        function getRecapCountOffset(key) {
-            try {
-                const map = JSON.parse(localStorage.getItem('our_story_recap_offsets_v1') || '{}');
-                return Number(map[key] || 0);
-            } catch (_) { return 0; }
-        }
-
-        function setRecapCountOffset(key, offsetVal) {
-            try {
-                const map = JSON.parse(localStorage.getItem('our_story_recap_offsets_v1') || '{}');
-                map[key] = Number(offsetVal || 0);
-                localStorage.setItem('our_story_recap_offsets_v1', JSON.stringify(map));
-            } catch (_) {}
-        }
-
-        function openRecapCountEditor(scope) {
-            const todayStr = getLocalTodayStr();
-            const y = recapDate.getFullYear();
-            const m = recapDate.getMonth() + 1;
-            const ymPrefix = `${y}-${String(m).padStart(2, '0')}`;
-            const isToday = scope === 'today';
-            const offsetKey = isToday ? `today_${todayStr}` : `month_${ymPrefix}`;
-            const matchedPosts = (postsData || []).filter(p => {
-                const prts = (p.author || '').split('|');
-                if (isToday) {
-                    const rng = parsePostDateRange(prts[4]);
-                    const createdDay = String(prts[6] || p.created_at || '').slice(0, 10);
-                    return rng.start === todayStr || createdDay === todayStr;
-                }
-                const d = prts[4] || prts[6] || '';
-                return String(d).startsWith(ymPrefix);
-            });
-            const liveCount = matchedPosts.length;
-            const curOffset = getRecapCountOffset(offsetKey);
-            const curDisplay = Math.max(0, liveCount + curOffset);
-
-            const titleEl = document.getElementById('homeSummaryPopupTitle');
-            const bodyEl = document.getElementById('homeSummaryPopupBody');
-            if (!titleEl || !bodyEl) return;
-
-            titleEl.innerHTML = isToday ? '📊 오늘 기록 카운트 관리' : `📊 ${y}년 ${m}월 기록 카운트 관리`;
-            bodyEl.innerHTML = `
-                <div class="recap-count-editor-box">
-                    <div class="recap-count-summary-row">
-                        <div>
-                            <div style="font-size:0.82rem; color:var(--text-muted); font-weight:700;">현재 표시 카운트 (실제 글 ${liveCount}개)</div>
-                            <div style="font-size:1.8rem; font-weight:900; color:var(--primary); margin-top:2px;" id="recapEditorPreviewNum">${curDisplay}개</div>
-                        </div>
-                        <div class="recap-count-stepper">
-                            <button type="button" class="recap-step-btn" onclick="adjustRecapCountOffset('${offsetKey}', ${liveCount}, -1)" title="1 차감">−1</button>
-                            <button type="button" class="recap-step-btn reset" onclick="resetRecapCountOffset('${offsetKey}', ${liveCount})" title="실제 글 수로 동기화">동기화</button>
-                            <button type="button" class="recap-step-btn" onclick="adjustRecapCountOffset('${offsetKey}', ${liveCount}, 1)" title="1 추가">+1</button>
-                        </div>
-                    </div>
-                    <p style="font-size:0.8rem; color:var(--text-muted); margin-top:10px; line-height:1.45;">
-                        글을 새로 작성하면 <b>+1</b>, 삭제하면 <b>-1</b> 자동 차감되어 쓰고 지우면 <b>0</b>으로 돌아가요. 필요 시 위 버튼으로 직접 보정하거나 아래 글을 바로 열어 수정/삭제할 수 있어요.
-                    </p>
-                </div>
-                <div style="margin-top:14px;">
-                    <div style="font-size:0.84rem; font-weight:800; color:var(--text-sub); margin-bottom:8px;">${isToday ? '오늘 작성된 기록' : '이번 달 작성된 기록'} (${liveCount}개)</div>
-                    ${matchedPosts.length ? matchedPosts.map(p => {
-                        const prts = (p.author || '').split('|');
-                        const meta = getCategoryVisualMeta(prts[3]);
-                        return `<div class="home-popup-item" onclick="hideModal('homeSummaryPopupModal'); openDetail(${p.id});">
-                            <span style="font-size:1.2rem;">${meta.emoji}</span>
-                            <div style="min-width:0; flex:1;">
-                                <div style="font-weight:800; font-size:0.9rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(prts[2] || '무제')}</div>
-                                <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(prts[3] || '일상')} · ${escapeHtml(prts[4] || '')}</div>
-                            </div>
-                        </div>`;
-                    }).join('') : '<div style="text-align:center; padding:18px; color:var(--text-muted); font-size:0.86rem;">현재 등록된 기록이 0개입니다.</div>'}
-                </div>
-            `;
-            showModal('homeSummaryPopupModal');
-        }
-
-        function adjustRecapCountOffset(offsetKey, liveCount, delta) {
-            const curOffset = getRecapCountOffset(offsetKey);
-            let nextOffset = curOffset + delta;
-            if (liveCount + nextOffset < 0) nextOffset = -liveCount;
-            setRecapCountOffset(offsetKey, nextOffset);
-            const nextDisplay = Math.max(0, liveCount + nextOffset);
-            const prevEl = document.getElementById('recapEditorPreviewNum');
-            if (prevEl) prevEl.innerText = `${nextDisplay}개`;
-            renderRecapDashboard();
-            showToast(`카운트가 ${nextDisplay}개로 수정되었습니다.`);
-        }
-
-        function resetRecapCountOffset(offsetKey, liveCount) {
-            setRecapCountOffset(offsetKey, 0);
-            const prevEl = document.getElementById('recapEditorPreviewNum');
-            if (prevEl) prevEl.innerText = `${liveCount}개`;
-            renderRecapDashboard();
-            showToast(`실제 기록 수(${liveCount}개)로 동기화했어요 ✨`);
         }
 
         // 게시판 하단 간편 기분·날씨 필터 바 (서브카테고리 박스 밀림 대신 깔끔한 태그 필터)
@@ -8570,3 +7947,352 @@ ${tagText}` : tagText;
             if (p && p.style.display !== 'none') p.style.display = 'none';
         });
 
+
+        // ==================== [v5.1 연결된 알림 기기 관리] ====================
+        async function getCurrentPushEndpoint() {
+            try {
+                if (!('serviceWorker' in navigator) || !('PushManager' in window)) return '';
+                const reg = await navigator.serviceWorker.ready;
+                const sub = await reg.pushManager.getSubscription();
+                return sub ? String(sub.endpoint || '') : '';
+            } catch (_) { return ''; }
+        }
+
+        async function loadPushDevicesList() {
+            const listEl = document.getElementById('pushDevicesList');
+            const cntEl = document.getElementById('pushDevicesCount');
+            const warnEl = document.getElementById('pushDupWarning');
+            if (!listEl) return;
+            try {
+                const [res, curEndpoint] = await Promise.all([
+                    fetch('/api/push/subscriptions', { credentials: 'same-origin', cache: 'no-store' }),
+                    getCurrentPushEndpoint()
+                ]);
+                const data = await res.json().catch(() => ({}));
+                const subs = Array.isArray(data.subscriptions) ? data.subscriptions : [];
+                if (cntEl) cntEl.textContent = `${subs.length}대`;
+
+                // 동일 사용자 중복 등록 감지
+                const roleCount = {};
+                subs.forEach((s) => { roleCount[s.user_role] = (roleCount[s.user_role] || 0) + 1; });
+                const hasDup = Object.values(roleCount).some((c) => c >= 2);
+                if (warnEl) warnEl.style.display = hasDup ? 'block' : 'none';
+
+                if (subs.length === 0) {
+                    listEl.innerHTML = '<div style="text-align:center; padding:8px 0; color:var(--text-muted);">연결된 알림 기기가 없습니다.</div>';
+                    return;
+                }
+
+                listEl.innerHTML = subs.map((s) => {
+                    const isCurrent = Boolean(curEndpoint && s.endpoint === curEndpoint);
+                    const roleKo = s.user_role === 'hyoni' ? '효니' : (s.user_role === 'hini' ? '히니' : '공통');
+                    const roleCls = s.user_role === 'hyoni' ? 'hyoni' : 'hini';
+                    const timeStr = s.created_at ? String(s.created_at).replace('T', ' ').slice(0, 16) : '';
+                    return `
+                        <div class="push-dev-row ${isCurrent ? 'current' : ''}">
+                            <div style="min-width:0; flex:1;">
+                                <div style="font-weight:700; color:var(--text-main); font-size:0.8rem; word-break:keep-all;">
+                                    <span class="push-dev-badge ${roleCls}">${roleKo}</span>
+                                    ${isCurrent ? '<span class="push-dev-badge cur">현재 기기</span>' : ''}
+                                    ${escapeHtml(s.label || '등록 기기')}
+                                </div>
+                                <div style="font-size:0.71rem; color:var(--text-muted); margin-top:2px;">등록: ${escapeHtml(timeStr)}</div>
+                            </div>
+                            <button type="button" class="push-mini-btn danger" onclick="deletePushDeviceById(${s.id}, ${isCurrent ? 'true' : 'false'})">
+                                연결 해제
+                            </button>
+                        </div>`;
+                }).join('');
+            } catch (e) {
+                listEl.innerHTML = '<div style="color:#E53E3E;">기기 목록을 불러오지 못했습니다. (_worker.js 최신 버전 배포 필요)</div>';
+            }
+        }
+
+        async function deletePushDeviceById(id, isCurrent) {
+            if (!confirm(isCurrent ? '현재 사용 중인 이 기기의 알림 연결을 해제할까요?' : '선택한 기존 기기/브라우저의 알림 연결을 해제할까요?')) return;
+            try {
+                if (isCurrent && 'serviceWorker' in navigator && 'PushManager' in window) {
+                    const reg = await navigator.serviceWorker.ready;
+                    const sub = await reg.pushManager.getSubscription();
+                    if (sub) await sub.unsubscribe().catch(() => {});
+                }
+                await fetch('/api/push/unsubscribe', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id })
+                });
+                showToast('해당 기기의 알림 연결을 해제했습니다.', 'success');
+                await updateNotifPermStatusUI();
+                await loadPushDevicesList();
+            } catch (e) {
+                showToast('알림 해제 중 오류가 발생했습니다.', 'warn');
+            }
+        }
+
+        async function disableThisDevicePush() {
+            try {
+                const curEndpoint = await getCurrentPushEndpoint();
+                if (!curEndpoint) {
+                    showToast('이 기기에는 연결된 푸시 알림이 없습니다.');
+                    return;
+                }
+                if (!confirm('현재 사용 중인 이 기기(브라우저/앱)의 푸시 알림을 끄시겠습니까?')) return;
+                const reg = await navigator.serviceWorker.ready;
+                const sub = await reg.pushManager.getSubscription();
+                if (sub) await sub.unsubscribe().catch(() => {});
+                await fetch('/api/push/unsubscribe', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ endpoint: curEndpoint })
+                });
+                showToast('이 기기의 알림을 껐습니다 🔕', 'success');
+                await updateNotifPermStatusUI();
+                await loadPushDevicesList();
+            } catch (e) {
+                showToast('알림 끄기 중 오류가 발생했습니다.', 'warn');
+            }
+        }
+
+        async function cleanupOtherPushDevices() {
+            try {
+                const curEndpoint = await getCurrentPushEndpoint();
+                if (!curEndpoint) {
+                    showToast('먼저 이 기기에서 [이 기기 푸시 켜기]를 눌러 연결한 뒤 정리해 주세요.', 'warn');
+                    return;
+                }
+                const who = (user && user.fullName) ? user.fullName : '';
+                const msg = who
+                    ? `[${who}] 계정으로 등록된 다른 브라우저/앱 알림을 모두 해제하고 현재 기기만 남길까요?`
+                    : '현재 기기를 제외한 나머지 중복 알림 연결을 모두 해제할까요?';
+                if (!confirm(msg)) return;
+                const res = await fetch('/api/push/unsubscribe', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: 'others', userName: who, keepEndpoint: curEndpoint })
+                });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showToast(d.error || '정리에 실패했습니다.', 'warn');
+                    return;
+                }
+                showToast(`중복 알림 ${d.deleted || 0}건을 정리했습니다! 현재 기기만 유지됩니다 ✅`, 'success');
+                await updateNotifPermStatusUI();
+                await loadPushDevicesList();
+            } catch (e) {
+                showToast('중복 정리 중 오류가 발생했습니다.', 'warn');
+            }
+        }
+
+        // ==================== [v5.2 통합 관리자 세부 커스텀 설정 & 호환성] ====================
+        const DEFAULT_ADMIN_PREFS = {
+            quietHyoniOn: false,
+            quietHyoniStart: 23,
+            quietHyoniEnd: 7,
+            quietHiniOn: false,
+            quietHiniStart: 23,
+            quietHiniEnd: 7,
+            gridTextNoPhoto: true,
+            gridTextLines: 4,
+            gridMobileCols: 2,
+            defaultBoardMode: 'square',
+            fontScale: 'md',
+            calRibbonStyle: 'ribbon',
+            calWeekStart: 0,
+            calMaxPills: 3,
+            chatFontSize: 'md',
+            chatEnterSend: true,
+            mobileSwipe: true,
+            reduceMotion: false,
+        };
+
+        function getAdminPrefs() {
+            try {
+                const raw = localStorage.getItem('ourstory_admin_prefs_v52');
+                if (raw) return { ...DEFAULT_ADMIN_PREFS, ...JSON.parse(raw) };
+            } catch (_) {}
+            return { ...DEFAULT_ADMIN_PREFS };
+        }
+
+        function populateHourSelects() {
+            const ids = ['prefQuietHyoniStart', 'prefQuietHyoniEnd', 'prefQuietHiniStart', 'prefQuietHiniEnd'];
+            const optsHtml = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, '0')}:00</option>`).join('');
+            ids.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el && el.options.length === 0) el.innerHTML = optsHtml;
+            });
+        }
+
+        function syncAdminPrefsToUI(prefs) {
+            populateHourSelects();
+            const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+            const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
+            setChk('prefQuietHyoniOn', prefs.quietHyoniOn);
+            setVal('prefQuietHyoniStart', prefs.quietHyoniStart);
+            setVal('prefQuietHyoniEnd', prefs.quietHyoniEnd);
+            setChk('prefQuietHiniOn', prefs.quietHiniOn);
+            setVal('prefQuietHiniStart', prefs.quietHiniStart);
+            setVal('prefQuietHiniEnd', prefs.quietHiniEnd);
+            setChk('prefGridTextNoPhoto', prefs.gridTextNoPhoto);
+            setVal('prefGridTextLines', prefs.gridTextLines);
+            setVal('prefGridMobileCols', prefs.gridMobileCols);
+            setVal('prefDefaultBoardMode', prefs.defaultBoardMode);
+            setVal('prefFontScale', prefs.fontScale);
+            setVal('prefCalRibbonStyle', prefs.calRibbonStyle);
+            setVal('prefCalWeekStart', prefs.calWeekStart);
+            setVal('prefCalMaxPills', prefs.calMaxPills);
+            setVal('prefChatFontSize', prefs.chatFontSize);
+            setChk('prefChatEnterSend', prefs.chatEnterSend);
+            setChk('prefMobileSwipe', prefs.mobileSwipe);
+            setChk('prefReduceMotion', prefs.reduceMotion);
+        }
+
+        function applyAdminPrefs(prefs, rerender = false) {
+            document.documentElement.style.setProperty('--grid-text-lines', String(prefs.gridTextLines || 4));
+            document.body.classList.toggle('pref-grid-cols-1', Number(prefs.gridMobileCols) === 1);
+            document.body.classList.toggle('pref-font-sm', prefs.fontScale === 'sm');
+            document.body.classList.toggle('pref-font-lg', prefs.fontScale === 'lg');
+            document.body.classList.toggle('pref-chat-lg', prefs.chatFontSize === 'lg');
+            document.body.classList.toggle('pref-reduce-motion', Boolean(prefs.reduceMotion));
+            window._ourstoryMobileSwipeEnabled = prefs.mobileSwipe !== false;
+
+            if (rerender) {
+                try { if (typeof renderCalendar === 'function') renderCalendar(); } catch (_) {}
+                try { if (typeof renderFeed === 'function') renderFeed(); } catch (_) {}
+            }
+        }
+
+        async function saveAdminPrefsFromUI() {
+            const getChk = (id, fb) => { const el = document.getElementById(id); return el ? el.checked : fb; };
+            const getVal = (id, fb) => { const el = document.getElementById(id); return el ? el.value : fb; };
+            const prefs = {
+                quietHyoniOn: getChk('prefQuietHyoniOn', false),
+                quietHyoniStart: Number(getVal('prefQuietHyoniStart', 23)),
+                quietHyoniEnd: Number(getVal('prefQuietHyoniEnd', 7)),
+                quietHiniOn: getChk('prefQuietHiniOn', false),
+                quietHiniStart: Number(getVal('prefQuietHiniStart', 23)),
+                quietHiniEnd: Number(getVal('prefQuietHiniEnd', 7)),
+                gridTextNoPhoto: getChk('prefGridTextNoPhoto', true),
+                gridTextLines: Number(getVal('prefGridTextLines', 4)),
+                gridMobileCols: Number(getVal('prefGridMobileCols', 2)),
+                defaultBoardMode: getVal('prefDefaultBoardMode', 'square'),
+                fontScale: getVal('prefFontScale', 'md'),
+                calRibbonStyle: getVal('prefCalRibbonStyle', 'ribbon'),
+                calWeekStart: Number(getVal('prefCalWeekStart', 0)),
+                calMaxPills: Number(getVal('prefCalMaxPills', 3)),
+                chatFontSize: getVal('prefChatFontSize', 'md'),
+                chatEnterSend: getChk('prefChatEnterSend', true),
+                mobileSwipe: getChk('prefMobileSwipe', true),
+                reduceMotion: getChk('prefReduceMotion', false),
+            };
+            localStorage.setItem('ourstory_admin_prefs_v52', JSON.stringify(prefs));
+            if (typeof dailyViewMode !== 'undefined' && prefs.defaultBoardMode) {
+                dailyViewMode = prefs.defaultBoardMode;
+            }
+            applyAdminPrefs(prefs, true);
+
+            // 서버(D1 site_settings)에 동기화 + 야간 방해금지 설정 저장
+            try {
+                const quietPayload = {
+                    hyoni: { enabled: prefs.quietHyoniOn, start: prefs.quietHyoniStart, end: prefs.quietHyoniEnd },
+                    hini: { enabled: prefs.quietHiniOn, start: prefs.quietHiniStart, end: prefs.quietHiniEnd },
+                };
+                await Promise.all([
+                    fetch('/api/settings', {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ key: 'admin_app_prefs', value: JSON.stringify(prefs) })
+                    }),
+                    fetch('/api/settings', {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ key: 'push_quiet_hours', value: JSON.stringify(quietPayload) })
+                    })
+                ]);
+                showToast('세부 설정이 저장되고 동기화되었습니다 ✅', 'success');
+            } catch (_) {
+                showToast('이 기기에 설정이 적용되었습니다.');
+            }
+        }
+
+        async function resetAdminPrefsToDefault() {
+            if (!confirm('관리자 세부 커스텀 설정을 모두 기본값으로 되돌릴까요?')) return;
+            localStorage.setItem('ourstory_admin_prefs_v52', JSON.stringify(DEFAULT_ADMIN_PREFS));
+            syncAdminPrefsToUI(DEFAULT_ADMIN_PREFS);
+            applyAdminPrefs(DEFAULT_ADMIN_PREFS, true);
+            await saveAdminPrefsFromUI();
+        }
+
+        async function loadServerAdminPrefs() {
+            const localPrefs = getAdminPrefs();
+            syncAdminPrefsToUI(localPrefs);
+            applyAdminPrefs(localPrefs, false);
+            try {
+                const res = await fetch('/api/settings', { credentials: 'same-origin', cache: 'no-store' });
+                if (!res.ok) return;
+                const d = await res.json().catch(() => ({}));
+                const map = d.settings || d;
+                if (map && map.admin_app_prefs) {
+                    const merged = { ...DEFAULT_ADMIN_PREFS, ...JSON.parse(map.admin_app_prefs) };
+                    localStorage.setItem('ourstory_admin_prefs_v52', JSON.stringify(merged));
+                    syncAdminPrefsToUI(merged);
+                    applyAdminPrefs(merged, true);
+                }
+            } catch (_) {}
+        }
+
+        // 채팅 스크롤 맨 아래 버튼 제어
+        function scrollChatToBottom(smooth = true) {
+            const box = document.getElementById('chatMessagesBox');
+            if (!box) return;
+            box.scrollTo({ top: box.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+        }
+
+        function initChatScrollWatcher() {
+            const box = document.getElementById('chatMessagesBox');
+            const btn = document.getElementById('chatScrollBottomBtn');
+            if (!box || !btn || box.dataset.scrollBound === '1') return;
+            box.dataset.scrollBound = '1';
+            box.addEventListener('scroll', () => {
+                const distFromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
+                btn.classList.toggle('show', distFromBottom > 180);
+            }, { passive: true });
+        }
+
+        // 카카오톡/네이버 인앱 브라우저 감지 바
+        function initInAppCompatBar() {
+            const bar = document.getElementById('inAppCompatBar');
+            if (!bar || sessionStorage.getItem('ourstory_inapp_dismissed') === '1') return;
+            const ua = navigator.userAgent || '';
+            if (/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line/i.test(ua)) {
+                bar.style.display = 'flex';
+            }
+        }
+
+        function openInExternalBrowser() {
+            const ua = navigator.userAgent || '';
+            const cur = location.href;
+            if (/KAKAOTALK/i.test(ua)) {
+                location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(cur)}`;
+                return;
+            }
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(cur).then(() => showToast('주소를 복사했어요! Chrome 또는 Safari에 붙여넣어 열어주세요.', 'success'));
+            } else {
+                showToast('우측 메뉴에서 [다른 브라우저로 열기]를 선택해 주세요.');
+            }
+        }
+
+        function dismissInAppCompatBar() {
+            sessionStorage.setItem('ourstory_inapp_dismissed', '1');
+            const bar = document.getElementById('inAppCompatBar');
+            if (bar) bar.style.display = 'none';
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initInAppCompatBar();
+            initChatScrollWatcher();
+            loadServerAdminPrefs();
+        });
