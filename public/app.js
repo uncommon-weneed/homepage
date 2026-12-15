@@ -310,10 +310,12 @@
             localStorage.setItem('couple_user', JSON.stringify(user));
             hideModal('authorSelectModal');
             syncOrSubscribeWebPush();
+            renderChatQuickReplies();
             recordAccessLog('프로필 선택');
             showAppShell();
             initApp();
             updateSidebarProfile();
+            renderChatQuickReplies();
             recordAccessLog('앱 접속');
             initFloatingHeartDrag();
             showToast(`${name}님 환영합니다! 💖`);
@@ -425,8 +427,8 @@
             let partnerPhoto = '';
             let targetPhotoKey = 'profile_1';
 
-            const defaultHiniImg = '/icon-192.png?v=4.13';
-            const defaultHyoniImg = '/icon-192.png?v=4.13';
+            const defaultHiniImg = '/icon-192.png?v=4.14';
+            const defaultHyoniImg = '/icon-192.png?v=4.14';
 
             if (isBoyfriend) {
                 partnerName = '히니와 함께 💖';
@@ -687,8 +689,8 @@
 
             if (!Array.isArray(bannerImagesList) || bannerImagesList.length === 0) {
                 bannerImagesList = [
-                    siteSettings.banner_1 || '/icon-512.png?v=4.13',
-                    siteSettings.banner_2 || '/icon-512.png?v=4.13'
+                    siteSettings.banner_1 || '/icon-512.png?v=4.14',
+                    siteSettings.banner_2 || '/icon-512.png?v=4.14'
                 ].filter(Boolean);
             }
 
@@ -2190,7 +2192,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.13';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.14';
                         const isMulti = imgList.length > 1;
                         
                         htmlContent += `
@@ -2243,7 +2245,7 @@
                         const authorName = parts[0] || '익명';
                         const postTitle = parts[2] || '우리의 추억 📸';
                         const imgList = parseImageUrls(p.image_url);
-                        const imgUrl = imgList[0] || '/icon-512.png?v=4.13';
+                        const imgUrl = imgList[0] || '/icon-512.png?v=4.14';
                         const isMulti = imgList.length > 1;
 
                         htmlContent += `
@@ -3148,7 +3150,17 @@
         async function registerServiceWorker() {
             if (!('serviceWorker' in navigator)) return;
             try {
-                swRegistration = await navigator.serviceWorker.register('/sw.js');
+                swRegistration = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+                swRegistration.update().catch(() => {});
+                if (!window._swVisBound) {
+                    window._swVisBound = true;
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') {
+                            if (swRegistration) swRegistration.update().catch(() => {});
+                            syncOrSubscribeWebPush();
+                        }
+                    });
+                }
                 await updateNotifPermStatusUI();
                 await syncOrSubscribeWebPush();
             } catch (e) {}
@@ -4942,10 +4954,17 @@
         }
 
         function getPartnerReadId() {
-            const myName = (user && user.fullName) ? user.fullName : '';
+            const myName = String((user && user.fullName) || '').trim();
+            const isBoy = (s) => s === '효니' || s === '남자친구' || s.includes('효') || s.toLowerCase() === 'hyoni';
+            const isGirl = (s) => s === '히니' || s === '여자친구' || s.includes('히') || s.includes('희') || s.toLowerCase() === 'hini';
+            const amBoy = isBoy(myName);
+            const amGirl = isGirl(myName);
             let partnerMax = 0;
             Object.entries(chatReadState || {}).forEach(([name, idVal]) => {
-                if (name && name !== myName) {
+                const n = String(name || '').trim();
+                if (!n) return;
+                const isPartner = amBoy ? isGirl(n) : (amGirl ? isBoy(n) : n !== myName);
+                if (isPartner) {
                     const num = Number(idVal || 0);
                     if (num > partnerMax) partnerMax = num;
                 }
@@ -5471,27 +5490,30 @@
                 const senderStr = String(m.sender || '');
                 const senderIsBoy = senderStr === '효니' || senderStr === '남자친구' || senderStr.includes('효');
                 const avatarSrc = senderIsBoy
-                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.13')
-                    : (siteSettings.profile_1 || '/icon-192.png?v=4.13');
+                    ? (siteSettings.profile_2 || '/icon-192.png?v=4.14')
+                    : (siteSettings.profile_1 || '/icon-192.png?v=4.14');
                 const senderLabel = senderIsBoy ? '효니' : (senderStr || '히니');
 
                 const showMetaTime = !nextSameGroup || isPending || isUnreadByPartner;
 
+                const sideMetaHtml = `
+                    <div class="chat-side-meta">
+                        ${isUnreadByPartner && !isPending ? '<span class="chat-kakao-unread" title="상대방이 아직 읽지 않음">1</span>' : ''}
+                        ${(!nextSameGroup || isPending) ? `<span class="chat-side-time">${isPending ? '전송중' : currMin}</span>` : ''}
+                    </div>
+                `;
                 return `
                     ${dividerHtml}
                     <div class="chat-msg-wrap ${isMine ? 'mine' : ''} ${isPending ? 'pending' : ''} ${prevSameGroup ? 'grouped' : ''}">
                         <img src="${safeUrl(avatarSrc)}" class="chat-avatar-sm" alt="${escapeHtml(senderLabel)}" loading="lazy" decoding="async">
                         <div class="chat-msg-col">
                             <div class="chat-sender-label">${escapeHtml(senderLabel)}</div>
-                            ${bubbleContent}
+                            <div class="chat-bubble-row">
+                                ${bubbleContent}
+                                ${showMetaTime ? sideMetaHtml : ''}
+                            </div>
                             ${reactionsHtml}
                             ${toolbarHtml}
-                            ${showMetaTime ? `
-                            <div class="chat-msg-meta">
-                                ${isUnreadByPartner && !isPending ? '<span class="chat-unread-num" title="상대방이 아직 읽지 않음">1</span>' : ''}
-                                ${!nextSameGroup || isPending ? `<span>${isPending ? '전송 중...' : currMin}</span>` : ''}
-                                ${!isDeleted && !isPending && !nextSameGroup ? `<button type="button" class="chat-more-btn" onclick="toggleChatBubbleToolbar(${Number(m.id)}, event)" title="답장 · 공지 · 복사 · 수정 · 삭제">···</button>` : ''}
-                            </div>` : ''}
                         </div>
                     </div>
                 `;
@@ -5860,6 +5882,7 @@
                     });
                 }
                 applyChatRoomPreferences();
+                renderChatQuickReplies();
                 renderChatMessages(true);
                 if (user && user.fullName) {
                     loadChatMessages(0).then(() => {
@@ -6039,6 +6062,7 @@
             const actions = [
                 { title: '새 기록 / 일정 쓰기', sub: '글쓰기 모달 열기', tag: '명령', icon: 'fa-pen', run: () => openWriteModal() },
                 { title: '둘만의 실시간 대화 열기', sub: '채팅창 바로 열기', tag: '명령', icon: 'fa-comments', run: () => openChatModal() },
+                { title: '활동 · 접속 로그 보기', sub: '글 작성·수정·삭제 및 접속 기록 확인', tag: '관리', icon: 'fa-clipboard-list', run: () => openActivityLogModal('activity') },
                 { title: '다크 모드 전환', sub: '라이트 / 야간 다크 테마 토글', tag: '테마', icon: 'fa-moon', run: () => toggleDarkMode() },
                 { title: 'PC 와이드 레이아웃', sub: '넓은 화면(최대 1800px)으로 보기', tag: '레이아웃', icon: 'fa-expand', run: () => setPcLayout('wide') },
                 { title: 'PC 2단 채팅 고정 모드', sub: '오른쪽에 실시간 대화창 상시 고정', tag: '레이아웃', icon: 'fa-table-columns', run: () => setPcLayout('split') },
@@ -7377,5 +7401,254 @@ ${tagText}` : tagText;
             } catch (_) {
                 showToast('네트워크 오류가 발생했어요.', 'warn');
             }
+        }
+
+        // ================= [v4.14 이 기기 전용 푸시 테스트 · 개인별 빠른문구 · 통합 활동/접속 로그] =================
+        async function testThisDevicePush() {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+                showToast('이 브라우저는 웹 푸시를 지원하지 않아요.', 'warn');
+                return;
+            }
+            try {
+                const reg = await navigator.serviceWorker.ready;
+                const sub = await reg.pushManager.getSubscription();
+                if (!sub || !sub.endpoint) {
+                    showToast('이 기기가 아직 등록되지 않았어요. 먼저 [알림 켜기]를 눌러주세요!', 'warn');
+                    return;
+                }
+                const res = await fetch('/api/push/test', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: 'webpush', endpoint: sub.endpoint })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    showToast(`이 기기(${data.role || '등록됨'})로 테스트 푸시를 보냈어요! 🔔`, 'success');
+                } else {
+                    showToast(data.error || '이 기기 테스트 푸시에 실패했어요.', 'warn');
+                }
+            } catch (e) {
+                showToast('테스트 요청 오류: ' + (e?.message || ''), 'warn');
+            }
+        }
+
+        const DEFAULT_QUICK_REPLIES = [
+            '💖 보고싶어!',
+            '🥰 사랑해',
+            '🍚 밥 먹었어?',
+            '🚗 지금 출발했어!',
+            '☕ 커피 한 잔 할래?',
+            '🥺 안아줘',
+            '😴 잘 자요 내 꿈 꿔',
+            '🎉 최고야!'
+        ];
+        let _editingQuickReplies = [];
+
+        function getMyQuickReplyInfo() {
+            const full = String((user && user.fullName) || '').trim();
+            const isBoy = full === '효니' || full === '남자친구' || full.includes('효') || full.toLowerCase() === 'hyoni';
+            const isGirl = full === '히니' || full === '여자친구' || full.includes('히') || full.includes('희') || full.toLowerCase() === 'hini';
+            if (isBoy) return { key: 'chat_quick_replies_hyoni', label: '👦 효니' };
+            if (isGirl) return { key: 'chat_quick_replies_hini', label: '👧 히니' };
+            return { key: 'chat_quick_replies_default', label: '💖 우리' };
+        }
+
+        function getMyQuickReplies() {
+            const { key } = getMyQuickReplyInfo();
+            const raw = siteSettings && siteSettings[key];
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                } catch (_) {}
+            }
+            return DEFAULT_QUICK_REPLIES.slice();
+        }
+
+        function renderChatQuickReplies() {
+            const tray = document.getElementById('chatStickerTray');
+            if (!tray) return;
+            const list = getMyQuickReplies();
+            tray.innerHTML = list.map((txt) => {
+                const safeArg = String(txt).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                return `<button type="button" class="chat-sticker-chip" onclick="sendQuickChatSticker('${safeArg}')">${escapeHtml(txt)}</button>`;
+            }).join('') + `<button type="button" class="chat-sticker-chip edit-chip" onclick="openQuickReplyEditor()" title="내 빠른 문구 추가·수정"><i class="fa-solid fa-pen"></i> 편집</button>`;
+        }
+
+        function openQuickReplyEditor() {
+            const { label } = getMyQuickReplyInfo();
+            const titleEl = document.getElementById('quickReplyModalTitle');
+            if (titleEl) titleEl.innerHTML = `<i class="fa-regular fa-face-smile" style="color:var(--primary);"></i> ${label}의 빠른 문구 편집`;
+            _editingQuickReplies = getMyQuickReplies().slice();
+            renderQuickReplyEditorList();
+            showModal('chatQuickReplyModal');
+        }
+
+        function renderQuickReplyEditorList() {
+            const box = document.getElementById('quickReplyEditList');
+            if (!box) return;
+            if (_editingQuickReplies.length === 0) {
+                box.innerHTML = '<div class="access-logs-empty">문구가 없어요. 위에서 새 문구를 추가해보세요!</div>';
+                return;
+            }
+            box.innerHTML = _editingQuickReplies.map((txt, idx) => `
+                <div class="quick-reply-edit-row">
+                    <input type="text" value="${escapeHtml(txt)}" maxlength="36" oninput="_editingQuickReplies[${idx}] = this.value">
+                    <button type="button" class="quick-reply-del-btn" onclick="removeQuickReplyItem(${idx})" title="삭제"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            `).join('');
+        }
+
+        function addQuickReplyItem() {
+            const inp = document.getElementById('newQuickReplyInput');
+            if (!inp) return;
+            const val = inp.value.trim();
+            if (!val) return;
+            _editingQuickReplies.push(val);
+            inp.value = '';
+            renderQuickReplyEditorList();
+        }
+
+        function removeQuickReplyItem(idx) {
+            _editingQuickReplies.splice(idx, 1);
+            renderQuickReplyEditorList();
+        }
+
+        function resetQuickRepliesToDefault() {
+            _editingQuickReplies = DEFAULT_QUICK_REPLIES.slice();
+            renderQuickReplyEditorList();
+            showToast('기본 문구로 복원했어요. 저장 버튼을 눌러주세요.', 'info');
+        }
+
+        async function saveQuickReplyList() {
+            const cleaned = _editingQuickReplies.map(s => String(s || '').trim()).filter(Boolean).slice(0, 20);
+            if (cleaned.length === 0) {
+                showToast('최소 1개 이상의 문구를 남겨주세요.', 'warn');
+                return;
+            }
+            const { key, label } = getMyQuickReplyInfo();
+            const valStr = JSON.stringify(cleaned);
+            if (siteSettings) siteSettings[key] = valStr;
+            renderChatQuickReplies();
+            hideModal('chatQuickReplyModal');
+            try {
+                await fetch('/api/settings', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key, value: valStr })
+                });
+                showToast(`${label}의 빠른 문구를 저장했어요! ✨`, 'success');
+            } catch (_) {
+                showToast('저장 중 오류가 발생했어요.', 'warn');
+            }
+        }
+
+        // === 통합 활동 · 접속 로그 모달 ===
+        let currentActivityLogCat = 'all';
+
+        function openActivityLogModal(tab = 'activity') {
+            showModal('activityLogModal');
+            switchLogModalTab(tab);
+        }
+
+        function switchLogModalTab(tab) {
+            const isAct = tab !== 'access';
+            const pAct = document.getElementById('activityLogPane');
+            const pAcc = document.getElementById('accessLogModalPane');
+            const tAct = document.getElementById('logTabActivity');
+            const tAcc = document.getElementById('logTabAccess');
+            if (pAct) pAct.style.display = isAct ? 'block' : 'none';
+            if (pAcc) pAcc.style.display = isAct ? 'none' : 'block';
+            if (tAct) tAct.classList.toggle('active', isAct);
+            if (tAcc) tAcc.classList.toggle('active', !isAct);
+            if (isAct) loadActivityLogs(currentActivityLogCat, false);
+            else loadModalAccessLogs();
+        }
+
+        function filterActivityLogs(cat, btnEl) {
+            currentActivityLogCat = cat || 'all';
+            document.querySelectorAll('#activityLogPane .log-filter-chip').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            loadActivityLogs(currentActivityLogCat, false);
+        }
+
+        async function loadActivityLogs(cat = 'all', showFeedback = false) {
+            const listEl = document.getElementById('activityLogsList');
+            if (!listEl) return;
+            try {
+                const res = await fetch(`/api/activity-logs?category=${encodeURIComponent(cat)}`, { credentials: 'same-origin', cache: 'no-store' });
+                if (!res.ok) throw new Error('조회 실패');
+                const data = await res.json();
+                const logs = Array.isArray(data.logs) ? data.logs : [];
+                if (logs.length === 0) {
+                    listEl.innerHTML = '<div class="access-logs-empty">아직 기록된 활동 로그가 없어요.</div>';
+                } else {
+                    listEl.innerHTML = logs.map((row) => {
+                        const roleCls = row.user_role === 'hini' ? 'hini' : (row.user_role === 'hyoni' ? 'hyoni' : 'couple');
+                        const actStr = String(row.action || '');
+                        const actCls = actStr.includes('삭제') ? 'delete' : (actStr.includes('수정') ? 'edit' : (row.category === 'chat' ? 'chat' : 'create'));
+                        return `
+                            <div class="access-log-row">
+                                <div class="access-log-left">
+                                    <span class="access-role-badge ${roleCls}">${escapeHtml(row.user_name || '우리')}</span>
+                                    <span class="act-badge ${actCls}">${escapeHtml(actStr)}</span>
+                                    <span class="access-log-meta">${escapeHtml(row.target_title || '')}</span>
+                                </div>
+                                <span class="access-log-time">${escapeHtml(formatShortVisitTime(row.created_at))}</span>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                if (showFeedback) showToast('활동 로그를 새로고침했어요.', 'info');
+            } catch (_) {
+                listEl.innerHTML = '<div class="access-logs-empty">활동 로그를 불러오지 못했어요. (_worker.js 배포 확인)</div>';
+            }
+        }
+
+        async function loadModalAccessLogs() {
+            const listEl = document.getElementById('modalAccessLogsList');
+            const lastHiniEl = document.getElementById('modalAccessLastHini');
+            const lastHyoniEl = document.getElementById('modalAccessLastHyoni');
+            if (!listEl) return;
+            try {
+                const res = await fetch('/api/access-logs', { credentials: 'same-origin', cache: 'no-store' });
+                const data = await res.json();
+                const logs = Array.isArray(data.logs) ? data.logs : [];
+                const lastHini = data.lastByRole && data.lastByRole.hini;
+                const lastHyoni = data.lastByRole && data.lastByRole.hyoni;
+                if (lastHiniEl) lastHiniEl.innerText = lastHini ? `${formatShortVisitTime(lastHini.visited_at)} (${lastHini.device_type})` : '기록 없음';
+                if (lastHyoniEl) lastHyoniEl.innerText = lastHyoni ? `${formatShortVisitTime(lastHyoni.visited_at)} (${lastHyoni.device_type})` : '기록 없음';
+                listEl.innerHTML = logs.length === 0
+                    ? '<div class="access-logs-empty">아직 저장된 접속 기록이 없어요.</div>'
+                    : logs.map((row) => {
+                        const roleCls = row.user_role === 'hini' ? 'hini' : (row.user_role === 'hyoni' ? 'hyoni' : 'couple');
+                        const subParts = [row.device_type, row.browser, row.region || row.ip_masked].filter(Boolean);
+                        return `
+                            <div class="access-log-row">
+                                <div class="access-log-left">
+                                    <span class="access-role-badge ${roleCls}">${escapeHtml(row.user_name || '미선택')}</span>
+                                    <span class="access-log-meta">${escapeHtml(row.action || '접속')}</span>
+                                    <span class="access-log-sub">${escapeHtml(subParts.join(' · '))}</span>
+                                </div>
+                                <span class="access-log-time">${escapeHtml(formatShortVisitTime(row.visited_at))}</span>
+                            </div>
+                        `;
+                    }).join('');
+            } catch (_) {
+                listEl.innerHTML = '<div class="access-logs-empty">접속 로그를 불러오지 못했어요.</div>';
+            }
+        }
+
+        async function clearActivityLogs() {
+            if (!confirm('저장된 활동 로그를 모두 비울까요?')) return;
+            try {
+                const res = await fetch('/api/activity-logs', { method: 'DELETE', credentials: 'same-origin' });
+                if (res.ok) {
+                    showToast('활동 로그를 모두 비웠어요.', 'success');
+                    loadActivityLogs(currentActivityLogCat, false);
+                }
+            } catch (_) {}
         }
 

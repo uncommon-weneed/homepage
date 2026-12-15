@@ -8007,3 +8007,180 @@ body.dark-mode .chat-gallery-drawer {
     border-color: rgba(255, 255, 255, 0.08);
 }
 
+/* ==========================================================================
+   [v4.14 카카오톡 스타일 1 읽음 표시 · 개인별 빠른문구 편집 · 활동/접속 로그 뷰어]
+   ========================================================================== */
+.chat-bubble-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    max-width: 100%;
+}
+.chat-msg-wrap.mine .chat-bubble-row {
+    flex-direction: row-reverse;
+}
+.chat-side-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 1px;
+    flex-shrink: 0;
+    padding-bottom: 2px;
+    line-height: 1.15;
+}
+.chat-msg-wrap.mine .chat-side-meta {
+    align-items: flex-end;
+}
+.chat-kakao-unread {
+    color: #F59E0B;
+    font-size: 0.74rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+}
+body.dark-mode .chat-kakao-unread {
+    color: #FACC15;
+}
+.chat-side-time {
+    font-size: 0.67rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* 빠른 문구 편집 버튼 & 모달 */
+.chat-sticker-chip.edit-chip {
+    background: var(--bg-base);
+    color: var(--text-muted);
+    border: 1px dashed var(--border-light);
+    font-weight: 700;
+}
+.chat-sticker-chip.edit-chip:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+.quick-reply-edit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 290px;
+    overflow-y: auto;
+}
+.quick-reply-edit-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.quick-reply-edit-row input {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-light);
+    background: var(--bg-base);
+    color: var(--text-main);
+    font-size: 0.84rem !important;
+    font-family: inherit;
+}
+.quick-reply-del-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1px solid rgba(225, 29, 72, 0.2);
+    background: #FFF1F2;
+    color: #E11D48;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* 활동 · 접속 로그 뷰어 모달 */
+.log-modal-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: var(--bg-base);
+    padding: 4px;
+    border-radius: 12px;
+}
+.log-tab-btn {
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.log-tab-btn.active {
+    background: #FFFFFF;
+    color: var(--primary);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+.log-filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.log-filter-chips {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+.log-filter-chip {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+    background: #FFFFFF;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+}
+.log-filter-chip.active {
+    background: var(--primary);
+    color: #FFFFFF;
+    border-color: var(--primary);
+}
+.activity-logs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 46dvh;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+.act-badge {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+.act-badge.create { background: #DCFCE7; color: #15803D; }
+.act-badge.edit   { background: #FEF3C7; color: #B45309; }
+.act-badge.delete { background: #FFE4E6; color: #BE123C; }
+.act-badge.chat   { background: #FCE7F3; color: #BE185D; }
+body.dark-mode .log-tab-btn.active {
+    background: #1E2538;
+    color: var(--primary);
+}
+body.dark-mode .log-filter-chip {
+    background: #141926;
+    color: #94A3B8;
+}
+body.dark-mode .log-filter-chip.active {
+    background: var(--primary);
+    color: #FFFFFF;
+}
+body.dark-mode .quick-reply-edit-row input {
+    background: #0F1420;
+    color: #F8FAFC;
+}
+

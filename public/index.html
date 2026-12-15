@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link rel="stylesheet" href="/app.css?v=4.13">
+<link rel="stylesheet" href="/app.css?v=4.14">
 </head>
 <body>
 
@@ -145,7 +145,7 @@
             <div class="sidebar-profile-card" id="sidebarProfileCard">
                 <div class="sidebar-profile-top">
                     <div class="sidebar-avatar-wrap" id="sidebarAvatarWrap" title="클릭하여 상대방 사진 변경">
-                        <img src="/icon-192.png?v=4.13" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타" decoding="async">
+                        <img src="/icon-192.png?v=4.14" class="sidebar-profile-avatar" id="sidebarAvatar" alt="프로필 아바타" decoding="async">
                         <div class="sidebar-avatar-cam-badge"><i class="fa-solid fa-camera"></i></div>
                     </div>
                     <div class="sidebar-profile-info">
@@ -193,7 +193,7 @@
                     <span id="top-clock">2026. 10. 03</span>
                 </div>
                 <button type="button" class="header-user-chip" id="headerUserChip" onclick="showModal('authorSelectModal')" title="현재 로그인 프로필 (클릭하여 전환)">
-                    <img id="headerUserAvatar" class="header-user-avatar" src="/icon-192.png?v=4.13" alt="내 프로필">
+                    <img id="headerUserAvatar" class="header-user-avatar" src="/icon-192.png?v=4.14" alt="내 프로필">
                     <span id="headerUserLabel" class="header-user-name">우리</span>
                 </button>
                 <button class="icon-btn header-chat-btn" id="headerChatBtn" onclick="openChatModal()" title="둘만의 실시간 대화">
@@ -238,7 +238,7 @@
                 <!-- 감성 배너 영역 (네모 비율 및 다중 사진 슬라이더 & 일시정지 지원) -->
                 <div class="banner-wrap" id="bannerWrap">
                     <div id="slideTrack">
-                        <img src="/icon-512.png?v=4.13" class="banner-img active" alt="메인 배경 사진 1">
+                        <img src="/icon-512.png?v=4.14" class="banner-img active" alt="메인 배경 사진 1">
                     </div>
                     <div class="banner-overlay"></div>
 
@@ -341,7 +341,7 @@
                             <div class="profile-item">
                                 <div class="profile-avatar-wrap">
                                     <!-- [요구사항 4] 프로필 사진 클릭 시 라이트박스로 고화질 확대 뷰어 실행 -->
-                                    <img src="/icon-192.png?v=4.13" class="profile-pic" id="profile1" alt="정희원 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
+                                    <img src="/icon-192.png?v=4.14" class="profile-pic" id="profile1" alt="정희원 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
                                     <span class="profile-role-tag">히니</span>
                                     <button class="edit-badge" onclick="event.stopPropagation(); triggerSiteImgUpload('profile_1')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
                                 </div>
@@ -356,7 +356,7 @@
                             <div class="profile-item">
                                 <div class="profile-avatar-wrap">
                                     <!-- [요구사항 4] 프로필 사진 클릭 시 라이트박스로 고화질 확대 뷰어 실행 -->
-                                    <img src="/icon-192.png?v=4.13" class="profile-pic" id="profile2" alt="정효재 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
+                                    <img src="/icon-192.png?v=4.14" class="profile-pic" id="profile2" alt="정효재 프로필" onclick="openLightbox(this.src)" title="클릭하여 크게 보기 🔍">
                                     <span class="profile-role-tag">효니</span>
                                     <button class="edit-badge" onclick="event.stopPropagation(); triggerSiteImgUpload('profile_2')" style="top: auto; bottom: -5px; right: -5px; padding: 6px; border-radius: 50%;"><i class="fa-solid fa-camera"></i></button>
                                 </div>
@@ -1148,7 +1148,7 @@
     <div class="modal-overlay" id="settingsModal">
         <div class="modal-content" style="max-width: 520px;">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v4.13</span></h3>
+                <h3 class="modal-title"><i class="fa-solid fa-sliders" style="color: var(--primary);"></i> 우리들의 공간 설정 <span style="font-size:0.72rem; font-weight:700; color:var(--primary); background:var(--primary-light); padding:2px 7px; border-radius:999px; margin-left:4px;">v4.14</span></h3>
                 <button class="btn-close" onclick="hideModal('settingsModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
@@ -1333,6 +1333,9 @@
                             <button type="button" class="btn-submit" style="padding: 10px 10px; font-size: 0.82rem; background: #1A202C;" onclick="testMobilePush('webpush')">
                                 <i class="fa-solid fa-paper-plane"></i> 푸시 테스트
                             </button>
+                            <button type="button" class="btn-submit" style="flex: 1; padding: 9px 10px; font-size: 0.82rem; background: #0EA5E9;" onclick="testThisDevicePush()">
+                                <i class="fa-solid fa-mobile-screen-button"></i> 이 기기만 테스트
+                            </button>
                             <button type="button" class="btn-submit" style="padding: 10px 10px; font-size: 0.82rem; background: var(--secondary);" onclick="testAnniversaryCron()">
                                 <i class="fa-solid fa-calendar-day"></i> 오늘 기념일 체크
                             </button>
@@ -1391,6 +1394,9 @@
                                 <p>최근 50건의 접속 시간 · 기기 · 지역을 확인할 수 있어요.</p>
                             </div>
                             <div class="access-logs-btns">
+                                <button type="button" class="access-mini-btn" style="background:var(--primary-light); color:var(--primary); border-color:rgba(255,117,130,0.35);" onclick="openActivityLogModal()">
+                                    <i class="fa-solid fa-list-check"></i> 전체 활동 로그
+                                </button>
                                 <button type="button" class="access-mini-btn" onclick="loadAccessLogs(true)" title="새로고침">
                                     <i class="fa-solid fa-rotate-right"></i> 새로고침
                                 </button>
@@ -1820,7 +1826,7 @@
     <!-- ==========================================================================
        [12. 자바스크립트 비즈니스 로직 & Z-Stack Layer Dismiss Engine]
        ========================================================================== -->
-    <script src="/app.js?v=4.13" defer></script>
+    <script src="/app.js?v=4.14" defer></script>
 
     <!-- 대화방 꾸미기 모달 (v4.8: 배경화면·대화방 이름·글자 크기) -->
     <div class="modal-overlay" id="chatRoomSettingsModal">
@@ -1868,6 +1874,77 @@
                 <button type="button" class="btn-close" onclick="hideModal('homeSummaryPopupModal')"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body" id="homeSummaryPopupBody" style="max-height: 68vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;"></div>
+        </div>
+    </div>
+
+
+    <!-- (v4.14) 효니·히니 개인별 빠른 문구 편집 모달 -->
+    <div class="modal-overlay" id="chatQuickReplyModal">
+        <div class="modal-content" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="quickReplyModalTitle"><i class="fa-regular fa-face-smile" style="color:var(--primary);"></i> 빠른 문구 편집</h3>
+                <button type="button" class="btn-close" onclick="hideModal('chatQuickReplyModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+                <p style="font-size:0.8rem; color:var(--text-muted); margin:0;">자주 쓰는 문구를 자유롭게 추가·수정·삭제할 수 있어요. 효니와 히니 각각 따로 저장됩니다.</p>
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="newQuickReplyInput" class="form-input" placeholder="새 빠른 문구 입력 (예: 퇴근했어! 🚗)" maxlength="36" style="flex:1; padding:9px 12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addQuickReplyItem();}">
+                    <button type="button" class="btn-submit" style="width:auto; padding:9px 14px; font-size:0.84rem;" onclick="addQuickReplyItem()">추가</button>
+                </div>
+                <div id="quickReplyEditList" class="quick-reply-edit-list"></div>
+            </div>
+            <div class="modal-footer" style="display:flex; gap:8px;">
+                <button type="button" class="btn-submit" style="flex:0 0 auto; background:var(--bg-base); color:var(--text-muted); border:1px solid var(--border-light); box-shadow:none; padding:10px 14px; font-size:0.82rem;" onclick="resetQuickRepliesToDefault()">기본값 복원</button>
+                <button type="button" class="btn-submit" style="flex:1;" onclick="saveQuickReplyList()"><i class="fa-solid fa-check"></i> 저장하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- (v4.14) 브라우저 활동·접속 감사 로그 뷰어 모달 -->
+    <div class="modal-overlay" id="activityLogModal">
+        <div class="modal-content" style="max-width: 620px; max-height: 86dvh;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-clipboard-list" style="color:var(--primary);"></i> 활동 · 접속 기록 로그</h3>
+                <button type="button" class="btn-close" onclick="hideModal('activityLogModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+                <div class="log-modal-tabs">
+                    <button type="button" class="log-tab-btn active" id="logTabActivity" onclick="switchLogModalTab('activity')">📝 활동 로그 (작성·수정·삭제)</button>
+                    <button type="button" class="log-tab-btn" id="logTabAccess" onclick="switchLogModalTab('access')">👣 접속 로그 (기기·시간)</button>
+                </div>
+                <div id="activityLogPane">
+                    <div class="log-filter-bar">
+                        <div class="log-filter-chips">
+                            <button type="button" class="log-filter-chip active" data-cat="all" onclick="filterActivityLogs('all', this)">전체</button>
+                            <button type="button" class="log-filter-chip" data-cat="post" onclick="filterActivityLogs('post', this)">글 · 일정</button>
+                            <button type="button" class="log-filter-chip" data-cat="comment" onclick="filterActivityLogs('comment', this)">댓글</button>
+                            <button type="button" class="log-filter-chip" data-cat="chat" onclick="filterActivityLogs('chat', this)">채팅</button>
+                        </div>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="access-mini-btn" onclick="loadActivityLogs(currentActivityLogCat, true)"><i class="fa-solid fa-rotate-right"></i></button>
+                            <button type="button" class="access-mini-btn danger" onclick="clearActivityLogs()">비우기</button>
+                        </div>
+                    </div>
+                    <div id="activityLogsList" class="activity-logs-list">
+                        <div class="access-logs-empty">활동 로그를 불러오는 중...</div>
+                    </div>
+                </div>
+                <div id="accessLogModalPane" style="display:none;">
+                    <div class="access-summary-grid" style="margin-bottom:10px;">
+                        <div class="access-summary-pill hini">
+                            <span class="access-sum-label">👧 히니 최근 접속</span>
+                            <strong id="modalAccessLastHini">기록 없음</strong>
+                        </div>
+                        <div class="access-summary-pill hyoni">
+                            <span class="access-sum-label">👦 효니 최근 접속</span>
+                            <strong id="modalAccessLastHyoni">기록 없음</strong>
+                        </div>
+                    </div>
+                    <div id="modalAccessLogsList" class="activity-logs-list">
+                        <div class="access-logs-empty">접속 로그를 불러오는 중...</div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

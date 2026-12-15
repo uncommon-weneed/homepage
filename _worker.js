@@ -118,6 +118,18 @@ async function ensureTablesOnce(env) {
         )
       `),
       env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS activity_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_name TEXT NOT NULL DEFAULT '우리',
+          user_role TEXT NOT NULL DEFAULT 'couple',
+          category TEXT NOT NULL DEFAULT 'post',
+          action TEXT NOT NULL DEFAULT '작성',
+          target_title TEXT DEFAULT '',
+          detail TEXT DEFAULT '',
+          created_at TEXT NOT NULL
+        )
+      `),
+      env.DB.prepare(`
         CREATE TABLE IF NOT EXISTS couple_chat (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           sender TEXT NOT NULL,
@@ -551,6 +563,37 @@ async function sendMobilePush(env, ctx, { title, body, clickUrl, sender = "", te
   return await run();
 }
 
+function getKstTimestampString() {
+  const kst = new Date(Date.now() + 9 * 3600 * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${kst.getUTCFullYear()}-${p(kst.getUTCMonth() + 1)}-${p(kst.getUTCDate())} ${p(kst.getUTCHours())}:${p(kst.getUTCMinutes())}:${p(kst.getUTCSeconds())}`;
+}
+
+function logActivity(env, ctx, { userName = "우리", category = "post", action = "작성", targetTitle = "", detail = "" }) {
+  const run = async () => {
+    try {
+      const name = String(userName || "우리").trim().slice(0, 30) || "우리";
+      const role = normalizePushRole(name);
+      const cat = String(category || "post").slice(0, 20);
+      const act = String(action || "작성").slice(0, 30);
+      const title = String(targetTitle || "").trim().slice(0, 80);
+      const desc = String(detail || "").trim().slice(0, 140);
+      const ts = getKstTimestampString();
+      await env.DB.prepare(
+        "INSERT INTO activity_logs (user_name, user_role, category, action, target_title, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(name, role, cat, act, title, desc, ts).run();
+      await env.DB.prepare(
+        "DELETE FROM activity_logs WHERE id NOT IN (SELECT id FROM activity_logs ORDER BY id DESC LIMIT 200)"
+      ).run().catch(() => {});
+    } catch (_) {}
+  };
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(run());
+  } else {
+    run();
+  }
+}
+
 function getKstDateString(offsetDays = 0) {
   const now = new Date(Date.now() + 9 * 3600 * 1000 + offsetDays * 86400 * 1000);
   const y = now.getUTCFullYear();
@@ -976,6 +1019,7 @@ export default {
           await saveSettingJson("chat_read_state", safeState);
         } catch (_) {}
 
+        logActivity(env, ctx, { userName: sender, category: "chat", action: "채팅 전송", targetTitle: message ? message.slice(0, 45) : "사진 전송 📸", detail: imageUrl ? "사진 첨부" : "" });
         const _pushTask = sendMobilePush(env, ctx, {
           title: `💬 ${sender}님의 새 메시지`,
           body: message || "사진을 보냈습니다 📸",
@@ -1079,7 +1123,8 @@ export default {
       try {
         const { id } = await request.json();
         const nowIso = new Date().toISOString();
-        const row = await env.DB.prepare("SELECT image_url FROM couple_chat WHERE id = ?").bind(id).first();
+        const row = await env.DB.prepare("SELECT sender, message, image_url FROM couple_chat WHERE id = ?").bind(id).first();
+        logActivity(env, ctx, { userName: row?.sender || "우리", category: "chat", action: "채팅 삭제", targetTitle: (row?.message || (row?.image_url ? "사진 메시지" : "메시지")).slice(0, 45) });
         if (row?.image_url) await deleteR2ByUrl(row.image_url);
         // 소프트 삭제: 대화 맥락이 끊기지 않도록 말풍선 자리에 '삭제된 메시지입니다' 유지
         await env.DB.prepare("UPDATE couple_chat SET message = '', image_url = '', is_deleted = 1, updated_at = ? WHERE id = ?")
@@ -1231,6 +1276,36 @@ export default {
       }
     }
 
+    // 5.6 [활동 감사 로그(Activity Logs) 조회 · 비우기 API]
+    if (url.pathname === "/api/activity-logs") {
+      if (request.method === "GET") {
+        try {
+          const cat = String(url.searchParams.get("category") || "all").trim();
+          let r;
+          if (cat && cat !== "all") {
+            r = await env.DB.prepare(
+              "SELECT id, user_name, user_role, category, action, target_title, detail, created_at FROM activity_logs WHERE category = ? ORDER BY id DESC LIMIT 100"
+            ).bind(cat).all();
+          } else {
+            r = await env.DB.prepare(
+              "SELECT id, user_name, user_role, category, action, target_title, detail, created_at FROM activity_logs ORDER BY id DESC LIMIT 100"
+            ).all();
+          }
+          return jsonResponse({ logs: r.results || [] });
+        } catch (e) {
+          return jsonResponse({ error: e.message }, 500);
+        }
+      }
+      if (request.method === "DELETE") {
+        try {
+          await env.DB.prepare("DELETE FROM activity_logs").run();
+          return jsonResponse({ success: true });
+        } catch (e) {
+          return jsonResponse({ error: e.message }, 500);
+        }
+      }
+    }
+
     if (url.pathname === "/api/push/unsubscribe" && request.method === "POST") {
       try {
         const body = await request.json().catch(() => ({}));
@@ -1247,6 +1322,28 @@ export default {
     if (url.pathname === "/api/push/test" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
       const mode = body.mode === "ntfy" ? "ntfy" : "webpush";
+      const targetEndpoint = String(body.endpoint || "").trim();
+      if (mode === "webpush" && targetEndpoint) {
+        try {
+          const sub = await env.DB.prepare("SELECT * FROM push_subscriptions WHERE endpoint = ?").bind(targetEndpoint).first();
+          if (!sub) {
+            return jsonResponse({ error: "이 기기가 아직 서버에 등록되지 않았어요. 먼저 [알림 켜기]를 눌러주세요." }, 400);
+          }
+          const vapid = await getOrCreateVapidKeys(env);
+          const singleRes = await sendSingleWebPush(env, sub, vapid, {
+            title: "Our Secret Space 💖 (내 기기 테스트)",
+            body: `이 기기(${sub.user_role})로 실시간 푸시가 정상 도착했어요! 🔔`,
+            url: url.origin,
+            tag: "test-" + Date.now(),
+          });
+          if (!singleRes.ok) {
+            return jsonResponse({ error: `이 기기 발송 실패 (${singleRes.status || ""}): ${singleRes.error || "알 수 없는 오류"}` }, 400);
+          }
+          return jsonResponse({ success: true, sentCount: 1, role: sub.user_role, status: singleRes.status });
+        } catch (e) {
+          return jsonResponse({ error: e.message }, 500);
+        }
+      }
       const results = await sendMobilePush(env, ctx, {
         title: "Our Secret Space 💖",
         body: mode === "ntfy" ? "백업 ntfy 푸시 테스트 성공!" : "브라우저 자체 푸시 알람 연결 성공! 🔔",
@@ -1438,6 +1535,7 @@ export default {
           .run();
         const newPostId = postInsertRes?.meta?.last_row_id || 0;
 
+        logActivity(env, ctx, { userName: String(author), category: "post", action: "글 작성", targetTitle: `[${category}] ${String(title)}`, detail: String(content || "").slice(0, 80) });
         const _pushTask = sendMobilePush(env, ctx, {
           title: `💌 ${author}님의 새 ${category}`,
           body: String(title),
@@ -1498,6 +1596,7 @@ export default {
           .bind(newAuthorMeta, content, finalImageUrl, id)
           .run();
 
+        logActivity(env, ctx, { userName: String(authorMeta || "").split("|")[0] || "우리", category: "post", action: "글 수정", targetTitle: `[${category}] ${String(title)}`, detail: String(content || "").slice(0, 80) });
         return jsonResponse({ success: true, imageUrl: finalImageUrl }, 200);
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
@@ -1507,7 +1606,11 @@ export default {
     if (url.pathname === "/api/posts" && request.method === "DELETE") {
       try {
         const { id } = await request.json();
-        const post = await env.DB.prepare("SELECT image_url FROM posts WHERE id = ?").bind(id).first();
+        const post = await env.DB.prepare("SELECT author, image_url FROM posts WHERE id = ?").bind(id).first();
+        if (post) {
+          const pParts = String(post.author || "").split("|");
+          logActivity(env, ctx, { userName: pParts[0] || "우리", category: "post", action: "글 삭제", targetTitle: `[${pParts[3] || "기록"}] ${pParts[2] || "제목 없음"}` });
+        }
         if (post && post.image_url) {
           const rawUrl = post.image_url.trim();
           if (rawUrl.startsWith("[") && rawUrl.endsWith("]")) {
@@ -1574,6 +1677,7 @@ export default {
         }
 
         const newId = insertRes?.meta?.last_row_id || Date.now();
+        logActivity(env, ctx, { userName: String(author), category: "comment", action: "댓글 작성", targetTitle: String(content || "").slice(0, 60) });
         const _pushTask = sendMobilePush(env, ctx, {
           title: `💬 ${author}님의 새 댓글`,
           body: content,
@@ -1601,7 +1705,9 @@ export default {
     if (url.pathname === "/api/comments" && request.method === "DELETE") {
       try {
         const { id } = await request.json();
+        const cmtRow = await env.DB.prepare("SELECT author, content FROM comments WHERE id = ?").bind(id).first().catch(() => null);
         await env.DB.prepare("DELETE FROM comments WHERE id = ?").bind(id).run();
+        logActivity(env, ctx, { userName: cmtRow?.author || "우리", category: "comment", action: "댓글 삭제", targetTitle: String(cmtRow?.content || "댓글").replace(/__time:.*?__/, "").slice(0, 60) });
         return jsonResponse({ success: true });
       } catch (e) {
         return jsonResponse({ error: e.message }, 500);
